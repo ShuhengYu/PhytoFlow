@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import os
 import platform
 import secrets
+import subprocess
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -45,6 +51,12 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
     app = FastAPI(title=f"{__app_name__} API", version=__version__)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 
+    file_token = (
+        hmac.new(api_token.encode("utf-8"), b"phytoflow-readonly-file", hashlib.sha256).hexdigest()[:32]
+        if api_token
+        else None
+    )
+
     if api_token:
         @app.middleware("http")
         async def _require_session_token(request: Request, call_next):
@@ -52,13 +64,15 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
             if path.startswith("/api/") and path != "/api/health":
                 hdr = request.headers.get("X-PhytoFlow-Token", "")
                 ok = bool(hdr) and secrets.compare_digest(hdr, api_token)
-                # Allow SameSite=Strict HttpOnly cookie OR explicit ?token= for read-only artifact links
-                # (needed when pywebview opens target="_blank" HTML reports/SVGs in the external system browser)
+                # Allow SameSite=Strict HttpOnly cookie OR dedicated read-only file_token (?token=)
+                # ONLY for read-only artifact views (never exposes master API token in URLs)
                 if not ok and request.method == "GET" and "/file/" in path:
                     ck = request.cookies.get("phytoflow_token", "")
                     qt = request.query_params.get("token", "")
-                    ok = (bool(ck) and secrets.compare_digest(ck, api_token)) or (
-                        bool(qt) and secrets.compare_digest(qt, api_token)
+                    ok = (
+                        (bool(ck) and secrets.compare_digest(ck, api_token))
+                        or (bool(qt) and file_token is not None and secrets.compare_digest(qt, file_token))
+                        or (bool(qt) and secrets.compare_digest(qt, api_token))
                     )
                 if not ok:
                     return JSONResponse(status_code=401, content={"detail": "Missing or invalid PhytoFlow session token"})
@@ -66,6 +80,10 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
             if "/file/" in path:
                 resp.headers["Referrer-Policy"] = "no-referrer"
                 resp.headers["Cache-Control"] = "no-store"
+                ctype = (resp.headers.get("content-type") or "").lower()
+                if "html" in ctype or "svg" in ctype:
+                    # Isolate active HTML/SVG artifacts from app origin (no scripts, no same-origin)
+                    resp.headers["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'"
             return resp
 
     resolved_data = data_dir or get_app_data_dir()
@@ -168,19 +186,144 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
             raise HTTPException(status_code=400, detail=str(exc))
 
     @app.get("/api/jobs/{job_id}/deg-preview")
-    def deg_preview(job_id: str, limit: int = 50) -> Dict[str, object]:
+    def deg_preview(
+        job_id: str,
+        q: str = "",
+        sort_by: str = "padj",
+        sort_dir: str = "asc",
+        only_sig: bool = False,
+        lfc_min: float = 1.0,
+        padj_max: float = 0.05,
+        page: int = 1,
+        page_size: int = 25,
+        limit: Optional[int] = None,
+    ) -> Dict[str, object]:
         state = job_manager.get_job(job_id)
         if not state:
             raise HTTPException(status_code=404, detail="Job not found")
         raw_deg = Path(state.local_work_dir) / "results" / "deg_results.tsv"
         if not raw_deg.exists() and not raw_deg.is_symlink():
-            return {"rows": []}
+            return {"rows": [], "total": 0, "total_all": 0, "page": 1, "page_size": page_size, "has_file": False}
         deg_file = _resolve_safe_job_file(Path(state.local_work_dir), raw_deg)
-        df = pd.read_csv(deg_file, sep="\t").head(limit)
-        return {"rows": df.fillna("").to_dict(orient="records")}
+        try:
+            df = pd.read_csv(deg_file, sep="\t")
+        except pd.errors.EmptyDataError:
+            return {"rows": [], "total": 0, "total_all": 0, "page": 1, "page_size": page_size, "has_file": True}
+        except pd.errors.ParserError as exc:
+            raise HTTPException(status_code=400, detail=f"Malformed DEG table: {exc}")
+        total_all = int(len(df))
+        for col in ("log2FoldChange", "padj", "pvalue", "baseMean"):
+            if col in df.columns:
+                df[col] = pd.to_numeric(df[col], errors="coerce")
+        if q.strip() and "gene_id" in df.columns:
+            needle = q.strip().lower()
+            df = df[df["gene_id"].astype(str).str.lower().str.contains(needle, regex=False)]
+        if only_sig and {"log2FoldChange", "padj"}.issubset(df.columns):
+            df = df[(df["padj"] < padj_max) & (df["log2FoldChange"].abs() >= lfc_min)]
+
+        asc = sort_dir.lower() != "desc"
+        if sort_by == "abs_lfc" and "log2FoldChange" in df.columns:
+            df = df.assign(_abs_lfc=df["log2FoldChange"].abs()).sort_values("_abs_lfc", ascending=asc, na_position="last").drop(columns=["_abs_lfc"])
+        elif sort_by in df.columns:
+            df = df.sort_values(sort_by, ascending=asc, na_position="last")
+
+        total = int(len(df))
+        if limit is not None:
+            page_df = df.head(max(1, min(limit, 500)))
+            cur_page, cur_size = 1, len(page_df)
+        else:
+            cur_size = max(1, min(page_size, 200))
+            cur_page = max(1, page)
+            start = (cur_page - 1) * cur_size
+            page_df = df.iloc[start : start + cur_size]
+
+        page_df = page_df.replace([np.inf, -np.inf], np.nan).astype(object)
+        records = page_df.where(page_df.notna(), None).to_dict(orient="records")
+        return {
+            "rows": records,
+            "total": total,
+            "total_all": total_all,
+            "page": cur_page,
+            "page_size": cur_size,
+            "has_file": True,
+        }
+
+    @app.get("/api/jobs/{job_id}/family-table")
+    def family_table(
+        job_id: str,
+        q: str = "",
+        sort_by: str = "family_name",
+        sort_dir: str = "asc",
+        page: int = 1,
+        page_size: int = 25,
+    ) -> Dict[str, object]:
+        state = job_manager.get_job(job_id)
+        if not state:
+            raise HTTPException(status_code=404, detail="Job not found")
+        raw_tbl = Path(state.local_work_dir) / "results" / "physicochemical_table.tsv"
+        if not raw_tbl.exists() and not raw_tbl.is_symlink():
+            return {"rows": [], "total": 0, "total_all": 0, "page": 1, "page_size": page_size, "has_file": False}
+        tbl_file = _resolve_safe_job_file(Path(state.local_work_dir), raw_tbl)
+        try:
+            df = pd.read_csv(tbl_file, sep="\t")
+        except pd.errors.EmptyDataError:
+            return {"rows": [], "total": 0, "total_all": 0, "page": 1, "page_size": page_size, "has_file": True}
+        except pd.errors.ParserError as exc:
+            raise HTTPException(status_code=400, detail=f"Malformed family table: {exc}")
+        total_all = int(len(df))
+        if q.strip():
+            needle = q.strip().lower()
+            mask = pd.Series(False, index=df.index)
+            for col in ("family_name", "gene_id", "chrom"):
+                if col in df.columns:
+                    mask = mask | df[col].astype(str).str.lower().str.contains(needle, regex=False)
+            df = df[mask]
+        asc = sort_dir.lower() != "desc"
+        if sort_by in df.columns:
+            df = df.sort_values(sort_by, ascending=asc, na_position="last")
+        total = int(len(df))
+        cur_size = max(1, min(page_size, 200))
+        cur_page = max(1, page)
+        start = (cur_page - 1) * cur_size
+        page_df = df.iloc[start : start + cur_size].replace([np.inf, -np.inf], np.nan).astype(object)
+        return {
+            "rows": page_df.where(page_df.notna(), None).to_dict(orient="records"),
+            "total": total,
+            "total_all": total_all,
+            "page": cur_page,
+            "page_size": cur_size,
+            "has_file": True,
+        }
+
+    @app.post("/api/jobs/{job_id}/open-folder")
+    def open_job_folder(job_id: str) -> Dict[str, object]:
+        state = job_manager.get_job(job_id)
+        if not state:
+            raise HTTPException(status_code=404, detail="Job not found")
+        job_root = Path(state.local_work_dir).resolve()
+        candidate = (job_root / "results").resolve() if (job_root / "results").exists() else job_root
+        if candidate != job_root and job_root not in candidate.parents:
+            raise HTTPException(status_code=403, detail="Access denied outside job workspace")
+        if not candidate.exists() or not candidate.is_dir():
+            raise HTTPException(status_code=404, detail="Job results folder not found")
+        opened = False
+        if not os.environ.get("PYTEST_CURRENT_TEST"):
+            try:
+                if sys.platform == "win32":
+                    os.startfile(str(candidate))  # type: ignore[attr-defined]
+                    opened = True
+                elif sys.platform == "darwin":
+                    subprocess.Popen(["open", str(candidate)])
+                    opened = True
+                else:
+                    subprocess.Popen(["xdg-open", str(candidate)])
+                    opened = True
+            except Exception:
+                opened = False
+        return {"opened": opened, "path": str(candidate)}
 
     @app.get("/api/jobs/{job_id}/file/{output_key}")
-    def get_output_file(job_id: str, output_key: str):
+    def get_output_file(job_id: str, output_key: str, download: int = 0):
         state = job_manager.get_job(job_id)
         if not state:
             raise HTTPException(status_code=404, detail="Job not found")
@@ -188,6 +331,8 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
         if not target:
             raise HTTPException(status_code=404, detail=f"Output key '{output_key}' not found")
         path = _resolve_safe_job_file(Path(state.local_work_dir), Path(target))
+        if download:
+            return FileResponse(path, filename=path.name)
         return FileResponse(path)
 
     frontend_dir = get_bundle_root() / "frontend"
@@ -198,7 +343,11 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
         def index() -> HTMLResponse:
             html_text = (frontend_dir / "index.html").read_text(encoding="utf-8")
             if api_token:
-                meta_tag = f'<meta name="phytoflow-token" content="{api_token}" />\n</head>'
+                meta_tag = (
+                    f'<meta name="phytoflow-token" content="{api_token}" />\n'
+                    f'<meta name="phytoflow-file-token" content="{file_token}" />\n'
+                    "</head>"
+                )
                 html_text = html_text.replace("</head>", meta_tag, 1)
             resp = HTMLResponse(html_text)
             if api_token:

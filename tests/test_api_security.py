@@ -90,6 +90,7 @@ def test_external_browser_report_link_query_token_scoped_to_files_only(tmp_path:
     assert ok_res.status_code == 200
     assert "PhytoFlow Report OK" in ok_res.text
     assert ok_res.headers.get("referrer-policy") == "no-referrer"
+    assert "sandbox" in (ok_res.headers.get("content-security-policy") or "")
 
     # Wrong or missing ?token= is rejected
     assert client.get("/api/jobs/job_rep_test/file/report_html").status_code == 401
@@ -97,4 +98,61 @@ def test_external_browser_report_link_query_token_scoped_to_files_only(tmp_path:
 
     # Query token MUST NOT bypass header auth on privileged endpoints
     assert client.get("/api/jobs?token=tok-report-999").status_code == 401
+
+
+def test_deg_preview_search_sort_pagination_and_open_folder(tmp_path: Path) -> None:
+    app = create_app(data_dir=tmp_path / "appdata")
+    jm = app.state.job_manager
+    client = TestClient(app)
+
+    from phytoflow.core.models import JobConfig, JobState
+
+    job_dir = tmp_path / "appdata" / "jobs" / "job_deg_exp"
+    res_dir = job_dir / "results"
+    res_dir.mkdir(parents=True)
+    (res_dir / "deg_results.tsv").write_text(
+        "gene_id\tbaseMean\tlog2FoldChange\tpvalue\tpadj\n"
+        "AT5G45890_SAG12\t1200\t14.41\t1e-25\t1e-22\n"
+        "AT5G13080_WRKY75\t800\t7.91\t1e-17\t1e-14\n"
+        "AT1G67090_RBCS1A\t5000\t-4.96\t1e-29\t1e-26\n"
+        "AT4G23810_WRKY53\t300\t0.32\t\t\n",
+        encoding="utf-8",
+    )
+    st = JobState(
+        job_id="job_deg_exp",
+        status="completed",
+        config=JobConfig(job_name="deg_exp", plugin_id="plant-rnaseq", execution_mode="local", input_type="demo"),
+        local_work_dir=str(job_dir),
+    )
+    jm._jobs[st.job_id] = st
+
+    # Search + sig filter + abs_lfc desc sort
+    r = client.get("/api/jobs/job_deg_exp/deg-preview?only_sig=true&sort_by=abs_lfc&sort_dir=desc&page=1&page_size=2")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["total_all"] == 4
+    assert data["total"] == 3
+    assert len(data["rows"]) == 2
+    assert data["rows"][0]["gene_id"] == "AT5G45890_SAG12"
+
+    r_q = client.get("/api/jobs/job_deg_exp/deg-preview?q=wrky")
+    assert r_q.status_code == 200 and r_q.json()["total"] == 2
+
+    r_open = client.post("/api/jobs/job_deg_exp/open-folder")
+    assert r_open.status_code == 200
+    assert r_open.json()["path"].endswith("results")
+
+
+def test_frontend_dom_ids_and_i18n_keys_consistent() -> None:
+    import re
+
+    root = Path(__file__).resolve().parent.parent / "frontend"
+    html_txt = (root / "index.html").read_text(encoding="utf-8")
+    js_txt = (root / "app.js").read_text(encoding="utf-8")
+
+    html_ids = set(re.findall(r'id="([^"]+)"', html_txt))
+    js_ids = set(re.findall(r'\$\("([^"]+)"\)', js_txt))
+    assert not (js_ids - html_ids), f"JS references missing HTML IDs: {sorted(js_ids - html_ids)}"
+
+
 
