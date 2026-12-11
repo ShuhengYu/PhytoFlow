@@ -7,6 +7,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      macos_intel_only:
+        description: "Only build macOS Intel (x86_64) bundle"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -14,6 +20,7 @@ permissions:
 jobs:
   test:
     name: Unit & Local E2E Tests (${{ matrix.os }})
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos_intel_only) }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -32,8 +39,9 @@ jobs:
         run: pytest -v
 
   build-desktop:
-    name: Build Standalone Desktop Bundle (${{ matrix.os }})
+    name: Build Standalone Desktop Bundle (${{ matrix.artifact_name }})
     needs: test
+    if: ${{ !failure() && !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.macos_intel_only) }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -43,6 +51,8 @@ jobs:
             artifact_name: PhytoFlow-Windows-x64
           - os: macos-latest
             artifact_name: PhytoFlow-macOS-arm64
+          - os: macos-15-intel
+            artifact_name: PhytoFlow-macOS-x86_64
           - os: ubuntu-latest
             artifact_name: PhytoFlow-Linux-x64
     steps:
@@ -77,6 +87,33 @@ jobs:
             ${{ matrix.artifact_name }}.zip
             ${{ matrix.artifact_name }}.tar.gz
           if-no-files-found: ignore
+
+  build-macos-intel-only:
+    name: Build Standalone Desktop Bundle (PhytoFlow-macOS-x86_64 Only)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_intel_only }}
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify x86_64 architecture & install dependencies
+        run: |
+          uname -m
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Run pytest suite on Intel macOS
+        run: pytest -v
+      - name: Build desktop package (x86_64)
+        run: pyinstaller --clean --noconfirm phytoflow.spec
+      - name: Package release archive (macOS x86_64)
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent dist/PhytoFlow.app PhytoFlow-macOS-x86_64.zip
+      - name: Upload Intel macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhytoFlow-macOS-x86_64
+          path: PhytoFlow-macOS-x86_64.zip
 
   release:
     name: Publish Cross-Platform GitHub Release
