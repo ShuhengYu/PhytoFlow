@@ -318,7 +318,7 @@ def build_word_manuscript(repo_url: str) -> Tuple[Path, Path]:
     )
     _add_body(
         doc,
-        "**Results:** We present **PhytoFlow**, an open-source, cross-platform (Windows, macOS, Linux) double-click desktop workbench engineered around a hybrid local–remote architecture requiring neither root privileges nor Docker. PhytoFlow integrates: (i) a **Plant Pre-flight Validator & GFF3 Auto-Cleaner** that resolves chromosome drift, normalizes heterogeneous repository gene identifiers (`gene-`, `gene:`, `locus_tag`), flags multi-lane Illumina pseudoreplication, and extracts longest coding isoforms prior to compute; (ii) an integrated **Plant RNA-seq Pipeline** (`fastp` → `Salmon` or `HISAT2 + featureCounts` → `DESeq2/edgeR` → custom non-model plant GO/KEGG enrichment) paired with an interactive vector Plot Studio; and (iii) an integrated **Plant Gene Family Module** (`HMMER3/BLASTP`, ExPASy ProtParam physicochemical Table 1, `MAFFT` + `FastTree`/`IQ-TREE`, zero-dependency conserved motif discovery, distance-based duplication classification with saturation-aware Nei–Gojobori *K*_{a}/*K*_{s}, and a built-in offline 2000 bp plant cis-regulatory element scanner) with **native linkage to completed RNA-seq runs**. On a six-library public *Arabidopsis thaliana* leaf senescence contrast (`PRJNA1222333`, 23.05M read pairs), `Salmon` and `HISAT2+featureCounts` showed high cross-engine agreement across 38,295 shared genes (mean log_{2}(TPM+1) Pearson *r* = 0.9498, log_{2}FC *r* = 0.9263, 93.42% DEG overlap, and the same ten leading GO terms with ranks 6 and 7 exchanged) in 13.5–17.4 minutes on 4 threads. Native transcriptome linkage completed *AtWRKY* (72 members; 29 Up / 2 Down senescence DEGs, including `WRKY75` at +7.91 log_{2}FC) in 80.0 s and *AtNAC* (114 members; offline recovery of all five canonical NAC subdomains A–E; 37 Up / 5 Down DEGs, including `ORE1/ANAC092` at +5.68 and `NAP/ANAC029` at +2.91) in 55.1 s. Across five public plant genome databases spanning diploid *A. thaliana* and ~1 Gb allotetraploid *Brassica* crops (NCBI RefSeq, Ensembl Plants, NGDC/GWH, BRAD, BnaOmics), PhytoFlow achieved a 100% pass rate (5/5) in under 22 s per genome.",
+        "**Results:** We present **PhytoFlow**, an open-source, cross-platform (Windows, macOS, Linux) double-click desktop workbench engineered around a hybrid local–remote architecture requiring neither root privileges nor Docker. PhytoFlow integrates: (i) a **Plant Pre-flight Validator & GFF3 Auto-Cleaner** that resolves chromosome drift, normalizes heterogeneous repository gene identifiers (`gene-`, `gene:`, `locus_tag`), flags multi-lane Illumina pseudoreplication, and extracts longest coding isoforms prior to compute; (ii) an integrated **Plant RNA-seq Pipeline** (`fastp` → `Salmon` or `HISAT2 + featureCounts` → `DESeq2/edgeR` → custom non-model plant GO/KEGG enrichment) paired with an interactive vector Plot Studio; and (iii) an integrated **Plant Gene Family Module** (`HMMER3/BLASTP`, ExPASy ProtParam physicochemical Table 1, `MAFFT` + `FastTree`/`IQ-TREE`, zero-dependency conserved motif discovery, distance-based duplication classification with saturation-aware Nei–Gojobori *K*_{a}/*K*_{s}, and a built-in offline 2000 bp plant cis-regulatory element scanner) with **native linkage to completed RNA-seq runs**. On a six-library public *Arabidopsis thaliana* leaf senescence contrast (`PRJNA1222333`, 23.05M read pairs), `Salmon` and `HISAT2+featureCounts` showed high cross-engine agreement across 38,295 shared genes (mean log_{2}(TPM+1) Pearson *r* = 0.9498, log_{2}FC *r* = 0.9263, 93.42% DEG overlap, and the same ten leading GO terms with ranks 6 and 7 exchanged) in 13.5–17.4 minutes on 4 threads. Native transcriptome linkage completed *AtWRKY* (72 members; 29 Up / 2 Down senescence DEGs, including `WRKY75` at +7.91 log_{2}FC) in 80.0 s and *AtNAC* (114 members; offline recovery of all five canonical NAC subdomains A–E; 37 Up / 5 Down DEGs, including `ORE1/ANAC092` at +5.68 and `NAP/ANAC029` at +2.91) in 55.1 s. Across five public plant genome databases spanning diploid *A. thaliana* and ~1 Gb allotetraploid *Brassica* crops (NCBI RefSeq, Ensembl Plants, NGDC/GWH, BRAD, BnaOmics), PhytoFlow achieved a 100% pass rate (5/5) in under 22 s per genome. Independent third-party gold-standard benchmarks confirmed numerical fidelity against BioPython ProtParam (186 proteins: MW *r* = 1.0000, GRAVY *r* = 1.0000, pI *r* = 0.9998), official `KaKs_Calculator 2.0` (`-m NG` *K*_{a}/*K*_{s} *r* = 0.9972; 54/54 saturated exclusions confirmed), independent Bioconductor `edgeR`/`limma-voom` (log_{2}FC *r* = 0.9984 / 0.9890; 97.2% three-way DEG consensus; exact `fisher.test` GO identity within 4.26×10^{-14} across 576 terms), and BioPython promoter scanning (3,720/3,720 cells = 100.0%).",
     )
     _add_body(
         doc,
@@ -343,7 +343,7 @@ def build_word_manuscript(repo_url: str) -> Tuple[Path, Path]:
     _add_table(
         doc,
         "**Table 1.** Feature comparison of PhytoFlow against widely used transcriptomics and plant bioinformatics platforms.",
-        ["Capability", "PhytoFlow (v0.2.0)", "TBtools-II", "nf-core/rnaseq", "Galaxy", "iDEP", "Manual CLI+R"],
+        ["Capability", "PhytoFlow (v0.3.0)", "TBtools-II", "nf-core/rnaseq", "Galaxy", "iDEP", "Manual CLI+R"],
         [
             ["Double-click desktop GUI (Win/macOS/Linux)", "**Yes (Native WebView)**", "Yes (Java Swing)", "No (CLI)", "No (Web)", "No (Web)", "No (CLI)"],
             ["One-click end-to-end FASTQ → Report + Figures", "**Yes (single launch)**", "Partial (modular)", "Yes (CLI config)", "Manual workflow", "Matrix only", "Manual scripts"],
@@ -465,10 +465,16 @@ def build_word_manuscript(repo_url: str) -> Tuple[Path, Path]:
         font_size=8.3,
     )
 
-    _add_h2(doc, "3.4 Operational Usability, Measured Runtime Profile, Packaging, and QA")
+    _add_h2(doc, "3.4 Independent Third-Party Gold-Standard Accuracy Validation")
     _add_body(
         doc,
-        "After initial input selection and configuration, users launch each complete multi-stage RNA-seq or linked gene family pipeline with a single action (measured end-to-end wall-clock runtimes summarized in Fig. 4D). The packaged standalone Windows desktop bundle (`PhytoFlow.exe`, **180.8 MB**) requires no Python, R, or Node installation by end users, opens its native EdgeWebView2 window in **3.78 s**, enforces per-launch session-token authentication (blocking unauthenticated API calls with HTTP 401), and passes **20/20 automated `pytest` tests**.",
+        "To verify numerical fidelity beyond internal cross-engine consistency, we audited all four major computational modules directly against independent third-party gold-standard tools on the real *A. thaliana* `PRJNA1222333`, *AtWRKY*, and *AtNAC* outputs (Supplementary Fig. S1; Supplementary Table S6): (1) **Physicochemical properties vs. BioPython `ProtParam`** [Cock et al., 2009] across all 186 real proteins (72 WRKY + 114 NAC) achieved Pearson *r* = 1.000000 for MW (MAE 0.0026 kDa), *r* = 0.999999 for GRAVY (MAE 0.0003), and *r* = 0.999796 for pI (MAE 0.0184); (2) **Evolutionary *K*_{a}/*K*_{s} vs. official `KaKs_Calculator 2.0`** [Wang et al., 2010] across all 127 paralogous pairs confirmed **100.0% (54/54)** of PhytoFlow's saturated exclusions as `NA` (32) or *K*_{s} > 2.0 (22) under `-m NG`, achieved *K*_{a} *r* = 0.999996 (MAE 0.0035), *K*_{s} *r* = 0.99022, and *K*_{a}/*K*_{s} *r* = 0.99724 (ρ = 0.9909, MAE 0.0306; 73/73 purifying-selection agreement) across the 73 estimable pairs, and maintained strong cross-model agreement vs. Yang–Nielsen (`-m YN`, *n* = 72, *r* = 0.9145, 72/72 < 1); (3) **Three-way Bioconductor RNA-seq & exact `fisher.test` GO audit** across 14,578 expressed `PRJNA1222333` genes yielded log_{2}FC Pearson *r* = 0.9984 (ρ = 0.9998; 6,053/6,153 = 98.37% DEG overlap) against `edgeR` GLM-QLF, *r* = 0.9890 (ρ = 0.9958; 97.50% overlap) against `limma-voom` [Ritchie et al., 2015], **5,983 (97.24%) three-way consensus DEGs**, and machine-precision identity against exact one-sided `stats::fisher.test` across all 576 significant GO terms (max |Δlog_{10}*p*| = 4.26×10^{-14}); and (4) **Offline motif & promoter cis-scanner audits** achieved 100.0% Pfam envelope precision and 100.0% member recall (72/72) in *AtWRKY*, 99.7% precision and 73.7% recall (84/114) in *AtNAC* against independent `HMMER3` domain envelopes, plus **3,720/3,720 (100.00%) exact cell concordance** (3,630/3,630 hits) for the offline 2000 bp promoter scanner against BioPython `Bio.Seq.reverse_complement()`.",
+    )
+
+    _add_h2(doc, "3.5 Operational Usability, Measured Runtime Profile, Packaging, and QA")
+    _add_body(
+        doc,
+        "After initial input selection and configuration, users launch each complete multi-stage RNA-seq or linked gene family pipeline with a single action (measured end-to-end wall-clock runtimes summarized in Fig. 4D). The packaged standalone Windows desktop bundle (`PhytoFlow.exe`, **180.8 MB**; `v0.3.0` also ships automated CI releases for macOS Apple Silicon, macOS Intel x86_64, and Linux x64) requires no Python, R, or Node installation by end users, opens its native EdgeWebView2 window in **3.78 s**, enforces per-launch session-token and read-only HMAC artifact-token authentication with CSP sandbox isolation (blocking unauthenticated API calls with HTTP 401), and passes **23/23 automated `pytest` tests**.",
     )
 
     _add_figure(
@@ -515,6 +521,9 @@ def build_word_manuscript(repo_url: str) -> Tuple[Path, Path]:
         "15. Patro R, Duggal G, Love MI, Irizarry RA, Kingsford C (2017) Salmon provides fast and bias-aware quantification of transcript expression. *Nature Methods*, 14(4), 417–419.",
         "16. Price MN, Dehal PS, Arkin AP (2010) FastTree 2 – approximately maximum-likelihood trees for large alignments. *PLoS ONE*, 5(3), e9490.",
         "17. Robinson MD, McCarthy DJ, Smyth GK (2010) edgeR: a Bioconductor package for differential expression analysis of digital gene expression data. *Bioinformatics*, 26(1), 139–140.",
+        "18. Cock PJA, Antao T, Chang JT, et al. (2009) Biopython: freely available Python tools for computational molecular biology and bioinformatics. *Bioinformatics*, 25(11), 1422–1423.",
+        "19. Ritchie ME, Phipson B, Wu D, et al. (2015) limma powers differential expression analyses for RNA-sequencing and microarray studies. *Nucleic Acids Research*, 43(7), e47.",
+        "20. Wang D, Zhang Y, Zhang Z, Zhu J, Yu J (2010) KaKs_Calculator 2.0: a toolkit incorporating gamma-series methods and sliding window strategies. *Genomics, Proteomics & Bioinformatics*, 8(1), 77–80.",
     ]
     for r in refs:
         p = doc.add_paragraph()
@@ -631,8 +640,28 @@ def build_word_manuscript(repo_url: str) -> Tuple[Path, Path]:
             ["Round 2", "`preflight.py`, `gene_family.py`, remote GF", "Partial contig ignore, missing `gene:`, multi-lane splitting, JC clamping (`Ks=3.2381`), unverified WGD label", "`CHROM_PARTIAL_MISMATCH`, `gene:`, lane warning, `None`/`NaN` saturation guard, distance-based classes"],
             ["Round 3", "`api/app.py`, `main.py`", "Unauthenticated loopback API, symlink escape in `deg-preview`, port race", "`TrustedHostMiddleware`, 256-bit `X-PhytoFlow-Token`, `_resolve_safe_job_file`, bound `sockets=[sock]`"],
             ["Round 4", "Manuscript & Fig. 4D", "Verify `cleaned.gtf` gene-ID parity, avoid overstating point *K*_{a}/*K*_{s}/WGD/scaling, remove unmeasured step counts", "Documented `cleaned.gtf -g gene_id`, 6/8 markers, WRKY/1k density, measured runtime Fig. 4D"],
+            ["Round 5", "`v0.3.0` UI & Security", "External-browser report 401 token mismatch, iframe CSP isolation, `NaN` JSON serialization, macOS x86_64 CI", "Read-only HMAC `file_token` + CSP `sandbox`, object null-guard, i18n/theme/table explorer, `macos-15-intel` CI (23/23 tests)"],
         ],
         font_size=8.2,
+    )
+
+    _add_table(
+        sdoc,
+        "**Supplementary Table S6.** Independent third-party gold-standard accuracy validation across all four computational modules.",
+        ["ID", "PhytoFlow Module", "Gold-Standard Reference", "Real Plant Test Set", "Quantitative Concordance"],
+        [
+            ["B1", "ExPASy ProtParam Table 1", "BioPython `ProtParam`", "186 real *A. thaliana* proteins (72 WRKY + 114 NAC)", "MW *r* = 1.000000 (MAE 0.0026 kDa); GRAVY *r* = 0.999999 (MAE 0.0003); pI *r* = 0.999796 (MAE 0.0184)"],
+            ["B2", "Nei–Gojobori *K*_{a}/*K*_{s}", "Official `KaKs_Calculator 2.0` (`-m NG` & `-m YN`)", "127 paralogous pairs (73 estimable, 54 saturated)", "vs. NG: *K*_{a} *r* = 0.999996, *K*_{s} *r* = 0.99022, *K*_{a}/*K*_{s} *r* = 0.99724 (ρ = 0.9909, MAE 0.0306); **54/54 (100%)** saturated pairs confirmed NA/*K*_{s}>2; vs. YN (*n*=72): *r* = 0.9145 (100% <1)"],
+            ["B3", "RNA-seq `DESeq2` & GO", "Bioconductor `edgeR` QLF, `limma-voom`, & exact `fisher.test`", "`PRJNA1222333` (14,578 expressed genes; 576 sig. GO terms)", "vs. edgeR log_{2}FC *r* = 0.9984 (98.37% DEG overlap); vs. limma *r* = 0.9890 (97.50%); **5,983 (97.24%)** 3-way DEGs; GO vs. `fisher.test` max |Δlog_{10}*p*| = 4.26×10^{-14}"],
+            ["B4", "Offline Motifs & 2000 bp Cis", "`HMMER3` Pfam envelopes & BioPython `Bio.Seq`", "186 proteins & 3,720 promoter cis cells (3,630 hits)", "WRKY motifs: 100.0% precision / 100.0% recall; NAC motifs: 99.7% precision / 73.7% recall; Cis-scanner: **3,720/3,720 (100.00%)** exact match"],
+        ],
+        font_size=8.1,
+    )
+
+    _add_figure(
+        sdoc,
+        [(FIGS_DIR / "FigS1_External_GoldStandard_Validation.png", 6.4)],
+        "**Supplementary Figure S1.** Independent third-party gold-standard accuracy validation across **(A)** BioPython `ProtParam` (186 real *Arabidopsis* proteins), **(B)** official `KaKs_Calculator 2.0` (`-m NG` and `-m YN`, 127 paralogous pairs), **(C)** three-way Bioconductor RNA-seq concordance (`DESeq2` vs. `edgeR` GLM-QLF & `limma-voom`) plus machine-precision `fisher.test` GO audit (576 terms), and **(D)** offline PWM motif Pfam precision/recall & 100.0% BioPython promoter cis-scanner concordance (3,720 cells).",
     )
 
     _add_h1(sdoc, "Supplementary Protocol: First-Launch Notes & Reproduction")
@@ -642,7 +671,7 @@ def build_word_manuscript(repo_url: str) -> Tuple[Path, Path]:
     )
     _add_body(
         sdoc,
-        f"**Repository & Reproduction:** Clone `{repo_url}` and run `pytest -v`, `python scripts/run_case_study_benchmark.py`, `python scripts/run_wrky_case_study.py`, `python scripts/run_m3_multispecies_stress.py`, and `python scripts/build_m4_benchmark_figure.py`.",
+        f"**Repository & Reproduction:** Clone `{repo_url}` and run `pytest -v`, `python scripts/run_case_study_benchmark.py`, `python scripts/run_wrky_case_study.py`, `python scripts/run_m3_multispecies_stress.py`, `python scripts/run_external_accuracy_benchmarks.py`, and `python scripts/build_m4_benchmark_figure.py`.",
     )
 
     supp_docx = WORD_DIR / "PhytoFlow_Supplementary_Information.docx"
@@ -671,6 +700,7 @@ def build_latex_package(repo_url: str) -> Tuple[Path, Path, Path, Path]:
         "Fig4B_AtNAC_Linked_Expression.png",
         "Fig4C_AtNAC_KaKs.png",
         "Fig_Benchmark_Summary.png",
+        "FigS1_External_GoldStandard_Validation.png",
     ]
     for name in needed_pngs:
         src = FIGS_DIR / name
@@ -844,6 +874,36 @@ def build_latex_package(repo_url: str) -> Tuple[Path, Path, Path, Path]:
   pages={139--140},
   year={2010}
 }
+
+@article{cock2009biopython,
+  title={{Biopython}: freely available {Python} tools for computational molecular biology and bioinformatics},
+  author={Cock, Peter J A and Antao, Tiago and Chang, Jeffrey T and Chapman, Brad A and Cox, Cymon J and Dalke, Andrew and Friedberg, Iddo and Hamelryck, Thomas and Kauff, Frank and Wilczynski, Bartek and de Hoon, Michiel J L},
+  journal={Bioinformatics},
+  volume={25},
+  number={11},
+  pages={1422--1423},
+  year={2009}
+}
+
+@article{ritchie2015limma,
+  title={{limma} powers differential expression analyses for {RNA}-sequencing and microarray studies},
+  author={Ritchie, Matthew E and Phipson, Belinda and Wu, Di and Hu, Yifang and Law, Charity W and Shi, Wei and Smyth, Gordon K},
+  journal={Nucleic Acids Research},
+  volume={43},
+  number={7},
+  pages={e47},
+  year={2015}
+}
+
+@article{wang2010kaks,
+  title={{KaKs\_Calculator 2.0}: a toolkit incorporating gamma-series methods and sliding window strategies},
+  author={Wang, Dapeng and Zhang, Yubin and Zhang, Zhang and Zhu, Jiang and Yu, Jun},
+  journal={Genomics, Proteomics \& Bioinformatics},
+  volume={8},
+  number={1},
+  pages={77--80},
+  year={2010}
+}
 """
     bib_path = LATEX_DIR / "references.bib"
     bib_path.write_text(bib_content, encoding="utf-8", newline="\n")
@@ -890,7 +950,7 @@ def build_latex_package(repo_url: str) -> Tuple[Path, Path, Path, Path]:
 \noindent\textbf{{Motivation:}} Wet-lab plant biologists routinely perform paired RNA-seq differential expression and gene family analyses to identify candidate transcription factors and functional loci. Yet existing software forces a trade-off between command-line workflow engines (e.g., \texttt{{nf-core/rnaseq}}, Snakemake) that require Linux, Docker, or root administration, and modular graphical toolkits (e.g., TBtools-II, Galaxy, and external web portals such as MEME Suite and PlantCARE) that require users to manually chain disparate utilities, reformat intermediate tables, and rely on third-party web servers. Furthermore, plant genomics introduces distinct technical failure modes---heterogeneous GFF3/GTF dialects across public repositories, pervasive alternative splicing, and gigabase-scale polyploid crop genomes that exceed laptop memory while campus Linux servers disallow root or Docker containers.
 
 \medskip
-\noindent\textbf{{Results:}} We present \textbf{{PhytoFlow}}, an open-source, cross-platform (Windows, macOS, Linux) double-click desktop workbench engineered around a hybrid local--remote architecture requiring neither root privileges nor Docker. PhytoFlow integrates: (i) a \textbf{{Plant Pre-flight Validator \& GFF3 Auto-Cleaner}} that resolves chromosome drift, normalizes heterogeneous repository gene identifiers (\texttt{{gene-}}, \texttt{{gene:}}, \texttt{{locus\_tag}}), flags multi-lane Illumina pseudoreplication, and extracts longest coding isoforms prior to compute; (ii) an integrated \textbf{{Plant RNA-seq Pipeline}} (\texttt{{fastp}} $\rightarrow$ \texttt{{Salmon}} or \texttt{{HISAT2 + featureCounts}} $\rightarrow$ \texttt{{DESeq2/edgeR}} $\rightarrow$ custom non-model plant GO/KEGG enrichment) paired with an interactive vector Plot Studio; and (iii) an integrated \textbf{{Plant Gene Family Module}} (\texttt{{HMMER3/BLASTP}}, ExPASy ProtParam physicochemical Table~1, \texttt{{MAFFT}} + \texttt{{FastTree}}/\texttt{{IQ-TREE}}, zero-dependency conserved motif discovery, distance-based duplication classification with saturation-aware Nei--Gojobori $K_a/K_s$, and a built-in offline 2000~bp plant cis-regulatory element scanner) with \textbf{{native linkage to completed RNA-seq runs}}. On a six-library public \textit{{Arabidopsis thaliana}} leaf senescence contrast (\texttt{{PRJNA1222333}}, 23.05M read pairs), \texttt{{Salmon}} and \texttt{{HISAT2+featureCounts}} showed high cross-engine agreement across 38,295 shared genes (mean $\log_2(\text{{TPM}}+1)$ Pearson $r = 0.9498$, $\log_2\text{{FC}}$ $r = 0.9263$, 93.42\% DEG overlap, and the same ten leading GO terms with ranks 6 and 7 exchanged) in 13.5--17.4~min on 4 threads. Native transcriptome linkage completed \textit{{AtWRKY}} (72 members; 29 Up / 2 Down senescence DEGs, including \texttt{{WRKY75}} at $+7.91\;\log_2\text{{FC}}$) in 80.0~s and \textit{{AtNAC}} (114 members; offline recovery of all five canonical NAC subdomains A--E; 37 Up / 5 Down DEGs, including \texttt{{ORE1/ANAC092}} at $+5.68$ and \texttt{{NAP/ANAC029}} at $+2.91$) in 55.1~s. Across five public plant genome databases spanning diploid \textit{{A. thaliana}} and $\sim$1~Gb allotetraploid \textit{{Brassica}} crops (NCBI RefSeq, Ensembl Plants, NGDC/GWH, BRAD, BnaOmics), PhytoFlow achieved a 100\% pass rate (5/5) in under 22~s per genome.
+\noindent\textbf{{Results:}} We present \textbf{{PhytoFlow}}, an open-source, cross-platform (Windows, macOS, Linux) double-click desktop workbench engineered around a hybrid local--remote architecture requiring neither root privileges nor Docker. PhytoFlow integrates: (i) a \textbf{{Plant Pre-flight Validator \& GFF3 Auto-Cleaner}} that resolves chromosome drift, normalizes heterogeneous repository gene identifiers (\texttt{{gene-}}, \texttt{{gene:}}, \texttt{{locus\_tag}}), flags multi-lane Illumina pseudoreplication, and extracts longest coding isoforms prior to compute; (ii) an integrated \textbf{{Plant RNA-seq Pipeline}} (\texttt{{fastp}} $\rightarrow$ \texttt{{Salmon}} or \texttt{{HISAT2 + featureCounts}} $\rightarrow$ \texttt{{DESeq2/edgeR}} $\rightarrow$ custom non-model plant GO/KEGG enrichment) paired with an interactive vector Plot Studio; and (iii) an integrated \textbf{{Plant Gene Family Module}} (\texttt{{HMMER3/BLASTP}}, ExPASy ProtParam physicochemical Table~1, \texttt{{MAFFT}} + \texttt{{FastTree}}/\texttt{{IQ-TREE}}, zero-dependency conserved motif discovery, distance-based duplication classification with saturation-aware Nei--Gojobori $K_a/K_s$, and a built-in offline 2000~bp plant cis-regulatory element scanner) with \textbf{{native linkage to completed RNA-seq runs}}. On a six-library public \textit{{Arabidopsis thaliana}} leaf senescence contrast (\texttt{{PRJNA1222333}}, 23.05M read pairs), \texttt{{Salmon}} and \texttt{{HISAT2+featureCounts}} showed high cross-engine agreement across 38,295 shared genes (mean $\log_2(\text{{TPM}}+1)$ Pearson $r = 0.9498$, $\log_2\text{{FC}}$ $r = 0.9263$, 93.42\% DEG overlap, and the same ten leading GO terms with ranks 6 and 7 exchanged) in 13.5--17.4~min on 4 threads. Native transcriptome linkage completed \textit{{AtWRKY}} (72 members; 29 Up / 2 Down senescence DEGs, including \texttt{{WRKY75}} at $+7.91\;\log_2\text{{FC}}$) in 80.0~s and \textit{{AtNAC}} (114 members; offline recovery of all five canonical NAC subdomains A--E; 37 Up / 5 Down DEGs, including \texttt{{ORE1/ANAC092}} at $+5.68$ and \texttt{{NAP/ANAC029}} at $+2.91$) in 55.1~s. Across five public plant genome databases spanning diploid \textit{{A. thaliana}} and $\sim$1~Gb allotetraploid \textit{{Brassica}} crops (NCBI RefSeq, Ensembl Plants, NGDC/GWH, BRAD, BnaOmics), PhytoFlow achieved a 100\% pass rate (5/5) in under 22~s per genome. Independent third-party gold-standard benchmarks confirmed numerical fidelity against BioPython \texttt{{ProtParam}} (186 proteins: MW $r = 1.0000$, GRAVY $r = 1.0000$, pI $r = 0.9998$), official \texttt{{KaKs\_Calculator 2.0}} (\texttt{{-m NG}} $K_a/K_s$ $r = 0.9972$; 54/54 saturated exclusions confirmed), Bioconductor \texttt{{edgeR}}/\texttt{{limma-voom}} ($\log_2\text{{FC}}$ $r = 0.9984$/$0.9890$; 97.2\% three-way DEG consensus; exact \texttt{{fisher.test}} GO identity within $4.26\times10^{{-14}}$ across 576 terms), and BioPython promoter scanning (3,720/3,720 = 100.0\%).
 
 \medskip
 \noindent\textbf{{Availability and Implementation:}} PhytoFlow is implemented in Python, vanilla ES JavaScript, and R, and is openly distributed under the MIT License at \url{{{repo_url}}} with standalone desktop packaging (\texttt{{PyInstaller}}) and cross-platform CI workflows for Windows, macOS, and Linux.
@@ -980,8 +1040,12 @@ Linking Pfam profiles directly to the completed \texttt{{PRJNA1222333}} job comp
 \label{{fig:nac}}
 \end{{figure}}
 
-\subsection{{Five-Database Plant Genome Stress Test, Runtime Profile, and Packaging}}
-Across five heterogeneous public databases spanning diploid \textit{{A. thaliana}} and four $\sim$0.9--1.1~Gb allotetraploid \textit{{Brassica}} assemblies (Table~\ref{{tab:stress}}, Fig.~\ref{{fig:benchmark}}B), PhytoFlow achieved a 100\% pass rate (5/5) in 17.1--21.7~s per $\sim$1~Gb genome (mean 19.7~s). WRKY screen counts ranged from 175 to 297 across four \textit{{Brassica}} assemblies versus 72 in \textit{{A. thaliana}}, with the two \textit{{B. juncea}} releases yielding 2.33 (Ensembl Plants) and 2.95 (BRAD) WRKY hits per 1,000 extracted proteins. After input configuration, each integrated workflow launches with a single action (Fig.~\ref{{fig:benchmark}}D). The standalone Windows bundle (\texttt{{PhytoFlow.exe}}, 180.8~MB) boots its native EdgeWebView2 window in 3.78~s, blocks unauthenticated API requests (HTTP 401), and passes 20/20 automated \texttt{{pytest}} checks.
+\subsection{{Five-Database Plant Genome Stress Test, External Gold-Standard Validation, and Packaging}}
+Across five heterogeneous public databases spanning diploid \textit{{A. thaliana}} and four $\sim$0.9--1.1~Gb allotetraploid \textit{{Brassica}} assemblies (Table~\ref{{tab:stress}}, Fig.~\ref{{fig:benchmark}}B), PhytoFlow achieved a 100\% pass rate (5/5) in 17.1--21.7~s per $\sim$1~Gb genome (mean 19.7~s). WRKY screen counts ranged from 175 to 297 across four \textit{{Brassica}} assemblies versus 72 in \textit{{A. thaliana}}, with the two \textit{{B. juncea}} releases yielding 2.33 (Ensembl Plants) and 2.95 (BRAD) WRKY hits per 1,000 extracted proteins.
+
+Independent third-party gold-standard benchmarks across the real \textit{{A. thaliana}} outputs verified numerical fidelity across all four core computational engines (Supplementary Fig.~S1; Supplementary Table~S6): (i) physicochemical properties across 186 real proteins (72 WRKY + 114 NAC) matched BioPython \texttt{{ProtParam}} \citep{{cock2009biopython}} at $r = 1.000000$ for MW (MAE $0.0026$~kDa), $r = 0.999999$ for GRAVY (MAE $0.0003$), and $r = 0.999796$ for pI (MAE $0.0184$); (ii) across all 127 paralogous pairs, 54/54 (100.0\%) of PhytoFlow's saturated exclusions were independently confirmed as \texttt{{NA}} (32) or $K_s > 2.0$ (22) by official \texttt{{KaKs\_Calculator 2.0}} (\texttt{{-m NG}}) \citep{{wang2010kaks}}, while the 73 estimable pairs achieved $K_a$ $r = 0.999996$, $K_s$ $r = 0.99022$, and $K_a/K_s$ $r = 0.99724$ ($\rho = 0.9909$, MAE $0.0306$; 73/73 purifying-selection agreement; cross-model \texttt{{-m YN}} $n=72$, $r = 0.9145$, 72/72 $< 1$); (iii) three-way Bioconductor RNA-seq concordance across 14,578 expressed \texttt{{PRJNA1222333}} genes achieved $\log_2\text{{FC}}$ $r = 0.9984$ ($\rho = 0.9998$; 98.37\% DEG overlap) against \texttt{{edgeR}} GLM-QLF \citep{{robinson2010edger}}, $r = 0.9890$ ($\rho = 0.9958$; 97.50\% overlap) against \texttt{{limma-voom}} \citep{{ritchie2015limma}}, 5,983 (97.24\%) three-way consensus DEGs, and machine-precision identity against exact one-sided \texttt{{stats::fisher.test}} across all 576 significant GO terms ($\max|\Delta\log_{{10}} p| = 4.26\times10^{{-14}}$); and (iv) offline PWM motifs achieved 100.0\% Pfam envelope precision / 100.0\% member recall in \textit{{AtWRKY}} and 99.7\% precision / 73.7\% recall in \textit{{AtNAC}} vs.\ \texttt{{HMMER3}} domain envelopes, while the offline 2000~bp cis-scanner matched BioPython \texttt{{Bio.Seq}} on 3,720/3,720 cells (100.00\%; 3,630/3,630 hits).
+
+After input configuration, each integrated workflow launches with a single action (Fig.~\ref{{fig:benchmark}}D). The standalone Windows bundle (\texttt{{PhytoFlow.exe}}, 180.8~MB; \texttt{{v0.3.0}} also ships automated CI releases for macOS Apple Silicon, macOS Intel x86\_64, and Linux x64) boots its native EdgeWebView2 window in 3.78~s, enforces per-launch session and read-only HMAC artifact-token authentication with CSP sandbox isolation (HTTP 401 on unauthorized calls), and passes 23/23 automated \texttt{{pytest}} checks.
 
 \begin{{table*}}[t]
 \centering
@@ -1030,6 +1094,9 @@ All benchmark datasets (\texttt{{PRJNA1222333}}, TAIR10.1, TAIR GO GAF, Pfam \te
 \usepackage[T1]{{fontenc}}
 \usepackage[utf8]{{inputenc}}
 \usepackage{{mathptmx}}
+\usepackage{{amsmath,amssymb}}
+\usepackage{{graphicx}}
+\usepackage{{caption}}
 \usepackage{{booktabs}}
 \usepackage{{tabularx}}
 \usepackage[colorlinks=true,urlcolor=blue]{{hyperref}}
@@ -1076,8 +1143,29 @@ GO Terms (FDR $< 0.05$) & 577 & 576 & Same top 10 (ranks 6 \& 7 swapped) \\
 \end{{tabularx}}
 \end{{table}}
 
+\section*{{Supplementary Table S6. Independent Third-Party Gold-Standard Accuracy Validation}}
+\begin{{table}}[h!]
+\centering\footnotesize
+\begin{{tabularx}}{{\textwidth}}{{l l l X}}
+\toprule
+\textbf{{ID}} & \textbf{{Module}} & \textbf{{Gold-Standard Tool}} & \textbf{{Real Plant Dataset \& Quantitative Concordance}} \\
+\midrule
+B1 & ProtParam Table~1 & BioPython \texttt{{ProtParam}} & 186 real \textit{{A. thaliana}} proteins (72 WRKY + 114 NAC): MW $r=1.000000$ (MAE 0.0026~kDa), GRAVY $r=0.999999$ (MAE 0.0003), pI $r=0.999796$ (MAE 0.0184). \\
+B2 & Nei--Gojobori $K_a/K_s$ & \texttt{{KaKs\_Calculator 2.0}} (\texttt{{-m NG}}, \texttt{{-m YN}}) & 127 paralogous pairs (73 estimable, 54 saturated): vs.\ NG $K_a$ $r=0.999996$, $K_s$ $r=0.99022$, $K_a/K_s$ $r=0.99724$ ($\rho=0.9909$, MAE 0.0306); 54/54 (100\%) saturated confirmed \texttt{{NA}}/$K_s>2$; vs.\ YN ($n=72$) $r=0.9145$ (100\% $<1$). \\
+B3 & RNA-seq \texttt{{DESeq2}} \& GO & Bioconductor \texttt{{edgeR}} QLF, \texttt{{limma-voom}}, \texttt{{fisher.test}} & \texttt{{PRJNA1222333}} (14,578 expressed genes; 576 sig.\ GO terms): vs.\ \texttt{{edgeR}} $\log_2\text{{FC}}$ $r=0.9984$ (98.37\% overlap); vs.\ \texttt{{limma-voom}} $r=0.9890$ (97.50\%); 5,983 (97.24\%) 3-way DEGs; GO vs.\ \texttt{{fisher.test}} $\max|\Delta\log_{{10}}p|=4.26\times10^{{-14}}$. \\
+B4 & Offline Motifs \& Cis & \texttt{{HMMER3}} Pfam \& BioPython \texttt{{Bio.Seq}} & 186 proteins \& 3,720 promoter cis cells: WRKY motifs 100.0\% precision / 100.0\% recall; NAC motifs 99.7\% precision / 73.7\% recall; Cis-scanner 3,720/3,720 (100.00\%) exact match (3,630 hits). \\
+\bottomrule
+\end{{tabularx}}
+\end{{table}}
+
+\begin{{figure}}[h!]
+\centering
+\includegraphics[width=0.98\textwidth]{{figures/FigS1_External_GoldStandard_Validation.png}}
+\caption*{{\textbf{{Supplementary Figure S1.}} Independent third-party gold-standard accuracy validation of PhytoFlow against (A) BioPython \texttt{{ProtParam}}, (B) official \texttt{{KaKs\_Calculator 2.0}} (\texttt{{-m NG}} and \texttt{{-m YN}}), (C) independent Bioconductor \texttt{{edgeR}} GLM-QLF, \texttt{{limma-voom}}, and exact \texttt{{stats::fisher.test}} across 576 GO terms, and (D) independent \texttt{{HMMER3}} Pfam envelopes and BioPython \texttt{{Bio.Seq}} promoter scanning.}}
+\end{{figure}}
+
 \section*{{Supplementary Protocol \& Repository}}
-Source code, complete Supplementary Tables S3--S5, unsigned OS launch guidance, and automated reproduction scripts are available at \url{{{repo_url}}}.
+Source code, complete Supplementary Tables S3--S6, unsigned OS launch guidance, and automated reproduction scripts (including \texttt{{scripts/run\_external\_accuracy\_benchmarks.py}}) are available at \url{{{repo_url}}}.
 \end{{document}}
 """
     supp_tex = LATEX_DIR / "Supplementary_Information.tex"

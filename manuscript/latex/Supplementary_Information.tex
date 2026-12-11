@@ -3,6 +3,9 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{caption}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage[colorlinks=true,urlcolor=blue]{hyperref}
@@ -49,6 +52,27 @@ GO Terms (FDR $< 0.05$) & 577 & 576 & Same top 10 (ranks 6 \& 7 swapped) \\
 \end{tabularx}
 \end{table}
 
+\section*{Supplementary Table S6. Independent Third-Party Gold-Standard Accuracy Validation}
+\begin{table}[h!]
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{ID} & \textbf{Module} & \textbf{Gold-Standard Tool} & \textbf{Real Plant Dataset \& Quantitative Concordance} \\
+\midrule
+B1 & ProtParam Table~1 & BioPython \texttt{ProtParam} & 186 real \textit{A. thaliana} proteins (72 WRKY + 114 NAC): MW $r=1.000000$ (MAE 0.0026~kDa), GRAVY $r=0.999999$ (MAE 0.0003), pI $r=0.999796$ (MAE 0.0184). \\
+B2 & Nei--Gojobori $K_a/K_s$ & \texttt{KaKs\_Calculator 2.0} (\texttt{-m NG}, \texttt{-m YN}) & 127 paralogous pairs (73 estimable, 54 saturated): vs.\ NG $K_a$ $r=0.999996$, $K_s$ $r=0.99022$, $K_a/K_s$ $r=0.99724$ ($\rho=0.9909$, MAE 0.0306); 54/54 (100\%) saturated confirmed \texttt{NA}/$K_s>2$; vs.\ YN ($n=72$) $r=0.9145$ (100\% $<1$). \\
+B3 & RNA-seq \texttt{DESeq2} \& GO & Bioconductor \texttt{edgeR} QLF, \texttt{limma-voom}, \texttt{fisher.test} & \texttt{PRJNA1222333} (14,578 expressed genes; 576 sig.\ GO terms): vs.\ \texttt{edgeR} $\log_2\text{FC}$ $r=0.9984$ (98.37\% overlap); vs.\ \texttt{limma-voom} $r=0.9890$ (97.50\%); 5,983 (97.24\%) 3-way DEGs; GO vs.\ \texttt{fisher.test} $\max|\Delta\log_{10}p|=4.26\times10^{-14}$. \\
+B4 & Offline Motifs \& Cis & \texttt{HMMER3} Pfam \& BioPython \texttt{Bio.Seq} & 186 proteins \& 3,720 promoter cis cells: WRKY motifs 100.0\% precision / 100.0\% recall; NAC motifs 99.7\% precision / 73.7\% recall; Cis-scanner 3,720/3,720 (100.00\%) exact match (3,630 hits). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/FigS1_External_GoldStandard_Validation.png}
+\caption*{\textbf{Supplementary Figure S1.} Independent third-party gold-standard accuracy validation of PhytoFlow against (A) BioPython \texttt{ProtParam}, (B) official \texttt{KaKs\_Calculator 2.0} (\texttt{-m NG} and \texttt{-m YN}), (C) independent Bioconductor \texttt{edgeR} GLM-QLF, \texttt{limma-voom}, and exact \texttt{stats::fisher.test} across 576 GO terms, and (D) independent \texttt{HMMER3} Pfam envelopes and BioPython \texttt{Bio.Seq} promoter scanning.}
+\end{figure}
+
 \section*{Supplementary Protocol \& Repository}
-Source code, complete Supplementary Tables S3--S5, unsigned OS launch guidance, and automated reproduction scripts are available at \url{https://github.com/ShuhengYu/PhytoFlow}.
+Source code, complete Supplementary Tables S3--S6, unsigned OS launch guidance, and automated reproduction scripts (including \texttt{scripts/run\_external\_accuracy\_benchmarks.py}) are available at \url{https://github.com/ShuhengYu/PhytoFlow}.
 \end{document}
