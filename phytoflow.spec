@@ -10,7 +10,13 @@ hiddenimports = (
     collect_submodules("uvicorn")
     + collect_submodules("fastapi")
     + collect_submodules("webview")
-    + ["matplotlib.backends.backend_svg", "matplotlib.backends.backend_agg"]
+    + collect_submodules("phytoflow.charts")
+    + [
+        "matplotlib.backends.backend_svg",
+        "matplotlib.backends.backend_agg",
+        "matplotlib.backends.backend_pdf",
+        "openpyxl",
+    ]
 )
 
 a = Analysis(

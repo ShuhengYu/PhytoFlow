@@ -1,0 +1,326 @@
+"""BioChart Gallery orchestration engine: DatasetStore, smart column auto-mapping, rendering, and reproducibility."""
+
+from __future__ import annotations
+
+import secrets
+import shutil
+import threading
+from collections import OrderedDict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Tuple
+
+import matplotlib.pyplot as plt
+import pandas as pd
+
+from phytoflow import __version__
+from phytoflow.charts.demo_data import get_demo_tsv
+from phytoflow.charts.io_parser import ParsedTable, parse_delimited_text, parse_local_file, parse_uploaded_payload
+from phytoflow.charts.renderers_advanced import ADVANCED_RENDERERS
+from phytoflow.charts.renderers_basic import BASIC_RENDERERS
+from phytoflow.charts.renderers_omics import OMICS_RENDERERS
+from phytoflow.charts.specs import CHART_SPEC_MAP, CHART_SPECS, ChartSpec
+from phytoflow.charts.style import JOURNAL_PALETTES, publication_rc, save_figure_bundle
+
+RendererFn = Callable[[pd.DataFrame, Dict[str, object], Dict[str, object]], Tuple[plt.Figure, Dict[str, object]]]
+
+ALL_RENDERERS: Dict[str, RendererFn] = {
+    **BASIC_RENDERERS,
+    **ADVANCED_RENDERERS,
+    **OMICS_RENDERERS,
+}
+
+# Maps compatible PhytoFlow job result filenames to default chart recommendations
+JOB_ARTIFACT_CHARTS: Dict[str, List[str]] = {
+    "deg_results.tsv": ["volcano_plot", "ma_plot", "hist_kde", "scatter_reg"],
+    "enrichment_results.tsv": ["enrich_bubble"],
+    "tpm_matrix.tsv": ["cluster_heatmap", "corr_heatmap"],
+    "counts_matrix.tsv": ["cluster_heatmap", "corr_heatmap"],
+    "physicochemical_table.tsv": ["hist_kde", "box_jitter", "violin_box", "raincloud", "scatter_reg", "chrom_map"],
+    "kaks_pairs.tsv": ["scatter_reg", "box_jitter", "violin_box", "hist_kde"],
+    "cis_elements_summary.tsv": ["cluster_heatmap", "corr_heatmap"],
+    "family_members.tsv": ["chrom_map"],
+}
+
+
+def auto_map_columns(spec: ChartSpec, table: ParsedTable) -> Dict[str, object]:
+    """Heuristically suggest best column mappings from column names + numeric/categorical profiles."""
+    profiles = table.column_profiles()
+    num_cols = [str(p["name"]) for p in profiles if p["type"] == "numeric"]
+    cat_cols = [str(p["name"]) for p in profiles if p["type"] != "numeric"]
+    all_cols = [str(p["name"]) for p in profiles]
+
+    mapping: Dict[str, object] = {}
+    used: set[str] = set()
+
+    for role in spec.roles:
+        if role.kind == "multi_numeric":
+            picks = [c for c in num_cols if c not in used]
+            mapping[role.key] = picks[:35]
+            used.update(picks[:35])
+            continue
+        if role.kind == "multi_any":
+            picks = [c for c in all_cols if c not in used]
+            mapping[role.key] = picks[:8]
+            used.update(picks[:8])
+            continue
+
+        pool = num_cols if role.kind == "numeric" else (cat_cols if role.kind == "categorical" else all_cols)
+        if not pool:
+            pool = all_cols
+
+        chosen: Optional[str] = None
+        # 1a. Exact case-insensitive match first (so hint "p" matches "P", not "BP")
+        for hint in role.hints:
+            h = hint.lower()
+            for col in pool:
+                if col not in used and col.lower() == h:
+                    chosen = col
+                    break
+            if chosen:
+                break
+        # 1b. Substring match for hints with length >= 2
+        if chosen is None:
+            for hint in role.hints:
+                h = hint.lower()
+                if len(h) < 2:
+                    continue
+                for col in pool:
+                    if col not in used and h in col.lower():
+                        chosen = col
+                        break
+                if chosen:
+                    break
+        # 2. Fallback to first unused column of matching kind
+        if chosen is None and role.required:
+            for col in pool:
+                if col not in used:
+                    chosen = col
+                    break
+        if chosen is None and role.required and all_cols:
+            chosen = all_cols[0]
+
+        mapping[role.key] = chosen or ""
+        if chosen:
+            used.add(chosen)
+    return mapping
+
+
+class BioChartManager:
+    """Thread-safe manager for parsed datasets and rendered BioChart vector artifacts."""
+
+    def __init__(self, data_dir: Path, max_datasets: int = 24, max_renders: int = 40) -> None:
+        self.root = (data_dir / "biocharts").resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.max_datasets = max_datasets
+        self.max_renders = max_renders
+        self._lock = threading.Lock()
+        self._render_lock = threading.Lock()
+        self._datasets: OrderedDict[str, ParsedTable] = OrderedDict()
+        self._renders: OrderedDict[str, Dict[str, Path]] = OrderedDict()
+
+    def get_catalog(self) -> Dict[str, object]:
+        return {
+            "version": __version__,
+            "total": len(CHART_SPECS),
+            "palettes": list(JOURNAL_PALETTES.keys()),
+            "categories": [
+                {"id": "all", "label_zh": "全部图表", "label_en": "All Charts", "count": len(CHART_SPECS)},
+                {"id": "basic", "label_zh": "基础绘图", "label_en": "Basic Plots", "count": sum(1 for c in CHART_SPECS if c.category == "basic")},
+                {"id": "advanced", "label_zh": "高级绘图", "label_en": "Advanced Plots", "count": sum(1 for c in CHART_SPECS if c.category == "advanced")},
+                {"id": "omics", "label_zh": "植物与组学专项", "label_en": "Plant & Omics", "count": sum(1 for c in CHART_SPECS if c.category == "omics")},
+            ],
+            "charts": [c.to_dict() for c in CHART_SPECS],
+            "job_artifact_charts": JOB_ARTIFACT_CHARTS,
+        }
+
+    def store_dataset(self, table: ParsedTable, chart_id: Optional[str] = None) -> Dict[str, object]:
+        ds_id = "ds_" + secrets.token_hex(8)
+        with self._lock:
+            self._datasets[ds_id] = table
+            while len(self._datasets) > self.max_datasets:
+                self._datasets.popitem(last=False)
+        suggested = auto_map_columns(CHART_SPEC_MAP[chart_id], table) if (chart_id and chart_id in CHART_SPEC_MAP) else {}
+        return {
+            "dataset_id": ds_id,
+            "filename": table.filename,
+            "encoding": table.encoding,
+            "delimiter": table.delimiter,
+            "sheet_name": table.sheet_name,
+            "available_sheets": table.available_sheets,
+            "rows": int(table.df.shape[0]),
+            "cols": int(table.df.shape[1]),
+            "columns": table.column_profiles(),
+            "preview": table.preview_records(limit=20),
+            "warnings": table.warnings,
+            "source_kind": table.source_kind,
+            "source_meta": table.source_meta,
+            "suggested_mapping": suggested,
+        }
+
+    def load_demo(self, chart_id: str) -> Dict[str, object]:
+        if chart_id not in CHART_SPEC_MAP:
+            raise ValueError(f"Unknown chart id '{chart_id}'.")
+        tsv = get_demo_tsv(chart_id)
+        table = parse_delimited_text(
+            tsv,
+            filename=f"{chart_id}_plant_demo.tsv",
+            encoding="utf-8",
+            delimiter="\t",
+            source_kind="demo",
+            source_meta={"chart_id": chart_id},
+        )
+        return self.store_dataset(table, chart_id=chart_id)
+
+    def parse_upload(
+        self,
+        *,
+        chart_id: Optional[str] = None,
+        filename: str = "table.tsv",
+        content_text: Optional[str] = None,
+        content_b64: Optional[str] = None,
+        encoding: str = "auto",
+        delimiter: str = "auto",
+        sheet_name: Optional[str] = None,
+        source_kind: str = "upload",
+    ) -> Dict[str, object]:
+        table = parse_uploaded_payload(
+            filename=filename,
+            content_text=content_text,
+            content_b64=content_b64,
+            encoding=encoding,
+            delimiter=delimiter,
+            sheet_name=sheet_name,
+            source_kind=source_kind,
+        )
+        return self.store_dataset(table, chart_id=chart_id)
+
+    def import_job_file(
+        self,
+        *,
+        job_id: str,
+        job_name: str,
+        file_path: Path,
+        chart_id: Optional[str] = None,
+    ) -> Dict[str, object]:
+        table = parse_local_file(
+            file_path,
+            source_kind="job",
+            source_meta={"job_id": job_id, "job_name": job_name, "artifact": file_path.name},
+        )
+        return self.store_dataset(table, chart_id=chart_id)
+
+    def get_dataset(self, ds_id: str) -> Optional[ParsedTable]:
+        with self._lock:
+            return self._datasets.get(ds_id)
+
+    def render_chart(
+        self,
+        *,
+        chart_id: str,
+        dataset_id: str,
+        mapping: Dict[str, object],
+        options: Dict[str, object],
+    ) -> Dict[str, object]:
+        spec = CHART_SPEC_MAP.get(chart_id)
+        if not spec:
+            raise ValueError(f"Unknown chart id '{chart_id}'.")
+        renderer = ALL_RENDERERS.get(chart_id)
+        if not renderer:
+            raise RuntimeError(f"Renderer not implemented for '{chart_id}'.")
+        table = self.get_dataset(dataset_id)
+        if not table:
+            raise ValueError("Dataset expired or not found; please re-load data.")
+
+        # Validate required column roles cleanly
+        effective_map = dict(mapping or {})
+        auto_map = auto_map_columns(spec, table)
+        for role in spec.roles:
+            val = effective_map.get(role.key)
+            if role.required and (val is None or val == "" or val == []):
+                effective_map[role.key] = auto_map.get(role.key, "")
+
+        clean_opts = dict(options or {})
+        dpi = max(120, min(int(clean_opts.get("dpi", 300)), 600))
+        font_size = max(7.0, min(float(clean_opts.get("font_size", 10.0)), 18.0))
+        clean_opts["width"] = max(4.0, min(float(clean_opts.get("width", 7.6)), 16.0))
+        clean_opts["height"] = max(3.2, min(float(clean_opts.get("height", 5.2)), 14.0))
+
+        render_id = "ch_" + secrets.token_hex(8)
+        out_dir = self.root / render_id
+        recipe = {
+            "phytoflow_version": __version__,
+            "rendered_at_utc": datetime.now(timezone.utc).isoformat(),
+            "chart_id": chart_id,
+            "source_filename": table.filename,
+            "source_kind": table.source_kind,
+            "source_meta": table.source_meta,
+            "mapping": effective_map,
+            "options": clean_opts,
+            "dpi": dpi,
+            "font_size": font_size,
+        }
+
+        with self._render_lock:
+            with publication_rc(font_size=font_size):
+                fig, stats_meta = renderer(table.df, effective_map, clean_opts)
+                try:
+                    files = save_figure_bundle(
+                        fig=fig,
+                        out_dir=out_dir,
+                        chart_id=chart_id,
+                        dpi=dpi,
+                        recipe=recipe,
+                        data_tsv=table.to_tsv(max_rows=50_000),
+                    )
+                except Exception:
+                    plt.close(fig)
+                    raise
+
+        with self._lock:
+            self._renders[render_id] = files
+            while len(self._renders) > self.max_renders:
+                old_id, _ = self._renders.popitem(last=False)
+                old_dir = self.root / old_id
+                if old_dir.exists() and self.root in old_dir.parents:
+                    shutil.rmtree(old_dir, ignore_errors=True)
+
+        return {
+            "render_id": render_id,
+            "chart_id": chart_id,
+            "stats": stats_meta,
+            "mapping": effective_map,
+            "files": {
+                "png": f"/api/charts/file/{render_id}/png",
+                "svg": f"/api/charts/file/{render_id}/svg",
+                "pdf": f"/api/charts/file/{render_id}/pdf",
+                "zip": f"/api/charts/file/{render_id}/zip",
+                "recipe": f"/api/charts/file/{render_id}/recipe",
+            },
+        }
+
+    def resolve_render_file(self, render_id: str, fmt: str) -> Optional[Path]:
+        if fmt not in ("png", "svg", "pdf", "zip", "recipe"):
+            return None
+        with self._lock:
+            files = self._renders.get(render_id)
+        if not files or fmt not in files:
+            return None
+        cand = files[fmt].resolve()
+        if self.root not in cand.parents or not cand.exists() or not cand.is_file():
+            return None
+        return cand
+
+
+def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_dir: Path) -> Dict[str, str]:
+    """Standalone helper used by exported `reproduce_chart.py` scripts."""
+    chart_id = str(recipe["chart_id"])
+    renderer = ALL_RENDERERS[chart_id]
+    table = parse_local_file(data_tsv_path, source_kind="reproduce")
+    opts = dict(recipe.get("options") or {})
+    dpi = int(recipe.get("dpi", 300))
+    font_size = float(recipe.get("font_size", 10.0))
+    with publication_rc(font_size=font_size):
+        fig, _ = renderer(table.df, dict(recipe.get("mapping") or {}), opts)
+        files = save_figure_bundle(fig, out_dir, chart_id, dpi, recipe, table.to_tsv())
+    return {k: str(v) for k, v in files.items()}

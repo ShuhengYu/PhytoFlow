@@ -10,7 +10,7 @@
 
 const I18N = {
   zh: {
-    brand_sub: "植物多组学工作台 v0.3",
+    brand_sub: "植物多组学工作台 v0.4",
     nav_rnaseq: "转录组一键分析",
     nav_rnaseq_sub: "RNA-seq 全流程",
     nav_gf: "基因家族一键分析",
@@ -103,9 +103,47 @@ const I18N = {
     btn_prev: "上一页",
     btn_next: "下一页",
     studio_title: "出版级图形画板",
-    studio_desc: "统一管理转录组交互式改图与基因家族 5 大矢量图件，支持点击高清灯箱缩放、一键下载原尺寸 SVG/PNG（图表画布在深浅主题下均保持纯白底色）。",
+    studio_desc: "统一集成「任务专属改图」与「24 款离线生信通用绘图工坊」，支持拖拽上传 Excel/CSV/TSV、剪贴板粘贴、一键联动任务结果与可复现脚本导出。",
     btn_replot: "应用参数并重新出图",
-    studio_empty: "暂无已完成任务。请先在「转录组一键分析」或「基因家族一键分析」中完成任意任务（或一键运行内置演示数据）。",
+    studio_empty: "暂无已完成任务。请先在「转录组一键分析」或「基因家族一键分析」中完成任意任务（或切换至「生信通用绘图工坊」直接上传数据绘图）。",
+    tab_job_figures: "任务专属改图 (Job Figures)",
+    tab_biochart_gallery: "生信通用绘图工坊 (24 款离线工具)",
+    btn_open_biochart: "在绘图工坊打开",
+    ph_bc_search: "搜索 24 款生信绘图工具（如 火山图、热图、Venn、UpSet、桑基图、GWAS、云雨图）...",
+    bc_back: "返回图表画廊",
+    bc_dl_template: "下载模板 TSV",
+    bc_render: "生成 / 更新出版图",
+    bc_sec_data: "1. 数据输入（完全离线）",
+    bc_in_demo: "植物示例",
+    bc_in_upload: "上传文件",
+    bc_in_paste: "Excel 粘贴",
+    bc_in_job: "导入任务结果",
+    bc_demo_hint: "一键载入与当前图种匹配的植物组学真实风格演示表并自动绘制，亦可下载标准模板后按列替换。",
+    bc_load_demo: "重新加载示例并绘图",
+    bc_drop_title: "点击选择或拖拽表格文件至此",
+    bc_encoding: "字符编码",
+    bc_sheet: "Excel 工作表",
+    ph_bc_paste: "直接从 Excel / WPS 全选复制 (Ctrl+C) 后粘贴于此（支持制表符与逗号分隔）...",
+    bc_parse_paste: "解析粘贴数据并绘图",
+    bc_pick_job: "选择已完成 PhytoFlow 任务",
+    bc_pick_artifact: "选择任务结果数据表",
+    bc_import_job: "一键导入并自动映射",
+    bc_data_preview: "数据表预览",
+    bc_sec_mapping: "2. 智能列映射",
+    bc_sec_style: "3. 统计参数与期刊出版样式",
+    bc_title_opt: "自定义图标题 (留空自动)",
+    bc_xlabel: "X 轴标题",
+    bc_ylabel: "Y 轴标题",
+    bc_width: "宽 (in)",
+    bc_height: "高 (in)",
+    bc_fontsize: "字号 (pt)",
+    bc_canvas_ready: "出版级实时预览画布（纯白底 · AI 可编辑矢量）",
+    bc_dl_repro: "复现脚本包",
+    bc_canvas_empty: "正在准备预览画布...",
+    bc_open_tool: "打开绘图 →",
+    bc_select_all_num: "全选数值列",
+    bc_clear_cols: "清空",
+    bc_no_job_artifacts: "暂无已完成任务的可导入表格（请先运行一次 RNA-seq 或基因家族分析）",
     lbl_palette: "顶刊配色方案",
     lbl_topn: "热图 Top N 基因",
     lbl_highlight: "高亮基因 ID (逗号分隔)",
@@ -155,7 +193,7 @@ const I18N = {
     toast_added_hl: "已加入画板高亮基因列表：",
   },
   en: {
-    brand_sub: "Plant Multi-Omics v0.3",
+    brand_sub: "Plant Multi-Omics v0.4",
     nav_rnaseq: "One-Click RNA-seq",
     nav_rnaseq_sub: "Transcriptome Pipeline",
     nav_gf: "Gene Family Analysis",
@@ -248,9 +286,47 @@ const I18N = {
     btn_prev: "Previous",
     btn_next: "Next",
     studio_title: "Publication Plot Studio",
-    studio_desc: "Customize RNA-seq figures without re-aligning and inspect 5-panel Gene Family galleries with full-screen Lightbox zoom and native SVG/PNG downloads on a white scientific canvas.",
+    studio_desc: "Unified workspace combining Job Figures customization with a 24-tool offline BioChart Gallery (Excel/CSV/TSV upload, clipboard paste, job linkage, and reproducible vector exports).",
     btn_replot: "Apply & Re-render",
-    studio_empty: "No completed jobs yet. Run an RNA-seq or Gene Family job (or built-in demo) to inspect publication figures here.",
+    studio_empty: "No completed jobs yet. Run an RNA-seq or Gene Family job, or switch to the BioChart Gallery tab to plot uploaded tables directly.",
+    tab_job_figures: "Job Figures",
+    tab_biochart_gallery: "BioChart Gallery (24 Offline Tools)",
+    btn_open_biochart: "Open in BioChart",
+    ph_bc_search: "Search 24 bio charts (Volcano, Heatmap, Venn, UpSet, Sankey, GWAS, Raincloud)...",
+    bc_back: "Back to Gallery",
+    bc_dl_template: "Template TSV",
+    bc_render: "Render / Update",
+    bc_sec_data: "1. Data Input (100% Offline)",
+    bc_in_demo: "Plant Demo",
+    bc_in_upload: "Upload File",
+    bc_in_paste: "Paste Excel",
+    bc_in_job: "From Job",
+    bc_demo_hint: "Load a realistic plant multi-omics demo table for this chart or download the standard TSV template.",
+    bc_load_demo: "Reload Demo & Plot",
+    bc_drop_title: "Click or drop table file here",
+    bc_encoding: "Encoding",
+    bc_sheet: "Excel Sheet",
+    ph_bc_paste: "Copy directly from Excel / WPS (Ctrl+C) and paste here (tab or comma delimited)...",
+    bc_parse_paste: "Parse Pasted Data & Plot",
+    bc_pick_job: "Completed PhytoFlow Job",
+    bc_pick_artifact: "Result Table Artifact",
+    bc_import_job: "Import & Auto-Map",
+    bc_data_preview: "Data Table Preview",
+    bc_sec_mapping: "2. Column Mapping",
+    bc_sec_style: "3. Chart Options & Publication Style",
+    bc_title_opt: "Custom Title (blank = auto)",
+    bc_xlabel: "X-Axis Label",
+    bc_ylabel: "Y-Axis Label",
+    bc_width: "Width (in)",
+    bc_height: "Height (in)",
+    bc_fontsize: "Font (pt)",
+    bc_canvas_ready: "Live Publication Canvas (White BG · Editable Vector)",
+    bc_dl_repro: "Repro ZIP",
+    bc_canvas_empty: "Preparing live publication canvas...",
+    bc_open_tool: "Open Tool →",
+    bc_select_all_num: "Select Numeric",
+    bc_clear_cols: "Clear",
+    bc_no_job_artifacts: "No completed job tables available yet (run RNA-seq or Gene Family first).",
     lbl_palette: "Journal Palette",
     lbl_topn: "Heatmap Top N",
     lbl_highlight: "Highlight Gene IDs (comma-separated)",
@@ -317,6 +393,7 @@ const state = {
   tblMode: "deg", // "deg" or "family"
   tblTimer: null,
   pollTimer: null,
+  studioTab: "job", // "job" or "gallery"
 };
 
 const API_TOKEN = document.querySelector('meta[name="phytoflow-token"]')?.content || "";
@@ -411,7 +488,10 @@ function applyLang(lang) {
   updateRnaAdvSummary();
   updateGfAdvSummary();
   if ($("view-jobs").classList.contains("active")) renderSelectedJob(true);
-  if ($("view-studio").classList.contains("active")) loadStudioPlots($("studio-job-select").value);
+  if ($("view-studio").classList.contains("active")) {
+    loadStudioPlots($("studio-job-select").value);
+    if (window.BioCharts) window.BioCharts.onLangChange();
+  }
   if ($("view-servers").classList.contains("active")) loadProfiles();
   if ($("view-plugins").classList.contains("active")) loadPlugins();
 }
@@ -454,9 +534,29 @@ function switchView(name) {
 
   if (name === "jobs") refreshJobs();
   if (name === "genefamily") refreshLinkedRnaSelector();
-  if (name === "studio") refreshStudioSelector();
+  if (name === "studio") {
+    refreshStudioSelector();
+    if (state.studioTab === "gallery" && window.BioCharts) {
+      window.BioCharts.ensureInitialized();
+    }
+  }
   if (name === "servers") loadProfiles();
   if (name === "plugins") loadPlugins();
+}
+
+function switchStudioTab(tab) {
+  state.studioTab = tab === "gallery" ? "gallery" : "job";
+  document.querySelectorAll("#studio-mode-tabs .subtab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.studioTab === state.studioTab);
+  });
+  document.querySelectorAll("#view-studio > .subpanel").forEach((p) => {
+    p.classList.toggle("active", p.id === `studio-panel-${state.studioTab}`);
+  });
+  const jobActs = $("studio-job-actions");
+  if (jobActs) jobActs.style.display = state.studioTab === "job" ? "flex" : "none";
+  if (state.studioTab === "gallery" && window.BioCharts) {
+    window.BioCharts.ensureInitialized();
+  }
 }
 
 function switchJobSubtab(tab) {
@@ -464,7 +564,7 @@ function switchJobSubtab(tab) {
   document.querySelectorAll("#job-subtabs .subtab").forEach((b) => {
     b.classList.toggle("active", b.dataset.subtab === tab);
   });
-  document.querySelectorAll(".subpanel").forEach((p) => {
+  document.querySelectorAll("#view-jobs .subpanel").forEach((p) => {
     p.classList.toggle("active", p.id === `subpanel-${tab}`);
   });
   if (tab === "report") syncEmbeddedReport();
@@ -1232,7 +1332,25 @@ async function init() {
 
   $("btn-open-folder").onclick = () => openSelectedJobFolder(false);
   $("btn-copy-path").onclick = () => openSelectedJobFolder(true);
-  $("btn-goto-studio").onclick = () => switchView("studio");
+  $("btn-goto-studio").onclick = () => {
+    switchStudioTab("job");
+    switchView("studio");
+  };
+  document.querySelectorAll("#studio-mode-tabs .subtab").forEach((b) => {
+    b.onclick = () => switchStudioTab(b.dataset.studioTab);
+  });
+  $("btn-open-table-biochart").onclick = () => {
+    const job = state.jobs.find((j) => j.job_id === state.selectedJobId);
+    if (!job || job.status !== "completed") return toast(t("no_table_data"));
+    const isGf = job.config.plugin_id === "plant-gene-family";
+    const artifact = isGf ? "physicochemical_table.tsv" : "deg_results.tsv";
+    const chartId = isGf ? "hist_kde" : "volcano_plot";
+    switchView("studio");
+    switchStudioTab("gallery");
+    if (window.BioCharts) {
+      window.BioCharts.openWithJobArtifact(job.job_id, artifact, chartId);
+    }
+  };
   $("btn-cancel-job").onclick = async () => {
     if (!state.selectedJobId) return;
     await api(`/api/jobs/${encodeURIComponent(state.selectedJobId)}/cancel`, { method: "POST" });

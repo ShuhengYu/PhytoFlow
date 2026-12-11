@@ -149,10 +149,20 @@ def test_frontend_dom_ids_and_i18n_keys_consistent() -> None:
     root = Path(__file__).resolve().parent.parent / "frontend"
     html_txt = (root / "index.html").read_text(encoding="utf-8")
     js_txt = (root / "app.js").read_text(encoding="utf-8")
+    bc_txt = (root / "biocharts.js").read_text(encoding="utf-8")
 
     html_ids = set(re.findall(r'id="([^"]+)"', html_txt))
-    js_ids = set(re.findall(r'\$\("([^"]+)"\)', js_txt))
+    js_ids = set(re.findall(r'\$\("([^"]+)"\)', js_txt + "\n" + bc_txt))
     assert not (js_ids - html_ids), f"JS references missing HTML IDs: {sorted(js_ids - html_ids)}"
+
+    # Verify every data-i18n / data-i18n-placeholder / data-i18n-title key exists in BOTH zh & en
+    i18n_keys = set(re.findall(r'data-i18n(?:-[a-z]+)?="([^"]+)"', html_txt))
+    zh_block = js_txt.split("zh: {", 1)[1].split("  en: {", 1)[0]
+    en_block = js_txt.split("  en: {", 1)[1].split("const state", 1)[0]
+    zh_keys = set(re.findall(r'^\s*([a-zA-Z0-9_]+)\s*:', zh_block, flags=re.M))
+    en_keys = set(re.findall(r'^\s*([a-zA-Z0-9_]+)\s*:', en_block, flags=re.M))
+    assert not (i18n_keys - zh_keys), f"Missing zh i18n keys: {sorted(i18n_keys - zh_keys)}"
+    assert not (i18n_keys - en_keys), f"Missing en i18n keys: {sorted(i18n_keys - en_keys)}"
 
 
 

@@ -11,10 +11,10 @@
     <!-- COLLAPSIBLE SIDEBAR / RAIL -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-mark" title="PhytoFlow v0.3.0">PF</div>
+        <div class="brand-mark" title="PhytoFlow v0.4.0">PF</div>
         <div class="brand-text">
           <div class="brand-title">PhytoFlow</div>
-          <div class="brand-sub" data-i18n="brand_sub">植物多组学工作台 v0.3</div>
+          <div class="brand-sub" data-i18n="brand_sub">植物多组学工作台 v0.4</div>
         </div>
         <button class="icon-btn rail-toggle" id="btn-toggle-rail" title="Collapse / Expand Sidebar" aria-label="Toggle Sidebar">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
@@ -501,6 +501,7 @@
                   <input type="checkbox" id="tbl-only-sig" />
                   <span data-i18n="lbl_only_sig">仅看显著 DEG</span>
                 </label>
+                <button class="btn secondary small" id="btn-open-table-biochart" data-i18n="btn_open_biochart">在绘图工坊打开</button>
                 <span class="muted small-text" id="tbl-meta"></span>
               </div>
               <div class="data-table-wrap">
@@ -519,14 +520,14 @@
         </div>
       </section>
 
-      <!-- VIEW 3: UNIFIED PUBLICATION PLOT STUDIO (RNA-SEQ + GENE FAMILY) -->
+      <!-- VIEW 3: UNIFIED PUBLICATION PLOT STUDIO (JOB FIGURES + 24-CHART BIOCHART GALLERY) -->
       <section class="view" id="view-studio">
         <header class="view-header">
           <div>
-            <h1><span data-i18n="studio_title">出版级图形画板</span> <span class="badge">SVG + PNG</span></h1>
-            <p data-i18n="studio_desc">统一管理转录组交互式改图与基因家族 5 大矢量图件，支持点击高清灯箱缩放、一键下载原尺寸 SVG/PNG（图表画布在深浅主题下均保持纯白底色）。</p>
+            <h1><span data-i18n="studio_title">出版级图形画板</span> <span class="badge">SVG · PDF · PNG</span></h1>
+            <p data-i18n="studio_desc">统一集成「任务专属改图」与「24 款离线生信通用绘图工坊」，支持拖拽上传 Excel/CSV/TSV、剪贴板粘贴、一键联动任务结果与可复现脚本导出。</p>
           </div>
-          <div class="header-actions">
+          <div class="header-actions" id="studio-job-actions">
             <select id="studio-job-select" class="select-compact"></select>
             <button class="btn primary" id="btn-replot">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -535,43 +536,257 @@
           </div>
         </header>
 
-        <div class="empty-state card" id="studio-empty" style="display:none;" data-i18n="studio_empty">
-          暂无已完成任务。请先在「转录组一键分析」或「基因家族一键分析」中完成任意任务（或一键运行内置演示数据）。
+        <!-- STUDIO MODE SUB-TABS -->
+        <div class="subtabs studio-mode-tabs" id="studio-mode-tabs">
+          <button class="subtab active" data-studio-tab="job" id="studio-tab-job" data-i18n="tab_job_figures">任务专属改图 (Job Figures)</button>
+          <button class="subtab" data-studio-tab="gallery" id="studio-tab-gallery" data-i18n="tab_biochart_gallery">生信通用绘图工坊 (24 款离线工具)</button>
         </div>
 
-        <!-- RNA-SEQ STUDIO CONTROLS -->
-        <div class="card studio-controls" id="studio-rna-controls" style="display:none;">
-          <div class="form-grid-5">
-            <div class="form-row">
-              <label>|log2FC|</label>
-              <input id="st-lfc" type="number" step="0.1" value="1.0" />
+        <!-- PANEL 1: EXISTING JOB FIGURES STUDIO -->
+        <div class="subpanel active" id="studio-panel-job">
+          <div class="empty-state card" id="studio-empty" style="display:none;" data-i18n="studio_empty">
+            暂无已完成任务。请先在「转录组一键分析」或「基因家族一键分析」中完成任意任务（或切换至「生信通用绘图工坊」直接上传数据绘图）。
+          </div>
+
+          <!-- RNA-SEQ STUDIO CONTROLS -->
+          <div class="card studio-controls" id="studio-rna-controls" style="display:none;">
+            <div class="form-grid-5">
+              <div class="form-row">
+                <label>|log2FC|</label>
+                <input id="st-lfc" type="number" step="0.1" value="1.0" />
+              </div>
+              <div class="form-row">
+                <label>FDR (padj)</label>
+                <input id="st-padj" type="number" step="0.01" value="0.05" />
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_palette">顶刊配色方案</label>
+                <select id="st-palette">
+                  <option value="nature">Nature Classic (Red / Navy)</option>
+                  <option value="plant_green">Plant Biology (Orange / Emerald)</option>
+                  <option value="contrast">High Contrast (Crimson / Cobalt)</option>
+                  <option value="viridis">Viridis (Colorblind Safe)</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_topn">热图 Top N 基因</label>
+                <input id="st-topn" type="number" min="5" max="80" value="30" />
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_highlight">高亮基因 ID (逗号分隔)</label>
+                <input id="st-highlight" type="text" placeholder="AT5G45890, AT5G13080" />
+              </div>
             </div>
-            <div class="form-row">
-              <label>FDR (padj)</label>
-              <input id="st-padj" type="number" step="0.01" value="0.05" />
+          </div>
+
+          <!-- DYNAMIC FIGURE GALLERY (RENDERS 4 RNA-SEQ PLOTS OR 5 GENE FAMILY PLOTS) -->
+          <div class="plots-grid" id="studio-plots"></div>
+        </div>
+
+        <!-- PANEL 2: BIOCHART GALLERY & WORKBENCH (24 OFFLINE BIOINFORMATICS TOOLS) -->
+        <div class="subpanel" id="studio-panel-gallery">
+          <!-- SCREEN A: ECHARTS-STYLE CATEGORIZED VISUAL GALLERY -->
+          <div id="bc-gallery-screen">
+            <div class="bc-gallery-toolbar card">
+              <div class="search-box bc-search">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="bc-search" type="text" data-i18n-placeholder="ph_bc_search" placeholder="搜索 24 款生信绘图工具（如 火山图、热图、Venn、UpSet、桑基图、GWAS、云雨图）..." />
+              </div>
+              <div class="bc-cat-pills" id="bc-cat-pills"></div>
             </div>
-            <div class="form-row">
-              <label data-i18n="lbl_palette">顶刊配色方案</label>
-              <select id="st-palette">
-                <option value="nature">Nature Classic (Red / Navy)</option>
-                <option value="plant_green">Plant Biology (Orange / Emerald)</option>
-                <option value="contrast">High Contrast (Crimson / Cobalt)</option>
-                <option value="viridis">Viridis (Colorblind Safe)</option>
-              </select>
+
+            <div class="bc-gallery-layout">
+              <aside class="bc-cat-sidebar card" id="bc-cat-sidebar"></aside>
+              <div class="bc-cards-grid" id="bc-cards-grid"></div>
             </div>
-            <div class="form-row">
-              <label data-i18n="lbl_topn">热图 Top N 基因</label>
-              <input id="st-topn" type="number" min="5" max="80" value="30" />
+          </div>
+
+          <!-- SCREEN B: FOCUSED BIOCHART WORKBENCH -->
+          <div id="bc-workbench-screen" style="display:none;">
+            <div class="bc-wb-topbar card">
+              <div class="bc-wb-title-wrap">
+                <button class="btn ghost small" id="bc-btn-back">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                  <span data-i18n="bc_back">返回图表画廊</span>
+                </button>
+                <div>
+                  <div class="bc-wb-name-row">
+                    <strong id="bc-wb-title">Chart</strong>
+                    <span class="badge neutral" id="bc-wb-subcat">Category</span>
+                  </div>
+                  <div class="muted small-text" id="bc-wb-desc"></div>
+                </div>
+              </div>
+              <div class="header-actions">
+                <span class="bc-source-pill" id="bc-source-pill">No Data</span>
+                <a class="btn ghost small" id="bc-btn-template" download data-i18n="bc_dl_template">下载模板 TSV</a>
+                <button class="btn primary small" id="bc-btn-render">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                  <span data-i18n="bc_render">生成 / 更新出版图</span>
+                </button>
+              </div>
             </div>
-            <div class="form-row">
-              <label data-i18n="lbl_highlight">高亮基因 ID (逗号分隔)</label>
-              <input id="st-highlight" type="text" placeholder="AT5G45890, AT5G13080" />
+
+            <div class="bc-wb-grid">
+              <!-- LEFT: 4-MODE INPUT + PREVIEW + COLUMN MAPPER + OPTIONS -->
+              <div class="bc-wb-left">
+                <!-- 1. DATA INPUT -->
+                <div class="card bc-panel">
+                  <h3 data-i18n="bc_sec_data">1. 数据输入（完全离线）</h3>
+                  <div class="bc-input-tabs" id="bc-input-tabs">
+                    <button class="chip active" data-bc-in="demo" data-i18n="bc_in_demo">植物示例</button>
+                    <button class="chip" data-bc-in="upload" data-i18n="bc_in_upload">上传文件</button>
+                    <button class="chip" data-bc-in="paste" data-i18n="bc_in_paste">Excel 粘贴</button>
+                    <button class="chip" data-bc-in="job" data-i18n="bc_in_job">导入任务结果</button>
+                  </div>
+
+                  <div class="bc-in-pane active" id="bc-in-demo">
+                    <p class="muted small-text" data-i18n="bc_demo_hint">一键载入与当前图种匹配的植物组学真实风格演示表并自动绘制，亦可下载标准模板后按列替换。</p>
+                    <div class="header-actions">
+                      <button class="btn secondary small" id="bc-btn-load-demo" data-i18n="bc_load_demo">重新加载示例并绘图</button>
+                    </div>
+                  </div>
+
+                  <div class="bc-in-pane" id="bc-in-upload">
+                    <label class="bc-dropzone" id="bc-dropzone" for="bc-file-input">
+                      <input type="file" id="bc-file-input" accept=".tsv,.csv,.txt,.xlsx,.xlsm" hidden />
+                      <strong data-i18n="bc_drop_title">点击选择或拖拽表格文件至此</strong>
+                      <span class="muted small-text">.xlsx / .tsv / .csv / .txt（≤15 MB · 自动保护基因 ID 文本格式）</span>
+                    </label>
+                    <div class="form-grid-2" style="margin-top:8px;">
+                      <div class="form-row">
+                        <label data-i18n="bc_encoding">字符编码</label>
+                        <select id="bc-encoding">
+                          <option value="auto">Auto (UTF-8 / BOM / GB18030)</option>
+                          <option value="utf-8">UTF-8</option>
+                          <option value="gb18030">GB18030 (中文 Excel CSV)</option>
+                        </select>
+                      </div>
+                      <div class="form-row" id="bc-sheet-row" style="display:none;">
+                        <label data-i18n="bc_sheet">Excel 工作表</label>
+                        <select id="bc-sheet-select"></select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="bc-in-pane" id="bc-in-paste">
+                    <textarea id="bc-paste-area" class="bc-textarea" rows="5" data-i18n-placeholder="ph_bc_paste" placeholder="直接从 Excel / WPS 全选复制 (Ctrl+C) 后粘贴于此（支持制表符与逗号分隔）..."></textarea>
+                    <button class="btn secondary small" id="bc-btn-parse-paste" style="margin-top:6px;" data-i18n="bc_parse_paste">解析粘贴数据并绘图</button>
+                  </div>
+
+                  <div class="bc-in-pane" id="bc-in-job">
+                    <div class="form-row">
+                      <label data-i18n="bc_pick_job">选择已完成 PhytoFlow 任务</label>
+                      <select id="bc-job-select"></select>
+                    </div>
+                    <div class="form-row">
+                      <label data-i18n="bc_pick_artifact">选择任务结果数据表</label>
+                      <select id="bc-artifact-select"></select>
+                    </div>
+                    <button class="btn secondary small" id="bc-btn-import-job" data-i18n="bc_import_job">一键导入并自动映射</button>
+                  </div>
+
+                  <div class="bc-warnings" id="bc-warnings" style="display:none;"></div>
+
+                  <details class="adv-drawer" id="bc-preview-drawer" style="margin-top:10px;">
+                    <summary class="adv-summary">
+                      <span class="adv-title" data-i18n="bc_data_preview">数据表预览</span>
+                      <span class="adv-pills" id="bc-data-dims">0 × 0</span>
+                    </summary>
+                    <div class="adv-body">
+                      <div class="data-table-wrap bc-preview-wrap">
+                        <table class="data-table compact-tbl" id="bc-preview-table"></table>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- 2. DYNAMIC COLUMN MAPPER -->
+                <div class="card bc-panel">
+                  <h3 data-i18n="bc_sec_mapping">2. 智能列映射</h3>
+                  <div id="bc-mapping-form"></div>
+                </div>
+
+                <!-- 3. CHART & PUBLICATION OPTIONS -->
+                <div class="card bc-panel">
+                  <h3 data-i18n="bc_sec_style">3. 统计参数与期刊出版样式</h3>
+                  <div id="bc-options-form"></div>
+                  <hr class="bc-divider" />
+                  <div class="form-grid-2">
+                    <div class="form-row">
+                      <label data-i18n="lbl_palette">顶刊配色方案</label>
+                      <select id="bc-opt-palette">
+                        <option value="nature">Nature (NPG)</option>
+                        <option value="science">Science (AAAS)</option>
+                        <option value="plant_green">Plant Biology</option>
+                        <option value="lancet">Lancet</option>
+                        <option value="okabe_ito">Okabe-Ito (Colorblind)</option>
+                        <option value="viridis">Viridis</option>
+                      </select>
+                    </div>
+                    <div class="form-row">
+                      <label>DPI</label>
+                      <select id="bc-opt-dpi">
+                        <option value="150">150 DPI (Fast)</option>
+                        <option value="300" selected>300 DPI (Journal)</option>
+                        <option value="600">600 DPI (Print)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <label data-i18n="bc_title_opt">自定义图标题 (留空自动)</label>
+                    <input id="bc-opt-title" type="text" placeholder="Auto title..." />
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-row">
+                      <label data-i18n="bc_xlabel">X 轴标题</label>
+                      <input id="bc-opt-xlabel" type="text" placeholder="Auto" />
+                    </div>
+                    <div class="form-row">
+                      <label data-i18n="bc_ylabel">Y 轴标题</label>
+                      <input id="bc-opt-ylabel" type="text" placeholder="Auto" />
+                    </div>
+                  </div>
+                  <div class="form-grid-3">
+                    <div class="form-row">
+                      <label data-i18n="bc_width">宽 (in)</label>
+                      <input id="bc-opt-width" type="number" min="4" max="16" step="0.2" value="7.6" />
+                    </div>
+                    <div class="form-row">
+                      <label data-i18n="bc_height">高 (in)</label>
+                      <input id="bc-opt-height" type="number" min="3.2" max="14" step="0.2" value="5.2" />
+                    </div>
+                    <div class="form-row">
+                      <label data-i18n="bc_fontsize">字号 (pt)</label>
+                      <input id="bc-opt-fontsize" type="number" min="7" max="18" step="0.5" value="10" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- RIGHT: PURE-WHITE PUBLICATION CANVAS & VECTOR EXPORTS -->
+              <div class="bc-wb-right">
+                <div class="card bc-canvas-card">
+                  <div class="plot-head">
+                    <span id="bc-canvas-status" data-i18n="bc_canvas_ready">出版级实时预览画布（纯白底 · AI 可编辑矢量）</span>
+                    <div class="plot-actions" id="bc-export-bar" style="display:none;">
+                      <button class="btn ghost xs" id="bc-btn-zoom" data-i18n="btn_zoom">放大</button>
+                      <a class="btn ghost xs" id="bc-dl-png" download>PNG</a>
+                      <a class="btn secondary xs" id="bc-dl-pdf" download>PDF</a>
+                      <a class="btn primary xs" id="bc-dl-svg" download>SVG</a>
+                      <a class="btn ghost xs" id="bc-dl-zip" download data-i18n="bc_dl_repro">复现脚本包</a>
+                    </div>
+                  </div>
+                  <div class="bc-canvas-stage" id="bc-canvas-stage">
+                    <div class="empty-state" id="bc-canvas-empty" data-i18n="bc_canvas_empty">正在准备预览画布...</div>
+                    <img id="bc-canvas-img" class="bc-canvas-img" alt="BioChart Preview" style="display:none;" />
+                  </div>
+                  <div class="bc-stats-bar muted small-text" id="bc-stats-bar"></div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-
-        <!-- DYNAMIC FIGURE GALLERY (RENDERS 4 RNA-SEQ PLOTS OR 5 GENE FAMILY PLOTS) -->
-        <div class="plots-grid" id="studio-plots"></div>
       </section>
 
       <!-- VIEW 4: REMOTE SERVERS -->
@@ -651,5 +866,6 @@
 
   <div class="toast" id="toast"></div>
   <script src="/static/app.js"></script>
+  <script src="/static/biocharts.js"></script>
 </body>
 </html>

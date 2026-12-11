@@ -15,11 +15,14 @@ from typing import Dict, List, Optional
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from phytoflow import __app_name__, __version__
+from phytoflow.charts import BioChartManager, CHART_SPEC_MAP, get_demo_tsv
+from phytoflow.charts.engine import JOB_ARTIFACT_CHARTS
 from phytoflow.config import ProfileStore, ServerProfile, get_app_data_dir, get_bundle_root
 from phytoflow.core.job_manager import JobManager
 from phytoflow.core.local_engine import generate_synthetic_brassicaceae_demo
@@ -45,6 +48,30 @@ def _resolve_safe_job_file(job_root: Path, candidate: Path) -> Path:
     if not resolved.exists() or not resolved.is_file():
         raise HTTPException(status_code=404, detail="Output file missing on disk")
     return resolved
+
+
+class ChartParseRequest(BaseModel):
+    chart_id: Optional[str] = None
+    filename: str = "table.tsv"
+    content_text: Optional[str] = None
+    content_b64: Optional[str] = None
+    encoding: str = "auto"
+    delimiter: str = "auto"
+    sheet_name: Optional[str] = None
+    source_kind: str = "upload"
+
+
+class ChartImportJobRequest(BaseModel):
+    job_id: str
+    artifact_name: str
+    chart_id: Optional[str] = None
+
+
+class ChartRenderRequest(BaseModel):
+    chart_id: str
+    dataset_id: str
+    mapping: Dict[str, object] = {}
+    options: Dict[str, object] = {}
 
 
 def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None) -> FastAPI:
@@ -94,11 +121,13 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
         profile_store=profile_store,
         plugin_registry=plugin_registry,
     )
+    chart_manager = BioChartManager(data_dir=resolved_data)
 
     # Store managers on app.state for tests
     app.state.profile_store = profile_store
     app.state.plugin_registry = plugin_registry
     app.state.job_manager = job_manager
+    app.state.chart_manager = chart_manager
 
     @app.get("/api/health")
     def health() -> Dict[str, str]:
@@ -331,6 +360,116 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
         if not target:
             raise HTTPException(status_code=404, detail=f"Output key '{output_key}' not found")
         path = _resolve_safe_job_file(Path(state.local_work_dir), Path(target))
+        if download:
+            return FileResponse(path, filename=path.name)
+        return FileResponse(path)
+
+    # ==================== BIOCHART GALLERY API (/api/charts/*) ====================
+
+    @app.get("/api/charts/catalog")
+    def charts_catalog() -> Dict[str, object]:
+        return chart_manager.get_catalog()
+
+    @app.post("/api/charts/demo/{chart_id}")
+    def charts_load_demo(chart_id: str) -> Dict[str, object]:
+        try:
+            return chart_manager.load_demo(chart_id)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/charts/parse")
+    def charts_parse_table(req: ChartParseRequest) -> Dict[str, object]:
+        try:
+            return chart_manager.parse_upload(
+                chart_id=req.chart_id,
+                filename=req.filename,
+                content_text=req.content_text,
+                content_b64=req.content_b64,
+                encoding=req.encoding,
+                delimiter=req.delimiter,
+                sheet_name=req.sheet_name,
+                source_kind=req.source_kind,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.get("/api/charts/job-artifacts")
+    def charts_job_artifacts() -> List[Dict[str, object]]:
+        items: List[Dict[str, object]] = []
+        for st in job_manager.list_jobs():
+            if st.status != "completed" or not st.local_work_dir:
+                continue
+            job_root = Path(st.local_work_dir).resolve()
+            res_dir = job_root / "results"
+            if not res_dir.exists() or not res_dir.is_dir():
+                continue
+            artifacts: List[Dict[str, object]] = []
+            for fname, rec_charts in JOB_ARTIFACT_CHARTS.items():
+                cand = (res_dir / fname).resolve()
+                if job_root in cand.parents and cand.exists() and cand.is_file():
+                    artifacts.append({
+                        "filename": fname,
+                        "size_kb": round(cand.stat().st_size / 1024.0, 1),
+                        "recommended_charts": rec_charts,
+                    })
+            if artifacts:
+                items.append({
+                    "job_id": st.job_id,
+                    "job_name": st.config.job_name,
+                    "plugin_id": st.config.plugin_id,
+                    "artifacts": artifacts,
+                })
+        return items
+
+    @app.post("/api/charts/import-job")
+    def charts_import_job(req: ChartImportJobRequest) -> Dict[str, object]:
+        st = job_manager.get_job(req.job_id)
+        if not st or st.status != "completed" or not st.local_work_dir:
+            raise HTTPException(status_code=404, detail="Completed job not found")
+        if "/" in req.artifact_name or "\\" in req.artifact_name or ".." in req.artifact_name:
+            raise HTTPException(status_code=403, detail="Invalid artifact filename")
+        if not req.artifact_name.lower().endswith((".tsv", ".csv", ".txt", ".xlsx")):
+            raise HTTPException(status_code=400, detail="Only tabular result files (.tsv/.csv/.txt/.xlsx) can be imported")
+        raw_path = Path(st.local_work_dir) / "results" / req.artifact_name
+        safe_path = _resolve_safe_job_file(Path(st.local_work_dir), raw_path)
+        try:
+            return chart_manager.import_job_file(
+                job_id=st.job_id,
+                job_name=st.config.job_name,
+                file_path=safe_path,
+                chart_id=req.chart_id,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/charts/render")
+    def charts_render(req: ChartRenderRequest) -> Dict[str, object]:
+        try:
+            return chart_manager.render_chart(
+                chart_id=req.chart_id,
+                dataset_id=req.dataset_id,
+                mapping=req.mapping,
+                options=req.options,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.get("/api/charts/file/template/{chart_id}")
+    def charts_download_template(chart_id: str):
+        if chart_id not in CHART_SPEC_MAP:
+            raise HTTPException(status_code=404, detail=f"Unknown chart '{chart_id}'")
+        tsv = get_demo_tsv(chart_id)
+        return Response(
+            content=tsv.encode("utf-8-sig"),
+            media_type="text/tab-separated-values; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{chart_id}_template.tsv"'},
+        )
+
+    @app.get("/api/charts/file/{render_id}/{fmt}")
+    def charts_get_file(render_id: str, fmt: str, download: int = 0):
+        path = chart_manager.resolve_render_file(render_id, fmt)
+        if not path:
+            raise HTTPException(status_code=404, detail="Rendered chart artifact not found")
         if download:
             return FileResponse(path, filename=path.name)
         return FileResponse(path)
