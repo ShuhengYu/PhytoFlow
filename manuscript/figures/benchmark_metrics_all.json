@@ -1,0 +1,412 @@
+{
+  "m1_rnaseq_benchmark": {
+    "bioproject": "PRJNA1222333",
+    "species": "Arabidopsis thaliana (TAIR10.1 / GCF_000001735.4)",
+    "comparison": "WT_45d (Senescence, n=3) vs WT_25d (Control, n=3)",
+    "salmon": {
+      "job_id": "pf_20261211_101224_f81f9a",
+      "aligner": "salmon",
+      "elapsed_sec": 1045.1,
+      "metrics": {
+        "total_genes": 38295,
+        "num_samples": 6,
+        "up_genes": 3043,
+        "down_genes": 3687,
+        "enriched_terms_fdr05": 577
+      },
+      "results_dir": "F:\\PhytoFlow\\case_studies\\PRJNA1222333\\phytoflow_runs\\jobs\\pf_20261211_101224_f81f9a\\results",
+      "report_html": "F:\\PhytoFlow\\case_studies\\PRJNA1222333\\phytoflow_runs\\jobs\\pf_20261211_101224_f81f9a\\results\\report.html"
+    },
+    "hisat2_featurecounts": {
+      "job_id": "pf_20261211_103314_201a91",
+      "aligner": "hisat2_featurecounts",
+      "elapsed_sec": 810.1,
+      "metrics": {
+        "total_genes": 38295,
+        "num_samples": 6,
+        "up_genes": 3040,
+        "down_genes": 3621,
+        "enriched_terms_fdr05": 576
+      },
+      "results_dir": "F:\\PhytoFlow\\case_studies\\PRJNA1222333\\phytoflow_runs\\jobs\\pf_20261211_103314_201a91\\results",
+      "report_html": "F:\\PhytoFlow\\case_studies\\PRJNA1222333\\phytoflow_runs\\jobs\\pf_20261211_103314_201a91\\results\\report.html"
+    },
+    "consistency": {
+      "common_genes": 38295,
+      "log2_tpm_pearson_per_sample": {
+        "WT_25d_1": 0.9497,
+        "WT_25d_2": 0.9491,
+        "WT_25d_3": 0.9507,
+        "WT_45d_1": 0.9486,
+        "WT_45d_2": 0.9511,
+        "WT_45d_3": 0.9496
+      },
+      "log2_tpm_spearman_per_sample": {
+        "WT_25d_1": 0.9488,
+        "WT_25d_2": 0.9483,
+        "WT_25d_3": 0.9477,
+        "WT_45d_1": 0.9465,
+        "WT_45d_2": 0.9482,
+        "WT_45d_3": 0.9481
+      },
+      "mean_log2_tpm_pearson": 0.9498,
+      "log2fc_pearson_r": 0.9263,
+      "salmon_degs": 6730,
+      "hisat2_degs": 6661,
+      "shared_degs": 6223,
+      "deg_jaccard": 0.8682,
+      "deg_overlap_pct_of_smaller": 93.42
+    },
+    "marker_genes": [
+      {
+        "gene_id": "AT5G45890",
+        "symbol": "SAG12",
+        "description": "Senescence-associated cysteine protease (classic UP marker)",
+        "salmon_log2fc": 14.384,
+        "salmon_padj": 4.30595449342995e-28,
+        "hisat2_log2fc": 14.414,
+        "hisat2_padj": 1.7145570709021e-22
+      },
+      {
+        "gene_id": "AT5G39610",
+        "symbol": "ORE1 / ANAC092",
+        "description": "NAC master senescence TF (classic UP marker)",
+        "salmon_log2fc": 5.666,
+        "salmon_padj": 7.3491809445699e-23,
+        "hisat2_log2fc": 5.676,
+        "hisat2_padj": 6.9574976806873e-24
+      },
+      {
+        "gene_id": "AT1G69490",
+        "symbol": "NAP / ANAC029",
+        "description": "ABA-induced leaf senescence NAC TF (classic UP marker)",
+        "salmon_log2fc": 2.875,
+        "salmon_padj": 1.14982518507986e-11,
+        "hisat2_log2fc": 2.912,
+        "hisat2_padj": 2.95873691246974e-13
+      },
+      {
+        "gene_id": "AT4G23810",
+        "symbol": "WRKY53",
+        "description": "Senescence regulatory WRKY TF (classic UP marker)",
+        "salmon_log2fc": 0.662,
+        "salmon_padj": 0.406923615153116,
+        "hisat2_log2fc": -0.205,
+        "hisat2_padj": 0.852500751978147
+      },
+      {
+        "gene_id": "AT1G62300",
+        "symbol": "WRKY6",
+        "description": "Senescence & stress WRKY TF (classic UP marker)",
+        "salmon_log2fc": 1.139,
+        "salmon_padj": 0.137720816584248,
+        "hisat2_log2fc": 1.161,
+        "hisat2_padj": 0.109916156099121
+      },
+      {
+        "gene_id": "AT5G13080",
+        "symbol": "WRKY75",
+        "description": "SA/ABA leaf senescence WRKY TF (classic UP marker)",
+        "salmon_log2fc": 7.867,
+        "salmon_padj": 5.10993160335708e-14,
+        "hisat2_log2fc": 7.907,
+        "hisat2_padj": 9.79237212218828e-15
+      },
+      {
+        "gene_id": "AT1G67090",
+        "symbol": "RBCS1A",
+        "description": "Rubisco small subunit 1A (classic DOWN photosynthesis marker)",
+        "salmon_log2fc": -4.945,
+        "salmon_padj": 5.56349850668409e-24,
+        "hisat2_log2fc": -4.958,
+        "hisat2_padj": 9.81649519070512e-27
+      },
+      {
+        "gene_id": "AT1G29930",
+        "symbol": "CAB1 / LHCB1.3",
+        "description": "Light-harvesting chlorophyll a/b-binding protein (classic DOWN marker)",
+        "salmon_log2fc": -5.28,
+        "salmon_padj": 3.24740412370206e-07,
+        "hisat2_log2fc": -5.485,
+        "hisat2_padj": 6.73118363331773e-08
+      }
+    ],
+    "top_go_salmon": [
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009570",
+        "term_name": "chloroplast stroma",
+        "count": 388,
+        "rich_factor": 0.635,
+        "padj": 1.64935717432572e-139
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009941",
+        "term_name": "chloroplast envelope",
+        "count": 318,
+        "rich_factor": 0.6667,
+        "padj": 7.97718281283713e-123
+      },
+      {
+        "ontology": "GO_MF",
+        "term_id": "GO:0003735",
+        "term_name": "structural constituent of ribosome",
+        "count": 247,
+        "rich_factor": 0.7308,
+        "padj": 3.74449968741553e-109
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009535",
+        "term_name": "chloroplast thylakoid membrane",
+        "count": 236,
+        "rich_factor": 0.7284,
+        "padj": 8.51612787552406e-104
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0005840",
+        "term_name": "ribosome",
+        "count": 209,
+        "rich_factor": 0.7828,
+        "padj": 2.70139229973465e-102
+      },
+      {
+        "ontology": "GO_BP",
+        "term_id": "GO:0006412",
+        "term_name": "translation",
+        "count": 217,
+        "rich_factor": 0.7233,
+        "padj": 1.92879284577911e-94
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009579",
+        "term_name": "thylakoid",
+        "count": 168,
+        "rich_factor": 0.84,
+        "padj": 2.37803517234121e-91
+      },
+      {
+        "ontology": "GO_MF",
+        "term_id": "GO:0003729",
+        "term_name": "mRNA binding",
+        "count": 443,
+        "rich_factor": 0.4539,
+        "padj": 5.72891627167057e-90
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0022626",
+        "term_name": "cytosolic ribosome",
+        "count": 162,
+        "rich_factor": 0.8141,
+        "padj": 5.42825520235777e-84
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009536",
+        "term_name": "plastid",
+        "count": 363,
+        "rich_factor": 0.4733,
+        "padj": 1.75986609749686e-79
+      }
+    ],
+    "top_go_hisat2": [
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009570",
+        "term_name": "chloroplast stroma",
+        "count": 388,
+        "rich_factor": 0.635,
+        "padj": 4.36739818458438e-141
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009941",
+        "term_name": "chloroplast envelope",
+        "count": 311,
+        "rich_factor": 0.652,
+        "padj": 2.94020635930986e-117
+      },
+      {
+        "ontology": "GO_MF",
+        "term_id": "GO:0003735",
+        "term_name": "structural constituent of ribosome",
+        "count": 240,
+        "rich_factor": 0.7101,
+        "padj": 1.76019646548405e-102
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009535",
+        "term_name": "chloroplast thylakoid membrane",
+        "count": 233,
+        "rich_factor": 0.7191,
+        "padj": 1.83355640691462e-101
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0005840",
+        "term_name": "ribosome",
+        "count": 206,
+        "rich_factor": 0.7715,
+        "padj": 1.68418447470571e-99
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009579",
+        "term_name": "thylakoid",
+        "count": 168,
+        "rich_factor": 0.84,
+        "padj": 5.15280251626625e-92
+      },
+      {
+        "ontology": "GO_BP",
+        "term_id": "GO:0006412",
+        "term_name": "translation",
+        "count": 211,
+        "rich_factor": 0.7033,
+        "padj": 6.57457565458307e-89
+      },
+      {
+        "ontology": "GO_MF",
+        "term_id": "GO:0003729",
+        "term_name": "mRNA binding",
+        "count": 429,
+        "rich_factor": 0.4395,
+        "padj": 5.050258517424e-83
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0022626",
+        "term_name": "cytosolic ribosome",
+        "count": 160,
+        "rich_factor": 0.804,
+        "padj": 4.52982248945578e-82
+      },
+      {
+        "ontology": "GO_CC",
+        "term_id": "GO:0009536",
+        "term_name": "plastid",
+        "count": 362,
+        "rich_factor": 0.472,
+        "padj": 4.05324244917545e-80
+      }
+    ]
+  },
+  "m2_wrky_refreshed": {
+    "job_id": "pf_20261211_113550_ac675c",
+    "elapsed_sec": 80.0,
+    "family_members": 72,
+    "chromosomes": 5,
+    "tandem_pairs": 3,
+    "proximal_pairs": 1,
+    "dispersed_wgd_candidate_pairs": 46,
+    "valid_kaks_pairs": 26,
+    "undetermined_kaks_pairs": 24,
+    "median_kaks": 0.257,
+    "family_deg_up": 29,
+    "family_deg_down": 2
+  },
+  "m3_nac_and_5db": {
+    "nac_case_study": {
+      "job_id": "pf_20261211_113111_91806b",
+      "elapsed_sec": 55.1,
+      "metrics": {
+        "family_members": 114,
+        "chromosomes": 5,
+        "tandem_pairs": 13,
+        "proximal_pairs": 3,
+        "dispersed_wgd_candidate_pairs": 61,
+        "valid_kaks_pairs": 47,
+        "undetermined_kaks_pairs": 30,
+        "median_kaks": 0.26,
+        "family_deg_up": 37,
+        "family_deg_down": 5
+      },
+      "report_html": "F:\\PhytoFlow\\case_studies\\PRJNA1222333\\gene_family_runs\\jobs\\pf_20261211_113111_91806b\\results\\report.html"
+    },
+    "five_db_stress_test": [
+      {
+        "database": "NCBI RefSeq",
+        "species": "Arabidopsis thaliana (TAIR10.1, 2n)",
+        "status": "PASS",
+        "genome_mb": 119.7,
+        "chroms": 7,
+        "longest_proteins": 27537,
+        "wrky_members": 72,
+        "elapsed_sec": 9.6
+      },
+      {
+        "database": "Ensembl Plants",
+        "species": "Brassica juncea (ASM1870372v1, 4n AABB)",
+        "status": "PASS",
+        "genome_mb": 933.5,
+        "chroms": 1544,
+        "longest_proteins": 75016,
+        "wrky_members": 175,
+        "elapsed_sec": 21.7
+      },
+      {
+        "database": "NGDC / GWH",
+        "species": "Brassica carinata (10167, 4n BBCC)",
+        "status": "PASS",
+        "genome_mb": 1067.9,
+        "chroms": 262,
+        "longest_proteins": 102123,
+        "wrky_members": 288,
+        "elapsed_sec": 20.2
+      },
+      {
+        "database": "BRAD",
+        "species": "Brassica juncea (Braju_tum_V2.0, 4n AABB)",
+        "status": "PASS",
+        "genome_mb": 904.9,
+        "chroms": 747,
+        "longest_proteins": 100829,
+        "wrky_members": 297,
+        "elapsed_sec": 17.1
+      },
+      {
+        "database": "BnaOmics",
+        "species": "Brassica napus (Darmor-bzh v10, 4n AACC)",
+        "status": "PASS",
+        "genome_mb": 923.8,
+        "chroms": 237,
+        "longest_proteins": 108190,
+        "wrky_members": 291,
+        "elapsed_sec": 19.7
+      }
+    ]
+  },
+  "windows_bundle": {
+    "path": "F:\\PhytoFlow\\dist\\PhytoFlow\\PhytoFlow.exe",
+    "size_mb": 180.8,
+    "gui_boot_sec": 3.78,
+    "pytest_passed": 20
+  },
+  "copied_manuscript_figures": [
+    "Fig2A_PRJNA1222333_Volcano.svg",
+    "Fig2A_PRJNA1222333_Volcano.png",
+    "Fig2B_PRJNA1222333_GO_Enrichment.svg",
+    "Fig2B_PRJNA1222333_GO_Enrichment.png",
+    "Fig2C_PRJNA1222333_PCA.svg",
+    "Fig2C_PRJNA1222333_PCA.png",
+    "Fig2D_PRJNA1222333_DEG_Heatmap.svg",
+    "Fig2D_PRJNA1222333_DEG_Heatmap.png",
+    "Fig3A_AtWRKY_4in1_Structure.svg",
+    "Fig3A_AtWRKY_4in1_Structure.png",
+    "Fig3B_AtWRKY_Linked_Expression.svg",
+    "Fig3B_AtWRKY_Linked_Expression.png",
+    "Fig3C_AtWRKY_KaKs.svg",
+    "Fig3C_AtWRKY_KaKs.png",
+    "Fig4A_AtNAC_4in1_Structure.svg",
+    "Fig4A_AtNAC_4in1_Structure.png",
+    "Fig4B_AtNAC_Linked_Expression.svg",
+    "Fig4B_AtNAC_Linked_Expression.png",
+    "Fig4C_AtNAC_KaKs.svg",
+    "Fig4C_AtNAC_KaKs.png"
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0",
+  "id": "plant-rnaseq",
+  "name": "One-Click Plant RNA-seq",
+  "name_zh": "植物转录组一键全流程分析",
+  "version": "0.1.0",
+  "category": "transcriptomics",
+  "status": "ready",
+  "summary": "End-to-end plant RNA-seq pipeline from raw FASTQ (or count matrix) to QC, alignment/quantification, DESeq2/edgeR differential expression, non-model GO/KEGG enrichment, interactive plots, and bilingual HTML report.",
+  "summary_zh": "输入植物原始 FASTQ（或表达矩阵）与参考基因组，一键完成前置体检、质控、比对定量、DESeq2/edgeR 差异表达、非模式植物 GO/KEGG 富集分析，并自动输出可交互矢量图与中英双语 HTML 报告。",
+  "supported_modes": ["local", "remote_ssh"],
+  "entry_script": "scripts/run_rnaseq_remote.py",
+  "inputs": [
+    {
+      "key": "fastq_dir",
+      "label": "Raw FASTQ Directory",
+      "label_zh": "原始 FASTQ 文件夹",
+      "type": "directory",
+      "required": false,
+      "help": "Directory containing paired-end (_1/_2 or _R1/_R2) or single-end .fastq.gz files.",
+      "help_zh": "包含双端 (_1/_2 或 _R1/_R2) 或单端 .fastq.gz 测序文件的文件夹。",
+      "section": "inputs"
+    },
+    {
+      "key": "genome_fasta",
+      "label": "Reference Genome / Transcriptome FASTA",
+      "label_zh": "参考基因组 / 转录本 FASTA",
+      "type": "file",
+      "required": false,
+      "help": "Plant genome (.fa/.fna/.fasta) for HISAT2/Salmon transcriptome extraction.",
+      "help_zh": "植物参考基因组序列文件（支持 .fa / .fasta / .fa.gz）。",
+      "section": "inputs"
+    },
+    {
+      "key": "annotation_gff",
+      "label": "Gene Annotation (GFF3 / GTF)",
+      "label_zh": "基因注释文件 (GFF3 / GTF)",
+      "type": "file",
+      "required": false,
+      "help": "Auto-validated and cleaned for plant isoform redundancy and chromosome consistency.",
+      "help_zh": "自动校验染色体命名一致性并清洗常见植物 GFF3 格式问题。",
+      "section": "inputs"
+    },
+    {
+      "key": "sample_sheet",
+      "label": "Sample Grouping Sheet (CSV/TSV)",
+      "label_zh": "样本分组表 (CSV/TSV)",
+      "type": "sample_sheet",
+      "required": false,
+      "help": "Columns: sample, condition, fastq_1 (optional), fastq_2 (optional).",
+      "help_zh": "包含 sample、condition 列（可选 fastq_1、fastq_2 路径列）。",
+      "section": "inputs"
+    },
+    {
+      "key": "annotation_table",
+      "label": "GO / KEGG Functional Annotation (Optional)",
+      "label_zh": "非模式植物 GO / KEGG 注释表（可选）",
+      "type": "file",
+      "required": false,
+      "help": "Tab-delimited gene_id, term_id, term_name, ontology(GO_BP/GO_MF/GO_CC/KEGG) or eggNOG-mapper output.",
+      "help_zh": "支持自定义四列制表符注释表或 eggNOG-mapper 注释结果，用于任意非模式植物富集分析。",
+      "section": "inputs"
+    }
+  ],
+  "parameters": [
+    {
+      "key": "aligner",
+      "label": "Quantification Engine",
+      "label_zh": "比对 / 定量引擎",
+      "type": "select",
+      "default": "salmon",
+      "options": ["salmon", "hisat2_featurecounts", "kallisto"],
+      "help": "Salmon/Kallisto for ultra-fast low-RAM quantification; HISAT2+featureCounts for splice-aware genome alignment.",
+      "help_zh": "Salmon/Kallisto 速度快、内存占用低；HISAT2+featureCounts 为经典有参基因组比对定量流程。",
+      "section": "parameters"
+    },
+    {
+      "key": "de_method",
+      "label": "Differential Expression Method",
+      "label_zh": "差异表达统计方法",
+      "type": "select",
+      "default": "deseq2",
+      "options": ["deseq2", "edger", "py_nb"],
+      "help": "DESeq2/edgeR via R on remote server; pure-Python Negative Binomial / Wald fallback in zero-R local mode.",
+      "help_zh": "远程模式默认调用 R DESeq2/edgeR；本机零 R 环境下自动提供纯 Python 负二项/Wald 引擎。",
+      "section": "parameters"
+    },
+    {
+      "key": "log2fc_threshold",
+      "label": "|log2FoldChange| Cutoff",
+      "label_zh": "差异倍数阈值 |log2FC|",
+      "type": "number",
+      "default": 1.0,
+      "section": "parameters"
+    },
+    {
+      "key": "padj_threshold",
+      "label": "Adjusted P-value (FDR) Cutoff",
+      "label_zh": "校正 P 值阈值 (padj / FDR)",
+      "type": "number",
+      "default": 0.05,
+      "section": "parameters"
+    },
+    {
+      "key": "threads",
+      "label": "CPU Threads (Guardrail Capped)",
+      "label_zh": "最大线程数（含共享服务器限流保护）",
+      "type": "number",
+      "default": 4,
+      "section": "parameters"
+    },
+    {
+      "key": "auto_clean_gff",
+      "label": "Auto-clean Plant GFF3 & Extract Longest Isoforms",
+      "label_zh": "自动清洗植物 GFF3 并提取最长转录本",
+      "type": "boolean",
+      "default": true,
+      "section": "parameters"
+    }
+  ],
+  "steps": [
+    {"id": "preflight", "name": "Plant Pre-flight & GFF3 Clean", "name_zh": "植物数据体检与 GFF3 清洗"},
+    {"id": "qc", "name": "FASTQ Quality Control", "name_zh": "原始测序质控过滤 (fastp)"},
+    {"id": "quant", "name": "Alignment & Quantification", "name_zh": "比对定量与表达矩阵合并"},
+    {"id": "de", "name": "Differential Expression", "name_zh": "差异表达分析 (DESeq2/edgeR)"},
+    {"id": "enrich", "name": "GO / KEGG Functional Enrichment", "name_zh": "非模式植物 GO/KEGG 富集"},
+    {"id": "report", "name": "Interactive Plots & HTML Report", "name_zh": "出版级矢量图与双语报告生成"}
+  ],
+  "outputs": [
+    "counts_matrix.tsv",
+    "tpm_matrix.tsv",
+    "deg_results.tsv",
+    "enrichment_results.tsv",
+    "report.html",
+    "reproducibility_bundle.json"
+  ]
+}

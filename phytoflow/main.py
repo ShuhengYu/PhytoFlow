@@ -1,0 +1,141 @@
+"""PhytoFlow desktop application entrypoint (native OS WebView via pywebview, or --web fallback)."""
+
+from __future__ import annotations
+
+import argparse
+import secrets
+import socket
+import sys
+import threading
+import time
+import traceback
+import webbrowser
+from typing import Tuple
+
+import uvicorn
+
+from phytoflow import __app_name__, __version__
+from phytoflow.api.app import create_app
+from phytoflow.config import get_app_data_dir
+
+
+def _ensure_stdio() -> None:
+    """Guard against sys.stdout/sys.stderr being None under Windows pythonw.exe or PyInstaller --noconsole."""
+    if sys.stdout is None or sys.stderr is None:
+        log_file = get_app_data_dir() / "startup.log"
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        fh = log_file.open("a", encoding="utf-8", buffering=1)
+        if sys.stdout is None:
+            sys.stdout = fh  # type: ignore[assignment]
+        if sys.stderr is None:
+            sys.stderr = fh  # type: ignore[assignment]
+
+
+def _bind_loopback_socket(preferred: int = 18765, requested: int = 0) -> Tuple[socket.socket, int]:
+    """Bind and retain a dedicated 127.0.0.1 socket so another process cannot race between pick and listen."""
+    candidates = [requested] if requested > 0 else [preferred, 0]
+    last_err: Exception | None = None
+    for port in candidates:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            if sys.platform != "win32":
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("127.0.0.1", port))
+            sock.listen(128)
+            return sock, int(sock.getsockname()[1])
+        except OSError as exc:
+            sock.close()
+            last_err = exc
+    raise RuntimeError(f"Failed to bind loopback socket on 127.0.0.1: {last_err}")
+
+
+def _start_api_server(
+    sock: socket.socket, port: int, api_token: str
+) -> Tuple[uvicorn.Server, threading.Thread]:
+    app = create_app(api_token=api_token)
+    # log_config=None avoids uvicorn calling sys.stdout.isatty() under pythonw / GUI bundles
+    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", log_config=None)
+    server = uvicorn.Server(config)
+    t = threading.Thread(target=lambda: server.run(sockets=[sock]), daemon=True)
+    t.start()
+    deadline = time.monotonic() + 15.0
+    while not server.started and t.is_alive() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    if not server.started:
+        server.should_exit = True
+        t.join(timeout=2.0)
+        sock.close()
+        raise RuntimeError(f"PhytoFlow local API server failed to start on 127.0.0.1:{port} within 15s.")
+    return server, t
+
+
+def cli() -> None:
+    _ensure_stdio()
+    parser = argparse.ArgumentParser(description=f"{__app_name__} v{__version__} — Plant Multi-Omics Desktop Workbench")
+    parser.add_argument("--web", action="store_true", help="Launch in system browser instead of native desktop window.")
+    parser.add_argument("--no-browser", action="store_true", help="Used with --web to start API only without opening browser.")
+    parser.add_argument("--port", type=int, default=0, help="Local API port (0 = auto-pick free port).")
+    args = parser.parse_args()
+
+    sock, port = _bind_loopback_socket(requested=args.port)
+    api_token = secrets.token_urlsafe(32)
+    url = f"http://127.0.0.1:{port}"
+    server, server_thread = _start_api_server(sock, port, api_token)
+
+    try:
+        if args.web:
+            print(f"[{__app_name__} v{__version__}] Running in web mode at {url}", flush=True)
+            if not args.no_browser:
+                webbrowser.open(url)
+            try:
+                while server_thread.is_alive():
+                    time.sleep(0.5)
+            except KeyboardInterrupt:
+                pass
+            return
+
+        try:
+            import webview  # type: ignore
+
+            class DesktopBridge:
+                """Native OS file/folder dialog helpers exposed to frontend via window.pywebview.api."""
+
+                def pick_file(self) -> str:
+                    win = webview.windows[0]
+                    res = win.create_file_dialog(webview.OPEN_DIALOG)
+                    return str(res[0]) if res else ""
+
+                def pick_directory(self) -> str:
+                    win = webview.windows[0]
+                    res = win.create_file_dialog(webview.FOLDER_DIALOG)
+                    return str(res[0]) if res else ""
+
+            webview.create_window(
+                f"{__app_name__} v{__version__} — Plant Multi-Omics Workbench",
+                url=url,
+                width=1360,
+                height=860,
+                min_size=(1060, 700),
+                js_api=DesktopBridge(),
+            )
+            webview.start()
+        except Exception as exc:
+            print(f"[{__app_name__}] Native desktop window unavailable ({exc}); opening browser at {url}", flush=True)
+            traceback.print_exc()
+            webbrowser.open(url)
+            try:
+                while server_thread.is_alive():
+                    time.sleep(0.5)
+            except KeyboardInterrupt:
+                pass
+    finally:
+        server.should_exit = True
+        server_thread.join(timeout=3.0)
+        try:
+            sock.close()
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    cli()

@@ -1,0 +1,172 @@
+% PhytoFlow Manuscript — Standard Journal LaTeX Template (Bioinformatics / Plant Methods / Plant Communications)
+% Compile with: pdflatex PhytoFlow_Manuscript && bibtex PhytoFlow_Manuscript && pdflatex PhytoFlow_Manuscript && pdflatex PhytoFlow_Manuscript
+% Tip: Add `twocolumn` option to \documentclass for compact Bioinformatics proof layout.
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{authblk}
+\usepackage{lineno}
+\usepackage{microtype}
+\usepackage[round,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=teal,citecolor=teal,urlcolor=blue]{hyperref}
+
+\definecolor{accent}{HTML}{064E3B}
+
+\title{\textbf{\color{accent}PhytoFlow: A Cross-Platform Desktop Workbench Unifying One-Click Plant Transcriptomics and Gene Family Analysis}}
+
+\author[1]{Shuheng Yu}
+\author[1,*]{Xiaoming Song}
+\affil[1]{College of Life Sciences, North China University of Science and Technology, Tangshan 063210, Hebei, China}
+\affil[*]{Corresponding author: Xiaoming Song (\texttt{corresponding\_email@ncst.edu.cn}); First author: Shuheng Yu (\texttt{first\_author\_email@ncst.edu.cn})}
+
+\date{}
+
+\begin{document}
+\maketitle
+%\linenumbers  % Uncomment for journal peer-review line numbering
+
+\begin{abstract}
+\noindent\textbf{Motivation:} Wet-lab plant biologists routinely perform paired RNA-seq differential expression and gene family analyses to identify candidate transcription factors and functional loci. Yet existing software forces a trade-off between command-line workflow engines (e.g., \texttt{nf-core/rnaseq}, Snakemake) that require Linux, Docker, or root administration, and modular graphical toolkits (e.g., TBtools-II, Galaxy, and external web portals such as MEME Suite and PlantCARE) that require users to manually chain disparate utilities, reformat intermediate tables, and rely on third-party web servers. Furthermore, plant genomics introduces distinct technical failure modes---heterogeneous GFF3/GTF dialects across public repositories, pervasive alternative splicing, and gigabase-scale polyploid crop genomes that exceed laptop memory while campus Linux servers disallow root or Docker containers.
+
+\medskip
+\noindent\textbf{Results:} We present \textbf{PhytoFlow}, an open-source, cross-platform (Windows, macOS, Linux) double-click desktop workbench engineered around a hybrid local--remote architecture requiring neither root privileges nor Docker. PhytoFlow integrates: (i) a \textbf{Plant Pre-flight Validator \& GFF3 Auto-Cleaner} that resolves chromosome drift, normalizes heterogeneous repository gene identifiers (\texttt{gene-}, \texttt{gene:}, \texttt{locus\_tag}), flags multi-lane Illumina pseudoreplication, and extracts longest coding isoforms prior to compute; (ii) an integrated \textbf{Plant RNA-seq Pipeline} (\texttt{fastp} $\rightarrow$ \texttt{Salmon} or \texttt{HISAT2 + featureCounts} $\rightarrow$ \texttt{DESeq2/edgeR} $\rightarrow$ custom non-model plant GO/KEGG enrichment) paired with an interactive vector Plot Studio; and (iii) an integrated \textbf{Plant Gene Family Module} (\texttt{HMMER3/BLASTP}, ExPASy ProtParam physicochemical Table~1, \texttt{MAFFT} + \texttt{FastTree}/\texttt{IQ-TREE}, zero-dependency conserved motif discovery, distance-based duplication classification with saturation-aware Nei--Gojobori $K_a/K_s$, and a built-in offline 2000~bp plant cis-regulatory element scanner) with \textbf{native linkage to completed RNA-seq runs}. On a six-library public \textit{Arabidopsis thaliana} leaf senescence contrast (\texttt{PRJNA1222333}, 23.05M read pairs), \texttt{Salmon} and \texttt{HISAT2+featureCounts} showed high cross-engine agreement across 38,295 shared genes (mean $\log_2(\text{TPM}+1)$ Pearson $r = 0.9498$, $\log_2\text{FC}$ $r = 0.9263$, 93.42\% DEG overlap, and the same ten leading GO terms with ranks 6 and 7 exchanged) in 13.5--17.4~min on 4 threads. Native transcriptome linkage completed \textit{AtWRKY} (72 members; 29 Up / 2 Down senescence DEGs, including \texttt{WRKY75} at $+7.91\;\log_2\text{FC}$) in 80.0~s and \textit{AtNAC} (114 members; offline recovery of all five canonical NAC subdomains A--E; 37 Up / 5 Down DEGs, including \texttt{ORE1/ANAC092} at $+5.68$ and \texttt{NAP/ANAC029} at $+2.91$) in 55.1~s. Across five public plant genome databases spanning diploid \textit{A. thaliana} and $\sim$1~Gb allotetraploid \textit{Brassica} crops (NCBI RefSeq, Ensembl Plants, NGDC/GWH, BRAD, BnaOmics), PhytoFlow achieved a 100\% pass rate (5/5) in under 22~s per genome.
+
+\medskip
+\noindent\textbf{Availability and Implementation:} PhytoFlow is implemented in Python, vanilla ES JavaScript, and R, and is openly distributed under the MIT License at \url{https://github.com/ShuhengYu/PhytoFlow} with standalone desktop packaging (\texttt{PyInstaller}) and cross-platform CI workflows for Windows, macOS, and Linux.
+
+\medskip
+\noindent\textbf{Keywords:} Plant transcriptomics; RNA-seq automation; Gene family analysis; Brassicaceae; Polyploid plant genomes; Desktop bioinformatics workbench; Reproducible workflows
+\end{abstract}
+
+\section{Introduction}
+Transcriptome profiling (RNA-seq) and genome-wide gene family characterization represent the two most widely adopted computational analyses in contemporary plant molecular biology, stress physiology, and crop improvement. A typical functional genomics study first quantifies genome-wide transcriptional responses to a developmental or stress cue and subsequently dissects candidate transcription factor (TF) families---such as WRKY, NAC, MYB, or bHLH---to integrate phylogeny, conserved domains and motifs, exon--intron architecture, chromosomal duplication history, promoter cis-regulatory elements, and expression dynamics into publication-ready figures.
+
+Despite mature underlying algorithms (\texttt{fastp}, \texttt{Salmon}, \texttt{HISAT2}, \texttt{featureCounts}, \texttt{DESeq2}, \texttt{HMMER3}, \texttt{MAFFT}, \texttt{FastTree}), bridging raw sequencing reads and plant genome assemblies to integrated interpretation remains a persistent bottleneck for wet-lab biologists (Table~\ref{tab:comparison}). Command-line workflow managers such as \texttt{nf-core/rnaseq} \citep{ewels2020nfcore} and Snakemake \citep{molder2021snakemake} require Linux administration and Docker/Singularity containers frequently prohibited on shared university servers, and lack integrated desktop visualization or downstream gene family analysis. Modular desktop toolkits such as TBtools and TBtools-II \citep{chen2020tbtools,chen2023tbtools2} greatly lowered barriers for discrete tasks, yet completing an end-to-end RNA-seq and gene family study still entails chaining numerous separate modules, reformatting intermediate tables, and relying on external web servers such as PlantCARE \citep{lescot2002plantcare}. Web portals including Galaxy \citep{galaxy2024} and iDEP \citep{ge2018idep} face multi-gigabyte FASTQ upload limits and restricted custom non-model crop support.
+
+Moreover, plant genomes introduce routine edge cases: incompatible GFF3/GTF conventions across NCBI RefSeq (\texttt{gene-}, \texttt{locus\_tag}), Ensembl Plants (\texttt{gene:}), NGDC/GWH, BRAD, and BnaOmics; pervasive alternative splicing; and gigabase-scale allopolyploid crop assemblies (\textit{Brassica napus}, \textit{B. juncea}, \textit{B. carinata}) exceeding laptop RAM while shared institutional Linux servers prohibit root privileges. To resolve these obstacles, we developed \textbf{PhytoFlow}, a double-click cross-platform desktop workbench tailored specifically for plant multi-omics.
+
+\begin{table*}[t]
+\centering
+\caption{Feature comparison of PhytoFlow against widely used transcriptomics and plant bioinformatics platforms.}
+\label{tab:comparison}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{X c c c c c c}
+\toprule
+\textbf{Capability} & \textbf{PhytoFlow} & \textbf{TBtools-II} & \textbf{nf-core} & \textbf{Galaxy} & \textbf{iDEP} & \textbf{CLI+R} \\
+\midrule
+Double-click desktop GUI (Win/macOS/Linux) & \textbf{Yes} & Yes & No & No & No & No \\
+One-click FASTQ $\rightarrow$ Report + Figures & \textbf{Yes} & Modular & CLI & Manual & Matrix & Manual \\
+Zero-root / Zero-Docker Linux SSH offload & \textbf{Yes} & No & Container & Admin & Cloud & Manual \\
+Shared-server CPU-load thread guardrail & \textbf{Yes} & No & Executor & Queue & N/A & Manual \\
+Plant GFF3 auto-cleaner (RefSeq/Ensembl/4n) & \textbf{Yes} & Separate & Manual & Separate & Model & Custom \\
+Dual RNA-seq engines (Salmon \& HISAT2+fC) & \textbf{Yes} & Limited & Yes & Separate & No & Manual \\
+Non-model custom GO/KEGG background & \textbf{Yes} & Yes & Downstream & Separate & Limited & Manual \\
+Integrated 7-step Gene Family pipeline & \textbf{Yes} & Modular & No & No & No & Manual \\
+Offline 2000~bp plant cis-element scanner & \textbf{Yes} & Web & No & No & No & Web \\
+Native RNA-seq $\leftrightarrow$ Gene Family linkage & \textbf{Yes} & Manual & No & No & No & Custom \\
+Interactive post-run SVG/PNG Plot Studio & \textbf{Yes} & Separate & No & Limited & Yes & Manual \\
+Machine-readable \texttt{reproducibility\_bundle.json} & \textbf{Yes} & No & Trace & History & Partial & Manual \\
+Open-source license & \textbf{MIT} & Freeware & MIT & AFL-3.0 & GPL-3.0 & Custom \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\section{Implementation and Architecture}
+\subsection{Hybrid Local--Remote Desktop Architecture and Security Model}
+PhytoFlow separates presentation, orchestration, and bioinformatics compute into three modular layers: a zero-bundler ES JavaScript workbench (\texttt{frontend/}), a loopback-only FastAPI/Uvicorn REST service (\texttt{phytoflow/api/app.py}) wrapped in a native OS WebView via \texttt{pywebview} (EdgeWebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux, with \texttt{--web} browser fallback), and a declarative Plugin SDK (\texttt{plugins/*/plugin.manifest.json}).
+
+Hardened across three independent code audits (Supplementary Table~S5), the launcher binds and retains a dedicated \texttt{127.0.0.1} socket passed directly to \texttt{uvicorn.Server.run(sockets=[sock])}, enforces \texttt{TrustedHostMiddleware} plus a per-launch 256-bit \texttt{X-PhytoFlow-Token} header (and \texttt{SameSite=Strict; HttpOnly} cookie for embedded plot assets), and blocks symbolic-link escapes outside the job workspace. In Remote SSH Mode, PhytoFlow uses standard OpenSSH and user-space Conda (zero root, zero Docker), stages LF-normalized scripts in a single \texttt{tar -xzf -} stream, executes detached via \texttt{setsid nohup}, and enforces an automatic shared-server CPU-load guardrail (throttling threads to $\le 4$ when 1-min load exceeds 90\% of cores).
+
+\subsection{Plant Pre-Flight Validator, RNA-seq Module, and Linked Gene Family Module}
+Prior to compute, \texttt{phytoflow/core/preflight.py} verifies FASTQ integrity, detects multi-lane Illumina files (\texttt{\_S\textbackslash d+\_L\textbackslash d\{3\}}) with explicit pseudoreplication warnings, audits every annotated GFF3 contig against FASTA headers (\texttt{CHROM\_PARTIAL\_MISMATCH}), normalizes RefSeq \texttt{gene-}, Ensembl \texttt{gene:}, and \texttt{locus\_tag} IDs, and outputs synchronized \texttt{tx2gene.tsv}, \texttt{transcripts.fa}, and a standardized \texttt{cleaned.gtf} carrying identical normalized \texttt{gene\_id} and \texttt{transcript\_id} exon attributes.
+
+The \texttt{plant-rnaseq} plugin executes \texttt{fastp} \citep{chen2018fastp} followed by either \texttt{Salmon} \citep{patro2017salmon} (aggregated via \texttt{tx2gene.tsv}) or \texttt{HISAT2} \citep{kim2019hisat2} $\rightarrow$ \texttt{samtools} $\rightarrow$ \texttt{featureCounts -a cleaned.gtf -t exon -g gene\_id} \citep{liao2014featurecounts} (with \texttt{-p --countReadPairs} for PE), guaranteeing 1-to-1 gene-universe identity across both backends. R statistical scripts run \texttt{DESeq2} \citep{love2014deseq2} (with \texttt{edgeR} \citep{robinson2010edger} fallback) and custom non-model hypergeometric GO/KEGG enrichment ($5 \le \text{bg} \le 1500$, BH FDR), returning compact tables to the desktop Plot Studio and bilingual HTML report.
+
+The \texttt{plant-gene-family} plugin automates seven steps: (1) strand- and phase-aware longest-isoform proteome, CDS, exon/CDS structure, and 2000~bp upstream promoter extraction; (2) \texttt{hmmsearch --domtblout} \citep{eddy2011hmmer} (+ optional \texttt{blastp} intersection); (3) ExPASy ProtParam physicochemical Table~1; (4) \texttt{MAFFT --auto} \citep{katoh2013mafft} + \texttt{FastTree -lg -gamma} \citep{price2010fasttree} (or \texttt{IQ-TREE}) with zero-dependency iterative PWM conserved motif discovery; (5) conservative distance-based paralog classification (\textbf{Tandem} $\le 200$~kb, \textbf{Proximal} 200~kb--1~Mb, \textbf{Dispersed / WGD-candidate} synteny unverified) and exact Nei--Gojobori \citep{nei1986kaks} $K_a/K_s$ reporting \texttt{NaN} (\texttt{Undetermined}) whenever $S<5$, $N<10$, Jukes--Cantor saturation $p \ge 0.74$, or $K_s \le 10^{-4}$; (6) offline both-strand scanning of 20 curated plant cis-elements (Supplementary Table~S3); and (7) five publication SVG/PNG figures including a phylogeny-aligned linked RNA-seq expression heatmap.
+
+\section{Results}
+\subsection{Cross-Engine Concordance on Public Plant RNA-seq (\texttt{PRJNA1222333})}
+We evaluated cross-engine agreement in a six-library \textit{A. thaliana} Col-0 natural leaf senescence contrast (\texttt{PRJNA1222333}: \texttt{WT\_45d} vs.\ \texttt{WT\_25d}, 23.05M PE read pairs, 2.22~GB; Supplementary Table~S1) against TAIR10.1 (\texttt{GCF\_000001735.4}) and official TAIR GO annotations (141,333 pairs) on a shared 128-core Linux server (\texttt{gls}, 4 threads). \texttt{HISAT2+featureCounts+DESeq2} completed in \textbf{13.5~min (810.1~s)} and \texttt{Salmon+DESeq2} in \textbf{17.4~min (1,045.1~s)}. Across all 38,295 shared genes, per-sample $\log_2(\text{TPM}+1)$ Pearson $r$ averaged \textbf{0.9498} (Spearman $\rho = 0.9479$), $\log_2\text{FC}$ correlated at \textbf{$r = 0.9263$}, and 6,223 DEGs were shared between \texttt{Salmon} (6,730) and \texttt{HISAT2+fC} (6,661) (\textbf{93.42\%} overlap; Jaccard \textbf{0.8682}; Fig.~\ref{fig:benchmark}A, Supplementary Table~S2). Both engines recovered the same ten leading GO terms (ranks 6 and 7 exchanged; $p_{\text{adj}} < 10^{-79}$; Fig.~\ref{fig:rnaseq}). Six of eight pre-selected markers met the DEG cutoff in the expected direction in both engines (\texttt{SAG12} $+14.41$, \texttt{WRKY75} $+7.91$, \texttt{ORE1/ANAC092} $+5.68$, \texttt{NAP/ANAC029} $+2.91$, \texttt{RBCS1A} $-4.96$, \texttt{CAB1} $-5.49$), whereas early-senescence regulators \texttt{WRKY53} and \texttt{WRKY6} were non-significant at day 45.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/Fig2A_PRJNA1222333_Volcano.png}\\[4pt]
+\includegraphics[width=0.88\textwidth]{figures/Fig2B_PRJNA1222333_GO_Enrichment.png}
+\caption{One-click PhytoFlow RNA-seq results on \textit{A. thaliana} senescence (\texttt{PRJNA1222333}, \texttt{HISAT2+featureCounts+DESeq2}): interactive Volcano plot (top) and custom TAIR GAF GO enrichment bubble plot (bottom).}
+\label{fig:rnaseq}
+\end{figure}
+
+\subsection{Native Transcriptomics--Gene Family Linkage on \textit{AtWRKY} and \textit{AtNAC}}
+Linking Pfam profiles directly to the completed \texttt{PRJNA1222333} job completed \textit{AtWRKY} (\texttt{PF03106.23}) in \textbf{80.0~s} and \textit{AtNAC} (\texttt{PF02365}) in \textbf{55.1~s} on 4 threads:
+\begin{itemize}
+\item \textbf{\textit{AtWRKY} (72 members, 5 chromosomes):} Offline motif discovery recovered \texttt{M1: YRWRKYGQ} and zinc-finger blocks (Fig.~\ref{fig:wrky}). Distance classification identified 3 Tandem, 1 Proximal, and 46 Dispersed/WGD-candidate pairs; median $K_a/K_s$ was \textbf{0.257} among 26 estimable pairs (24 undetermined). Linked RNA-seq detected \textbf{29 Up / 2 Down} WRKY senescence DEGs, led by \texttt{WRKY75} ($+7.91\;\log_2\text{FC}$).
+\item \textbf{\textit{AtNAC} (114 members, 5 chromosomes):} Offline motif discovery recovered all five canonical N-terminal NAC subdomains A--E (\texttt{LPPGFRFH}, \texttt{GEKEWYFF}, \texttt{NWIMHEYR}, \texttt{TGSGYWKA}, \texttt{GMKKTLVF}). Distance classification identified 13 Tandem, 3 Proximal, and 61 Dispersed/WGD-candidate pairs; median $K_a/K_s$ was \textbf{0.260} among 47 estimable pairs (30 undetermined). Linked RNA-seq detected \textbf{37 Up / 5 Down} NAC DEGs, highlighting \texttt{ORE1/ANAC092}, \texttt{ORS1/ANAC059}, and \texttt{NAP/ANAC029} (Fig.~\ref{fig:nac}).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/Fig3A_AtWRKY_4in1_Structure.png}\\[4pt]
+\includegraphics[width=0.88\textwidth]{figures/Fig3C_AtWRKY_KaKs.png}
+\caption{Integrated \textit{AtWRKY} (72 members) 4-in-1 phylogram/domain/offline-motif/gene-structure plot (top) and saturation-filtered Nei--Gojobori $K_a/K_s$ plot (bottom; median 0.257, $n=26$ estimable pairs).}
+\label{fig:wrky}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.68\textwidth]{figures/Fig4B_AtNAC_Linked_Expression.png}
+\caption{Native \texttt{PRJNA1222333} senescence expression heatmap and $\log_2\text{FC}$ DEG panel aligned to the \textit{AtNAC} phylogeny (37 Up / 5 Down DEGs).}
+\label{fig:nac}
+\end{figure}
+
+\subsection{Five-Database Plant Genome Stress Test, Runtime Profile, and Packaging}
+Across five heterogeneous public databases spanning diploid \textit{A. thaliana} and four $\sim$0.9--1.1~Gb allotetraploid \textit{Brassica} assemblies (Table~\ref{tab:stress}, Fig.~\ref{fig:benchmark}B), PhytoFlow achieved a 100\% pass rate (5/5) in 17.1--21.7~s per $\sim$1~Gb genome (mean 19.7~s). WRKY screen counts ranged from 175 to 297 across four \textit{Brassica} assemblies versus 72 in \textit{A. thaliana}, with the two \textit{B. juncea} releases yielding 2.33 (Ensembl Plants) and 2.95 (BRAD) WRKY hits per 1,000 extracted proteins. After input configuration, each integrated workflow launches with a single action (Fig.~\ref{fig:benchmark}D). The standalone Windows bundle (\texttt{PhytoFlow.exe}, 180.8~MB) boots its native EdgeWebView2 window in 3.78~s, blocks unauthenticated API requests (HTTP 401), and passes 20/20 automated \texttt{pytest} checks.
+
+\begin{table*}[t]
+\centering
+\caption{Five-database real plant genome stress test (longest-isoform extraction + \texttt{PF03106} \texttt{hmmsearch}, 4 threads on \texttt{gls}).}
+\label{tab:stress}
+\footnotesize
+\begin{tabular}{l l r r r r r r c}
+\toprule
+\textbf{Repository} & \textbf{Species \& Assembly (Ploidy)} & \textbf{Size (Mb)} & \textbf{Contigs} & \textbf{Proteins} & \textbf{WRKY} & \textbf{/1k} & \textbf{Time} & \textbf{Status} \\
+\midrule
+NCBI RefSeq & \textit{A. thaliana} TAIR10.1 (2n) & 119.7 & 7 & 27,537 & \textbf{72} & 2.61 & 9.6~s & PASS \\
+Ensembl Plants & \textit{B. juncea} ASM1870372v1 (4n, AABB) & 933.5 & 1,544 & 75,016 & \textbf{175} & 2.33 & 21.7~s & PASS \\
+NGDC / GWH & \textit{B. carinata} 10167 (4n, BBCC) & 1,067.9 & 262 & 102,123 & \textbf{288} & 2.82 & 20.2~s & PASS \\
+BRAD & \textit{B. juncea} Braju\_tum\_V2.0 (4n, AABB) & 904.9 & 747 & 100,829 & \textbf{297} & 2.95 & 17.1~s & PASS \\
+BnaOmics & \textit{B. napus} Darmor-bzh v10 (4n, AACC) & 923.8 & 237 & 108,190 & \textbf{291} & 2.69 & 19.7~s & PASS \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/Fig_Benchmark_Summary.png}
+\caption{Quantitative multi-omics validation and cross-database benchmark summary. (A) Cross-engine $\log_2\text{FC}$ concordance across 38,295 shared genes on \texttt{PRJNA1222333} ($r = 0.9263$, 93.42\% DEG overlap). (B) Five-database diploid-to-allotetraploid plant genome stress test. (C) Native transcriptome-linked senescence DEG discovery across \textit{AtWRKY} and \textit{AtNAC}. (D) Directly measured end-to-end wall-clock runtimes (log scale, 4 threads on \texttt{gls}) across all verified public workflows.}
+\label{fig:benchmark}
+\end{figure*}
+
+\section{Discussion}
+PhytoFlow unifies double-click desktop ergonomics with rootless, container-free Linux server automation tailored to plant functional genomics. Three explicit boundaries guide future Plugin SDK v1 extensions: (i) genomic-distance duplication labels do not substitute for collinear synteny confirmation, which will be addressed by an optional \texttt{MCScanX}/\texttt{WGDI} plugin; (ii) the embedded 20-motif offline cis-element library prioritizes web-free reproducibility and can be extended with JASPAR Plantae PWM sets; and (iii) while GitHub Actions CI automates packaging across Windows, macOS, and Linux, physical-machine verification in this study covered Windows~10 and Linux (\texttt{gls}). Future plugins (WGCNA, metabolome--transcriptome integration, BSA-seq) will inherit the same pre-flight guardrails, remote SSH runner, Plot Studio, and \texttt{reproducibility\_bundle.json} tracking.
+
+\section*{Data and Software Availability}
+All benchmark datasets (\texttt{PRJNA1222333}, TAIR10.1, TAIR GO GAF, Pfam \texttt{PF03106.23}/\texttt{PF02365}, and the four \textit{Brassica} genome assemblies) are publicly available. PhytoFlow is distributed under the MIT License at \url{https://github.com/ShuhengYu/PhytoFlow}.
+
+\section*{Author Contributions, Funding, and Competing Interests}
+\textbf{Author Contributions:} X.S.\ conceived and supervised the project, guided plant multi-omics biological requirements, and revised the manuscript. S.Y.\ designed and implemented PhytoFlow, executed multi-species benchmarks, and drafted the manuscript. Both authors read and approved the final manuscript. \textbf{Funding:} [Insert grant numbers]. \textbf{Competing Interests:} None declared.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

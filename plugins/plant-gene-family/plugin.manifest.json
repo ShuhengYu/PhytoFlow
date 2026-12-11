@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "id": "plant-gene-family",
+  "name": "One-Click Plant Gene Family",
+  "name_zh": "植物基因家族一键傻瓜式分析",
+  "version": "0.2.0",
+  "category": "gene_family",
+  "status": "ready",
+  "summary": "End-to-end one-click plant gene family analysis: genome-to-longest-CDS/protein extraction, HMMER+BLAST identification, ExPASy physicochemical Table 1, MAFFT+FastTree/IQ-TREE phylogeny, 4-in-1 tree/domain/motif/exon-intron figure, chromosomal map & tandem duplicates, Nei-Gojobori Ka/Ks selection pressure, built-in offline 2000 bp plant cis-element scanner, and native RNA-seq expression heatmap linkage.",
+  "summary_zh": "输入植物基因组 FASTA、GFF3 与 Pfam HMM（或种子蛋白序列，可选直接挂载已完成转录组表达矩阵），一键完成最长转录本蛋白提取、HMM+BLAST 鉴定、理化性质 Table 1、进化树、四合一结构联图、染色体定位与串联重复、同源基因对 Ka/Ks 选择压力、2000 bp 本地离线顺式元件扫描以及转录组表达热图联动。",
+  "supported_modes": ["local", "remote_ssh"],
+  "entry_script": "scripts/run_genefamily_remote.py",
+  "inputs": [
+    {
+      "key": "genome_fasta",
+      "label": "Reference Genome FASTA",
+      "label_zh": "目标物种基因组 FASTA",
+      "type": "file",
+      "required": true,
+      "section": "inputs"
+    },
+    {
+      "key": "annotation_gff",
+      "label": "Gene Annotation (GFF3 / GTF)",
+      "label_zh": "基因注释文件 (GFF3 / GTF)",
+      "type": "file",
+      "required": true,
+      "section": "inputs"
+    },
+    {
+      "key": "hmm_profile",
+      "label": "Pfam HMM Profile (.hmm)",
+      "label_zh": "Pfam 家族 HMM 模型文件 (.hmm)",
+      "type": "file",
+      "required": false,
+      "section": "inputs"
+    },
+    {
+      "key": "seed_protein_fasta",
+      "label": "Known Seed Proteins FASTA (Optional BLAST)",
+      "label_zh": "已知种子蛋白序列 FASTA（可选 BLAST 双向验证）",
+      "type": "file",
+      "required": false,
+      "section": "inputs"
+    },
+    {
+      "key": "linked_rnaseq_job",
+      "label": "Link Completed RNA-seq Job (Optional)",
+      "label_zh": "一键联动已有转录组分析结果（可选）",
+      "type": "select",
+      "required": false,
+      "section": "inputs"
+    }
+  ],
+  "parameters": [
+    {
+      "key": "family_prefix",
+      "label": "Family Name Prefix (e.g. AtWRKY)",
+      "label_zh": "家族统一命名后缀前缀（如 AtWRKY / BraWRKY）",
+      "type": "text",
+      "default": "AtWRKY",
+      "section": "parameters"
+    },
+    {
+      "key": "evalue",
+      "label": "HMM / BLAST E-value Threshold",
+      "label_zh": "鉴定 E-value 阈值",
+      "type": "number",
+      "default": 1e-5,
+      "section": "parameters"
+    },
+    {
+      "key": "promoter_bp",
+      "label": "Upstream Promoter Length (bp)",
+      "label_zh": "启动子上游提取长度 (bp)",
+      "type": "number",
+      "default": 2000,
+      "section": "parameters"
+    },
+    {
+      "key": "tree_method",
+      "label": "Phylogeny Engine",
+      "label_zh": "建树引擎",
+      "type": "select",
+      "default": "fasttree",
+      "options": ["fasttree", "iqtree", "upgma_local"],
+      "section": "parameters"
+    },
+    {
+      "key": "offline_cis_scan",
+      "label": "Built-in Offline Plant Cis-Element Scanner",
+      "label_zh": "启用本地秒级离线植物顺式元件扫描器",
+      "type": "boolean",
+      "default": true,
+      "section": "parameters"
+    }
+  ],
+  "steps": [
+    {"id": "extract", "name": "Genome -> Longest CDS/Protein & Promoters", "name_zh": "基因组清洗与最长转录本蛋白/CDS/启动子提取"},
+    {"id": "identify", "name": "HMMER + BLAST Family Identification", "name_zh": "家族成员双向鉴定与染色体顺序重命名"},
+    {"id": "physico", "name": "ExPASy Physicochemical Properties", "name_zh": "蛋白理化性质统计 (Table 1)"},
+    {"id": "phylo", "name": "MSA, Phylogeny & Conserved Motifs", "name_zh": "多序列比对、进化树与保守基序发现"},
+    {"id": "synteny", "name": "Chromosomal Map, Tandem Dup & Ka/Ks", "name_zh": "染色体定位、串联/片段重复与 Ka/Ks 进化选择"},
+    {"id": "cis", "name": "Offline 2000bp Cis-Element Scan", "name_zh": "2000bp 启动子离线顺式元件扫描"},
+    {"id": "expr", "name": "Linked RNA-seq Expression & Report", "name_zh": "转录组联动热图与出版级多合一报告生成"}
+  ],
+  "outputs": [
+    "family_members.tsv",
+    "physicochemical_table.tsv",
+    "phylogeny.nwk",
+    "kaks_pairs.tsv",
+    "cis_elements_summary.tsv",
+    "four_in_one_structure.svg",
+    "chromosome_map.svg",
+    "cis_elements_heatmap.svg",
+    "kaks_plot.svg",
+    "linked_expression_heatmap.svg",
+    "report.html",
+    "reproducibility_bundle.json"
+  ]
+}

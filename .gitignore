@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.smoke_runs/
+case_studies/
+demo_brassicaceae/
+dist/
+build/
+*.egg-info/
+.DS_Store
+Thumbs.db
