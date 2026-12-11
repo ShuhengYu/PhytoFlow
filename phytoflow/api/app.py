@@ -52,13 +52,21 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
             if path.startswith("/api/") and path != "/api/health":
                 hdr = request.headers.get("X-PhytoFlow-Token", "")
                 ok = bool(hdr) and secrets.compare_digest(hdr, api_token)
-                # Allow SameSite=Strict HttpOnly cookie for read-only embedded plot/report links
+                # Allow SameSite=Strict HttpOnly cookie OR explicit ?token= for read-only artifact links
+                # (needed when pywebview opens target="_blank" HTML reports/SVGs in the external system browser)
                 if not ok and request.method == "GET" and "/file/" in path:
                     ck = request.cookies.get("phytoflow_token", "")
-                    ok = bool(ck) and secrets.compare_digest(ck, api_token)
+                    qt = request.query_params.get("token", "")
+                    ok = (bool(ck) and secrets.compare_digest(ck, api_token)) or (
+                        bool(qt) and secrets.compare_digest(qt, api_token)
+                    )
                 if not ok:
                     return JSONResponse(status_code=401, content={"detail": "Missing or invalid PhytoFlow session token"})
-            return await call_next(request)
+            resp = await call_next(request)
+            if "/file/" in path:
+                resp.headers["Referrer-Policy"] = "no-referrer"
+                resp.headers["Cache-Control"] = "no-store"
+            return resp
 
     resolved_data = data_dir or get_app_data_dir()
     profile_store = ProfileStore(resolved_data)

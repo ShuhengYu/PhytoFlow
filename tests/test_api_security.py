@@ -61,3 +61,40 @@ def test_workspace_file_containment_blocks_escape(tmp_path: Path) -> None:
 
     res = client.get("/api/jobs/job_escape_test/file/evil")
     assert res.status_code == 403
+
+
+def test_external_browser_report_link_query_token_scoped_to_files_only(tmp_path: Path) -> None:
+    app = create_app(data_dir=tmp_path / "appdata", api_token="tok-report-999")
+    jm = app.state.job_manager
+    client = TestClient(app)
+
+    from phytoflow.core.models import JobConfig, JobState
+
+    job_dir = tmp_path / "appdata" / "jobs" / "job_rep_test"
+    res_dir = job_dir / "results"
+    res_dir.mkdir(parents=True)
+    rep = res_dir / "report.html"
+    rep.write_text("<html><body>PhytoFlow Report OK</body></html>", encoding="utf-8")
+
+    st = JobState(
+        job_id="job_rep_test",
+        status="completed",
+        config=JobConfig(job_name="rep", plugin_id="plant-rnaseq", execution_mode="local", input_type="demo"),
+        local_work_dir=str(job_dir),
+        outputs={"report_html": str(rep)},
+    )
+    jm._jobs[st.job_id] = st
+
+    # External browser opening report without cookie MUST succeed with valid ?token=
+    ok_res = client.get("/api/jobs/job_rep_test/file/report_html?token=tok-report-999")
+    assert ok_res.status_code == 200
+    assert "PhytoFlow Report OK" in ok_res.text
+    assert ok_res.headers.get("referrer-policy") == "no-referrer"
+
+    # Wrong or missing ?token= is rejected
+    assert client.get("/api/jobs/job_rep_test/file/report_html").status_code == 401
+    assert client.get("/api/jobs/job_rep_test/file/report_html?token=wrong").status_code == 401
+
+    # Query token MUST NOT bypass header auth on privileged endpoints
+    assert client.get("/api/jobs?token=tok-report-999").status_code == 401
+

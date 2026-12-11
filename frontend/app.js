@@ -20,6 +20,16 @@ function toast(msg) {
 
 const API_TOKEN = document.querySelector('meta[name="phytoflow-token"]')?.content || "";
 
+function fileUrl(jobId, key, extraParams = {}) {
+  const params = new URLSearchParams();
+  if (API_TOKEN) params.set("token", API_TOKEN);
+  for (const [k, v] of Object.entries(extraParams)) {
+    params.set(k, String(v));
+  }
+  const qs = params.toString();
+  return `/api/jobs/${jobId}/file/${key}${qs ? `?${qs}` : ""}`;
+}
+
 async function api(url, opts = {}) {
   const baseHeaders = { "Content-Type": "application/json" };
   if (API_TOKEN) baseHeaders["X-PhytoFlow-Token"] = API_TOKEN;
@@ -236,7 +246,7 @@ async function renderSelectedJob() {
   const repLink = $("btn-open-report");
   if (job.status === "completed" && job.outputs.report_html) {
     repLink.style.display = "inline-flex";
-    repLink.href = `/api/jobs/${job.job_id}/file/report_html`;
+    repLink.href = fileUrl(job.job_id, "report_html");
   } else {
     repLink.style.display = "none";
   }
@@ -295,14 +305,14 @@ async function refreshStudioSelector() {
 function loadStudioPlots(jobId) {
   if (!jobId) return;
   const ts = Date.now();
-  $("img-volcano").src = `/api/jobs/${jobId}/file/volcano_png?t=${ts}`;
-  $("img-pca").src = `/api/jobs/${jobId}/file/pca_png?t=${ts}`;
-  $("img-heatmap").src = `/api/jobs/${jobId}/file/heatmap_png?t=${ts}`;
-  $("img-enrich").src = `/api/jobs/${jobId}/file/enrichment_png?t=${ts}`;
-  $("dl-volcano-svg").href = `/api/jobs/${jobId}/file/volcano_svg`;
-  $("dl-pca-svg").href = `/api/jobs/${jobId}/file/pca_svg`;
-  $("dl-heatmap-svg").href = `/api/jobs/${jobId}/file/heatmap_svg`;
-  $("dl-enrich-svg").href = `/api/jobs/${jobId}/file/enrichment_svg`;
+  $("img-volcano").src = fileUrl(jobId, "volcano_png", { t: ts });
+  $("img-pca").src = fileUrl(jobId, "pca_png", { t: ts });
+  $("img-heatmap").src = fileUrl(jobId, "heatmap_png", { t: ts });
+  $("img-enrich").src = fileUrl(jobId, "enrichment_png", { t: ts });
+  $("dl-volcano-svg").href = fileUrl(jobId, "volcano_svg");
+  $("dl-pca-svg").href = fileUrl(jobId, "pca_svg");
+  $("dl-heatmap-svg").href = fileUrl(jobId, "heatmap_svg");
+  $("dl-enrich-svg").href = fileUrl(jobId, "enrichment_svg");
 }
 
 async function replotSelected() {
