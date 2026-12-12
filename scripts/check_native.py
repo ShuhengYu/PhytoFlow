@@ -28,7 +28,7 @@ def save():
     print(receipt, flush=True)
 
 
-def close_panel():
+def close_panel(target=None):
     # Only handle a panel belonging to this process. No simulated mouse/keyboard input.
     if sys.platform == "win32":
         from ctypes import wintypes as wt
@@ -42,7 +42,22 @@ def close_panel():
                 name = ctypes.create_unicode_buffer(256)
                 user.GetClassNameW(wt.HWND(hwnd), name, 256)
                 if name.value == '#32770':
-                    user.PostMessageW(wt.HWND(hwnd), 0x10, 0, 0)
+                    if target is None:
+                        user.PostMessageW(wt.HWND(hwnd), 0x10, 0, 0)
+                    else:
+                        edits=[]
+                        @ctypes.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
+                        def child(handle, _):
+                            klass=ctypes.create_unicode_buffer(80)
+                            user.GetClassNameW(wt.HWND(handle),klass,80)
+                            if klass.value=='Edit' and user.IsWindowVisible(wt.HWND(handle)):
+                                edits.append(handle)
+                            return True
+                        user.EnumChildWindows(wt.HWND(hwnd),child,0)
+                        if not edits:
+                            return True
+                        user.SendMessageW(wt.HWND(edits[-1]),12,0,ctypes.c_wchar_p(str(target)))
+                        user.PostMessageW(wt.HWND(hwnd),0x111,1,0)
                     found.append(name.value)
             return True
         user.EnumWindows(visit,0)
@@ -51,7 +66,16 @@ def close_panel():
         import AppKit
         panel = AppKit.NSApplication.sharedApplication().modalWindow()
         if panel is not None and panel.isKindOfClass_(AppKit.NSOpenPanel):
-            panel.performSelectorOnMainThread_withObject_waitUntilDone_('cancel:',None,False)
+            if target is None:
+                panel.performSelectorOnMainThread_withObject_waitUntilDone_('cancel:',None,False)
+            else:
+                directory=target if target.is_dir() else target.parent
+                url=AppKit.NSURL.fileURLWithPath_(str(directory))
+                panel.performSelectorOnMainThread_withObject_waitUntilDone_('setDirectoryURL:',url,True)
+                time.sleep(1)
+                if target.is_file():
+                    panel.performSelectorOnMainThread_withObject_waitUntilDone_('setNameFieldStringValue:',target.name,True)
+                panel.performSelectorOnMainThread_withObject_waitUntilDone_('ok:',None,False)
             return True
         return False
     from gi.repository import Gtk, GLib
@@ -61,7 +85,11 @@ def close_panel():
         for panel in Gtk.Window.list_toplevels():
             if isinstance(panel,Gtk.FileChooserDialog) and panel.is_visible():
                 hit.append(True)
-                panel.response(Gtk.ResponseType.CANCEL)
+                if target is None:
+                    panel.response(Gtk.ResponseType.CANCEL)
+                else:
+                    panel.set_filename(str(target))
+                    GLib.timeout_add(600,lambda:panel.response(Gtk.ResponseType.OK))
         done.set()
         return False
     GLib.idle_add(cancel)
@@ -101,7 +129,6 @@ def exercise():
             prior=js("document.querySelectorAll('.job-item .status-pill.completed').length")
             js("document.getElementById('"+button+"').click()")
             time.sleep(2)
-            print(js("document.body.innerText.slice(-500)"),flush=True)
             wait(lambda:js("document.querySelectorAll('.job-item .status-pill.completed').length")>prior,70)
             receipt[view]=True
             save()
@@ -116,6 +143,23 @@ def exercise():
                 'runtime/phytoflow/charts/engine.py','requirements.txt','README.txt',
                 'volcano_plot.svg','volcano_plot.png','volcano_plot.pdf'])
         receipt['chart_files']=True
+        directory=Path(os.environ["PHYTOFLOW_DATA_DIR"]).resolve()/'校验 example'
+        directory.mkdir()
+        fixture=directory/'sample 01.tsv'
+        fixture.write_text('id\tvalue\nA\t12\n',encoding='utf-8')
+        for method,path in [('pick_directory',directory),('pick_file',fixture)]:
+            js("window.testReturn=null;window.pywebview.api."+method+"().then(v=>window.testReturn=v);true")
+            time.sleep(.75)
+            try:
+                wait(lambda:close_panel(path),10)
+                wait(lambda:js("window.testReturn!==null"),7)
+                selected=js("window.testReturn")
+                receipt[method+'_selected']=bool(selected and Path(selected).resolve()==path)
+            except TimeoutError:
+                close_panel()
+                wait(lambda:js("window.testReturn!==null"),7)
+                receipt[method+'_selected']=False
+            save()
         receipt['passed']=True
     except Exception as e:
         traceback.print_exc()
