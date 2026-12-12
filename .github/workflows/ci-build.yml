@@ -13,6 +13,10 @@ on:
         required: false
         default: false
         type: boolean
+      macos_arm64_recheck:
+        description: "Optional full commit SHA for an ARM64-only recheck on macOS 15 (branch dispatch only)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -25,17 +29,24 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       verified_run: ${{ steps.plan.outputs.verified_run }}
+      recheck_sha: ${{ steps.plan.outputs.recheck_sha }}
     steps:
       - id: plan
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           INTEL_ONLY: ${{ inputs.macos_intel_only }}
+          ARM_RECHECK: ${{ inputs.macos_arm64_recheck }}
         run: |
           set -euo pipefail
           # Keep the Linux bundle and Playwright browser on the same Ubuntu LTS baseline.
           targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-24.04","name":"Linux-x64","arch":"x86_64"},{"os":"macos-latest","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
-          if [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
+          if [[ -n "$ARM_RECHECK" ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
+            [[ "$INTEL_ONLY" != true && "$ARM_RECHECK" =~ ^[0-9a-f]{40}$ ]]
+            targets=$(jq -c '[.[] | select(.arch=="arm64") | .os="macos-15"]' <<< "$targets")
+            echo "recheck_sha=$ARM_RECHECK" >> "$GITHUB_OUTPUT"
+          elif [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
             targets=$(jq -c '[.[] | select(.os=="macos-15-intel")]' <<< "$targets")
           fi
           echo "matrix={\"include\":$targets}" >> "$GITHUB_OUTPUT"
@@ -67,6 +78,15 @@ jobs:
       OMP_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.recheck_sha }}
+      - name: Verify the requested application revision
+        if: needs.plan.outputs.recheck_sha != ''
+        env:
+          EXPECTED_SHA: ${{ needs.plan.outputs.recheck_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          echo "Verified source revision $EXPECTED_SHA"
       - uses: actions/setup-python@v5
         if: runner.os != 'Linux'
         with:
