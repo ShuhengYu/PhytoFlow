@@ -55,6 +55,12 @@ python scripts/export_manuscript.py
 
 The figure script reads [validation.json](docs/review_v0.5.1/validation.json) and the motif library. It replaces only the marked Markdown tables. Edit narrative text in the [manuscript](manuscript/PhytoFlow_Manuscript_Draft.md) and supplement. The exporter reads both source files and bundles only the linked images. Historical Sprint B launchers require the original laboratory environment. The internal count-level replay package and the original reads are separate from this checkout.
 
+## Check the packaged interface
+
+After building the desktop folder, run `python scripts/smoke_desktop.py dist --ui` from the checkout. The optional UI test needs Node.js, Playwright and a Chromium browser on the development machine. Set `PHYTOFLOW_BROWSER=chrome` to use an installed Chrome. End users do not need Node.js or Playwright.
+
+The check launches the packaged service with a temporary data directory and tests both demo workflows, all 24 chart previews, filtering, zoom, export state and responsive layouts in Chinese and English. It uses a browser and leaves verification of the native window and platform file dialogs to a separate desktop test.
+
 ## License
 
 [MIT](LICENSE) covers the application. External software and reference data retain their own [licenses and citation requirements](THIRD_PARTY_LICENSES.md).

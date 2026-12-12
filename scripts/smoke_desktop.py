@@ -1,4 +1,5 @@
 """Check the installed distribution and the readiness of its local service."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -15,14 +16,17 @@ from phytoflow import __version__
 
 
 def main():
-    dist = ROOT / "dist"
-    if len(sys.argv) > 1:
-        dist = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dist", nargs="?", type=Path, default=ROOT / "dist")
+    parser.add_argument("--ui", action="store_true", help="Exercise demos and the gallery with Node.js and Playwright")
+    args = parser.parse_args()
+    dist = args.dist.resolve()
     packaged = dist / "PhytoFlow"
     exe = packaged / ("PhytoFlow.exe" if os.name == "nt" else "PhytoFlow")
     if sys.platform == "darwin":
         exe = dist / "PhytoFlow.app/Contents/MacOS/PhytoFlow"
     for path in ("phytoflow/core/worker_contract.py","frontend/index.html",
+                 "frontend/styles.css", "frontend/app.js", "frontend/biocharts.js", "frontend/botanical.svg",
                  "plugins/plant-rnaseq/scripts/run_deseq2_enrich.R",
                  "plugins/plant-gene-family/scripts/run_genefamily_remote.py"):
         if (packaged/"_internal"/path).read_bytes() != (ROOT/path).read_bytes():
@@ -47,7 +51,10 @@ def main():
                     continue
                 if data["version"] != __version__ or Path(data["data_dir"]).resolve() != Path(tmp).resolve():
                     raise ValueError("Unexpected build or data directory")
-                print("Local service ready", data["app"], data["version"], data["os"])
+                print("Local service ready", data["app"], data["version"], data["os"], flush=True)
+                if args.ui:
+                    subprocess.run(["node", str(ROOT / "scripts" / "smoke_workbench.cjs"), str(port)],
+                                   check=True, timeout=360)
                 return
             raise TimeoutError("Desktop service launch timed out")
         finally:

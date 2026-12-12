@@ -1,4 +1,4 @@
-/* PhytoFlow v0.3.0 Frontend Controller — Zero-Bundler Vanilla ES
+/* PhytoFlow Frontend Controller — Zero-Bundler Vanilla ES
  * Implements:
  *   1. True ZH / EN i18n switch (localStorage persisted)
  *   2. Collapsible 68px icon rail + Light / Dark theme (white scientific plot canvas invariant)
@@ -10,36 +10,30 @@
 
 const I18N = {
   zh: {
-    brand_sub: "植物多组学工作台 v0.5.1",
-    nav_rnaseq: "转录组一键分析",
-    nav_rnaseq_sub: "RNA-seq 全流程",
-    nav_gf: "基因家族一键分析",
-    nav_gf_sub: "家族鉴定与联动",
-    nav_jobs: "任务监控与结果",
-    nav_jobs_sub: "日志 · 报告 · 表格",
-    nav_studio: "出版级图形画板",
-    nav_studio_sub: "改图 · 画廊 · 矢量",
-    nav_servers: "远程服务器管理",
-    nav_servers_sub: "无 Root SSH 算力",
-    nav_plugins: "插件扩展中心",
-    nav_plugins_sub: "Plugin SDK v1",
-    rna_title: "植物转录组一键全流程分析",
-    rna_desc: "输入原始 FASTQ 或表达矩阵与植物参考基因组，自动完成前置体检、GFF3 清洗、定量、差异表达分析、非模式植物 GO/KEGG 富集与双语交互报告。",
-    btn_preflight: "运行植物数据体检",
-    btn_run_rna: "一键开始全流程",
-    rna_sec1: "1. 核心数据与运行环境",
-    rna_sec2: "2. 高级参数与植物前置体检",
+    brand_sub: "植物多组学工作台",
+    nav_rnaseq: "转录组分析",
+    nav_gf: "基因家族分析",
+    nav_jobs: "任务与结果",
+    nav_studio: "绘图工坊",
+    nav_servers: "服务器",
+    nav_plugins: "插件中心",
+    rna_title: "转录组分析",
+    rna_desc: "从原始读段或基因计数矩阵开始，比较两组样本的表达差异。",
+    btn_preflight: "数据预检",
+    btn_run_rna: "开始分析",
+    rna_sec1: "项目与数据",
+    rna_sec2: "分析参数",
     lbl_job_name: "项目名称",
-    lbl_exec_mode: "计算引擎模式",
-    opt_local_rna: "本机零配置模式 (免 WSL/Docker)",
-    opt_remote_rna: "远程 Linux 服务器模式 (SSH · 无 root)",
+    lbl_exec_mode: "运行环境",
+    opt_local_rna: "本机运行",
+    opt_remote_rna: "远程 SSH",
     lbl_server_profile: "远程服务器节点",
-    lbl_input_type: "数据输入类型",
-    opt_rna_demo: "内置十字花科合成演示数据 (快速一键体验)",
-    opt_rna_fastq: "原始测序数据 (Raw FASTQ + Genome + GFF3)",
-    opt_rna_matrix: "基因表达矩阵 (Count Matrix + Sample Sheet)",
-    lbl_ctrl: "对照组名称",
-    lbl_trt: "处理组名称",
+    lbl_input_type: "输入数据",
+    opt_rna_demo: "演示数据",
+    opt_rna_fastq: "原始 FASTQ",
+    opt_rna_matrix: "计数矩阵",
+    lbl_ctrl: "对照组",
+    lbl_trt: "处理组",
     lbl_fastq_dir: "原始 FASTQ 文件夹",
     ph_fastq_dir: "本地路径或远程服务器 /data/... 路径",
     lbl_genome_fa: "参考基因组 FASTA",
@@ -49,38 +43,38 @@ const I18N = {
     lbl_annot_table: "非模式植物 GO/KEGG 注释表 (可选)",
     lbl_upload_local: "自动将本地输入文件上传到远程服务器执行（填服务器已有路径请勿勾选）",
     btn_browse: "浏览",
-    adv_params: "高级参数设置",
+    adv_params: "调整参数",
     lbl_aligner: "比对 / 定量引擎",
     lbl_de_method: "差异统计方法",
     lbl_threads: "最大线程数",
     lbl_clean_gff: "启用植物 GFF3 自动清洗（统一染色体命名并记录转录本区间来源）",
     lbl_resume: "启用断点续跑（跳过已完成步骤）",
-    pf_title: "植物数据前置体检报告 (Pre-flight Validator)",
-    pf_idle: "点击右上角「运行植物数据体检」核查基因组/GFF3/FASTQ 一致性，或直接启动一键分析。",
-    gf_title: "植物基因家族一键分析",
-    gf_desc: "输入参考基因组、GFF3 与 Pfam HMM（支持一键联动已完成转录组任务），全自动输出理化性质 Table 1、四合一结构联图、染色体定位、Ka/Ks、离线顺式元件与家族表达热图。",
-    btn_run_gf: "一键运行基因家族全流程",
-    gf_sec1: "1. 基因组与家族鉴定输入",
-    gf_sec2: "2. 转录组原生联动与进化参数",
-    opt_local_gf: "本机零配置模式 (5秒体验)",
-    opt_remote_gf: "远程 Linux 服务器 (HMMER3 + MAFFT + FastTree)",
+    pf_title: "数据预检",
+    pf_idle: "开始前可检查输入文件、样本分组和参考注释。",
+    gf_title: "基因家族分析",
+    gf_desc: "鉴定家族成员，分析基因结构与进化关系，可关联转录组结果。",
+    btn_run_gf: "开始分析",
+    gf_sec1: "项目与数据",
+    gf_sec2: "表达联动与参数",
+    opt_local_gf: "本机运行",
+    opt_remote_gf: "远程 SSH",
     lbl_input_source: "输入来源",
-    opt_gf_demo: "内置 24 成员植物 WRKY 演示数据",
-    opt_gf_custom: "自定义基因组 FASTA + GFF3 + Pfam HMM",
+    opt_gf_demo: "WRKY 演示",
+    opt_gf_custom: "自定义数据",
     lbl_gf_prefix: "家族命名前缀",
     lbl_hmm: "Pfam HMM 模型文件 (.hmm)",
     lbl_seed: "种子蛋白 FASTA (可选 BLAST 交叉验证)",
-    lbl_link_rna: "一键联动已完成转录组任务 (可选)",
-    opt_no_link: "不联动转录组（仅做静态基因家族分析）",
-    lbl_link_tpm: "或手动指定外部 TPM 表达矩阵 (可选)",
+    lbl_link_rna: "关联转录组任务（可选）",
+    opt_no_link: "不关联任务",
+    lbl_link_tpm: "或选择外部 TPM 矩阵",
     lbl_promoter: "启动子长度 (bp)",
     lbl_tree_method: "系统发育建树引擎",
     lbl_offline_cis: "启用内置离线植物顺式元件库（20 类激素/逆境/防御/光响应元件）",
-    gf_deliverables_title: "一键自动产出清单",
-    gf_deliverables_desc: "Table 1 理化性质表 · 四合一结构联图 · 染色体物理图 · 饱和感知 Ka/Ks 描述统计 · 离线顺式元件热图 · 联动转录组表达热图与双语 HTML 报告",
-    jobs_title: "任务监控与结果浏览",
-    jobs_desc: "一站式追踪任务进度与实时日志，窗口内直接预览双语 HTML 报告、搜索筛选差异基因 / Table 1，并一键直达输出目录与图形画板。",
-    btn_refresh: "刷新列表",
+    gf_deliverables_title: "预期输出",
+    gf_deliverables_desc: "成员理化性质表、基因结构图、染色体定位和 Ka/Ks 统计。关联表达数据后可查看热图。",
+    jobs_title: "任务与结果",
+    jobs_desc: "跟踪运行进度，查看日志、交互报告和结果表。",
+    btn_refresh: "刷新",
     jobs_history: "任务历史",
     ph_search_jobs: "筛选任务名称或 ID...",
     flt_all: "全部",
@@ -89,11 +83,11 @@ const I18N = {
     btn_stop: "停止任务",
     btn_open_folder: "打开目录",
     btn_copy_path: "复制路径",
-    btn_goto_studio: "前往图形画板",
+    btn_goto_studio: "在工坊改图",
     btn_ext_report: "浏览器打开报告",
-    tab_overview: "概览与实时日志",
-    tab_report: "内嵌 HTML 报告",
-    tab_deg: "差异基因 / 数据表速查",
+    tab_overview: "概览与日志",
+    tab_report: "分析报告",
+    tab_deg: "结果表",
     live_log: "实时运行日志",
     report_empty: "任务完成后，此处可直接预览完整离线双语 HTML 报告。",
     ph_search_gene: "搜索基因 ID (如 SAG12, WRKY75, AT5G)...",
@@ -102,24 +96,24 @@ const I18N = {
     lbl_only_sig: "仅看显著 DEG",
     btn_prev: "上一页",
     btn_next: "下一页",
-    studio_title: "出版级图形画板",
-    studio_desc: "统一集成「任务专属改图」与「24 款离线生信通用绘图工坊」，支持拖拽上传 Excel/CSV/TSV、剪贴板粘贴、一键联动任务结果与可复现脚本导出。",
+    studio_title: "绘图工坊",
+    studio_desc: "用示例、自己的表格或分析结果绘图，支持导出 SVG、PDF 和 PNG。",
     btn_reattach: "重新连接",
-    btn_replot: "应用参数并重新出图",
-    studio_empty: "暂无已完成任务。请先在「转录组一键分析」或「基因家族一键分析」中完成任意任务（或切换至「生信通用绘图工坊」直接上传数据绘图）。",
-    tab_job_figures: "任务专属改图 (Job Figures)",
-    tab_biochart_gallery: "生信通用绘图工坊 (24 款离线工具)",
+    btn_replot: "重新绘图",
+    studio_empty: "暂无已完成的分析。可在图表库直接使用示例或自己的表格。",
+    tab_job_figures: "任务图件",
+    tab_biochart_gallery: "图表库",
     btn_open_biochart: "在绘图工坊打开",
-    ph_bc_search: "搜索 24 款生信绘图工具（如 火山图、热图、Venn、UpSet、桑基图、GWAS、云雨图）...",
-    bc_back: "返回图表画廊",
-    bc_dl_template: "下载模板 TSV",
-    bc_render: "生成 / 更新出版图",
-    bc_sec_data: "1. 数据输入（完全离线）",
+    ph_bc_search: "搜索图表、用途或关键词",
+    bc_back: "返回图表库",
+    bc_dl_template: "下载模板",
+    bc_render: "更新图形",
+    bc_sec_data: "输入数据",
     bc_in_demo: "植物示例",
     bc_in_upload: "上传文件",
     bc_in_paste: "Excel 粘贴",
     bc_in_job: "导入任务结果",
-    bc_demo_hint: "一键载入与当前图种匹配的植物组学真实风格演示表并自动绘制，亦可下载标准模板后按列替换。",
+    bc_demo_hint: "已载入示例表，可下载模板后替换自己的数据。",
     bc_load_demo: "重新加载示例并绘图",
     bc_drop_title: "点击选择或拖拽表格文件至此",
     bc_encoding: "字符编码",
@@ -130,46 +124,46 @@ const I18N = {
     bc_pick_artifact: "选择任务结果数据表",
     bc_import_job: "一键导入并自动映射",
     bc_data_preview: "数据表预览",
-    bc_sec_mapping: "2. 智能列映射",
-    bc_sec_style: "3. 统计参数与期刊出版样式",
+    bc_sec_mapping: "对应数据列",
+    bc_sec_style: "统计与样式",
     bc_title_opt: "自定义图标题 (留空自动)",
     bc_xlabel: "X 轴标题",
     bc_ylabel: "Y 轴标题",
     bc_width: "宽 (in)",
     bc_height: "高 (in)",
     bc_fontsize: "字号 (pt)",
-    bc_canvas_ready: "出版级实时预览画布（纯白底 · AI 可编辑矢量）",
+    bc_canvas_ready: "图形预览",
     bc_dl_repro: "复现脚本包",
     bc_canvas_empty: "正在准备预览画布...",
-    bc_open_tool: "打开绘图 →",
+    bc_open_tool: "打开",
     bc_select_all_num: "全选数值列",
     bc_clear_cols: "清空",
     bc_no_job_artifacts: "暂无已完成任务的可导入表格（请先运行一次 RNA-seq 或基因家族分析）",
-    lbl_palette: "顶刊配色方案",
+    lbl_palette: "配色方案",
     lbl_topn: "热图 Top N 基因",
     lbl_highlight: "高亮基因 ID (逗号分隔)",
-    srv_title: "远程 Linux 服务器管理",
-    srv_desc: "配置实验室共享 Linux 服务器节点，一键探测 CPU、内存、实时负载、隔离 Conda 环境与安全线程上限。",
-    srv_list_title: "已配置计算节点",
-    srv_form_title: "新增 / 更新服务器配置",
+    srv_title: "远程服务器",
+    srv_desc: "配置 SSH 计算节点并检查分析环境、资源和负载。",
+    srv_list_title: "计算节点",
+    srv_form_title: "服务器配置",
     lbl_srv_name: "显示名称",
-    lbl_srv_host: "主机 IP / Host",
+    lbl_srv_host: "主机地址",
     lbl_srv_user: "用户名",
     lbl_srv_alias: "SSH 别名 (可选)",
     lbl_srv_workdir: "远端工作目录",
     lbl_srv_conda: "Conda 根目录",
     lbl_srv_threads: "安全线程上限",
     btn_save_srv: "保存服务器配置",
-    plg_title: "插件扩展中心",
-    plg_desc: "所有分析模块均通过声明式 plugin.manifest.json 注册，便于课题组无缝扩展 WGCNA、共线性分析、代谢组联合与 BSA-seq 模块。",
+    plg_title: "插件中心",
+    plg_desc: "查看已注册的分析模块、版本和功能。",
     lb_fit: "适应窗口",
     // Dynamic strings
-    no_jobs: "暂无任务记录，请先启动一次一键分析。",
-    no_profiles: "暂无服务器配置，可在右侧添加实验室 Linux 服务器。",
+    no_jobs: "暂无任务记录",
+    no_profiles: "尚未添加服务器",
     no_table_data: "当前任务暂无可浏览的结果表（请等待任务完成）。",
     btn_zoom: "放大",
     btn_highlight: "+ 高亮",
-    btn_probe: "探针检测",
+    btn_probe: "检查环境",
     kpi_genes: "定量基因",
     kpi_samples: "样本数",
     kpi_up: "显著上调",
@@ -191,39 +185,92 @@ const I18N = {
     fig_gf_expr: "原生联动转录组家族表达热图",
     toast_folder_opened: "已打开结果文件夹",
     toast_path_copied: "已复制结果目录路径到剪贴板",
-    toast_added_hl: "已加入画板高亮基因列表：",
+    toast_added_hl: "已加入绘图工坊的高亮基因列表：",
+    group_analysis: "分析工具",
+    group_work: "工作空间",
+    group_system: "管理",
+    ready: "本机服务在线",
+    unavailable: "本机服务离线",
+    rail: "展开或收起侧栏",
+    theme: "切换明暗模式",
+    stage_files: "数据输入",
+    stage_qc: "质量检查",
+    stage_quant: "表达定量",
+    stage_de: "差异分析",
+    stage_report: "结果报告",
+    stage_fam: "家族鉴定",
+    stage_structure: "结构分析",
+    stage_tree: "进化分析",
+    stage_count: "计数校验",
+    stage_ora: "可选富集",
+    demo_hint: "使用内置十字花科模拟数据，无需准备文件。",
+    demo_gf_hint: "使用内置的 24 个 WRKY 模拟成员。",
+    fastq_hint: "准备 FASTQ、参考基因组、GFF3 / GTF 和样本表。",
+    matrix_hint: "提供非负整数计数，样本列与分组表一一对应。",
+    custom_hint: "准备参考基因组、GFF3 / GTF 和 Pfam HMM。",
+    add_server: "添加服务器",
+    pf_pending: "待检查",
+    pf_busy: "正在检查…",
+    pf_demo: "当前使用模拟数据，可直接开始分析，也可先运行预检。",
+    quant: "定量方法",
+    de_method: "统计方法",
+    thread_count: "线程数",
+    tree: "建树方法",
+    promoter: "启动子",
+    edit_close: "收起",
+    empty_start: "从一个分析开始",
+    empty_note: "运行内置示例后，可在这里查看进度、日志和结果。",
+    no_match: "没有匹配的任务",
+    clear_search: "清除筛选",
+    open_gallery: "浏览图表库",
+    status_completed: "已完成",
+    status_running: "运行中",
+    status_queued: "排队中",
+    status_failed: "失败",
+    status_cancelled: "已取消",
+    paste_path: "网页模式请直接粘贴路径。桌面版可打开文件选择窗口。",
+    job_new: "任务已提交",
+    all_categories: "全部用途",
+    bc_favorites: "收藏",
+    bc_star: "收藏图表",
+    bc_unstar: "取消收藏",
+    bc_empty_fav: "点击图表右上角的星标，收藏常用图表。",
+    srv_id: "配置 ID",
+    srv_rna: "RNA 环境",
+    srv_r: "统计环境",
+    srv_gf: "基因家族环境",
+    srv_help: "添加计算节点后，可在分析页选择「远程 SSH」。",
+    srv_missing: "请填写主机地址和用户名",
+    srv_saved: "已保存服务器配置",
+    job_direct: "打开模块",
+    status_pending: "等待中",
+    status_skipped: "已跳过",
   },
   en: {
-    brand_sub: "Plant Multi-Omics v0.5.1",
-    nav_rnaseq: "One-Click RNA-seq",
-    nav_rnaseq_sub: "Transcriptome Pipeline",
-    nav_gf: "Gene Family Analysis",
-    nav_gf_sub: "Mining & RNA Linkage",
-    nav_jobs: "Jobs & Results",
-    nav_jobs_sub: "Logs · Report · Tables",
-    nav_studio: "Plot Studio",
-    nav_studio_sub: "Replot · Gallery · SVG",
-    nav_servers: "Remote Servers",
-    nav_servers_sub: "Rootless SSH Compute",
-    nav_plugins: "Plugin Center",
-    nav_plugins_sub: "Plugin SDK v1",
-    rna_title: "One-Click Plant RNA-seq Pipeline",
-    rna_desc: "Provide raw FASTQ reads (or a count matrix) with a plant reference genome to automate pre-flight checks, GFF3 cleaning, quantification, differential expression, non-model GO/KEGG enrichment, and reporting.",
-    btn_preflight: "Run Pre-flight Check",
-    btn_run_rna: "Launch RNA-seq Pipeline",
-    rna_sec1: "1. Core Inputs & Compute Mode",
-    rna_sec2: "2. Advanced Options & Pre-flight Validator",
-    lbl_job_name: "Project / Job Name",
-    lbl_exec_mode: "Execution Mode",
-    opt_local_rna: "Local Zero-Dep Mode (No WSL / Docker)",
-    opt_remote_rna: "Remote Linux Server (Rootless OpenSSH)",
+    brand_sub: "Plant multi-omics",
+    nav_rnaseq: "RNA-seq",
+    nav_gf: "Gene families",
+    nav_jobs: "Jobs & results",
+    nav_studio: "Plot studio",
+    nav_servers: "Servers",
+    nav_plugins: "Plugins",
+    rna_title: "RNA-seq analysis",
+    rna_desc: "Compare two groups using raw reads or a gene count matrix.",
+    btn_preflight: "Check inputs",
+    btn_run_rna: "Run analysis",
+    rna_sec1: "Project & data",
+    rna_sec2: "Analysis settings",
+    lbl_job_name: "Project name",
+    lbl_exec_mode: "Run on",
+    opt_local_rna: "Local",
+    opt_remote_rna: "Remote SSH",
     lbl_server_profile: "Remote Server Profile",
-    lbl_input_type: "Input Data Type",
-    opt_rna_demo: "Built-in Brassicaceae Synthetic Demo (Instant Trial)",
-    opt_rna_fastq: "Raw Sequencing Reads (FASTQ + Genome + GFF3)",
-    opt_rna_matrix: "Expression Count Matrix + Sample Sheet",
-    lbl_ctrl: "Control Group",
-    lbl_trt: "Treatment Group",
+    lbl_input_type: "Input data",
+    opt_rna_demo: "Demo",
+    opt_rna_fastq: "FASTQ",
+    opt_rna_matrix: "Counts",
+    lbl_ctrl: "Control group",
+    lbl_trt: "Treatment group",
     lbl_fastq_dir: "FASTQ Directory",
     ph_fastq_dir: "Local directory or remote /data/... path",
     lbl_genome_fa: "Reference Genome FASTA",
@@ -233,37 +280,37 @@ const I18N = {
     lbl_annot_table: "Non-model Plant GO/KEGG Table (Optional)",
     lbl_upload_local: "Upload local input files to remote server (uncheck for existing server paths)",
     btn_browse: "Browse",
-    adv_params: "Advanced Parameters",
+    adv_params: "Edit settings",
     lbl_aligner: "Quantification Engine",
     lbl_de_method: "Differential Expression Engine",
     lbl_threads: "Max Threads",
     lbl_clean_gff: "Auto-clean plant GFF3 (harmonize contigs and audit transcript intervals)",
     lbl_resume: "Enable checkpoint resume (skip completed steps)",
-    pf_title: "Plant Genomics Pre-flight Validator",
-    pf_idle: "Click 'Run Pre-flight Check' to audit FASTA/GFF3/FASTQ consistency or launch directly.",
-    gf_title: "One-Click Plant Gene Family Analysis",
-    gf_desc: "Provide genome FASTA, GFF3, and Pfam HMM (optionally linking a completed RNA-seq run) to generate ExPASy Table 1, 4-in-1 structure figure, chromosomal map, saturation-aware Ka/Ks, offline cis-elements, and linked expression heatmap.",
-    btn_run_gf: "Launch Gene Family Pipeline",
-    gf_sec1: "1. Genome & Family Identification Inputs",
-    gf_sec2: "2. Native RNA-seq Linkage & Evolution Settings",
-    opt_local_gf: "Local Zero-Dep Mode (5s Demo)",
-    opt_remote_gf: "Remote Linux Server (HMMER3 + MAFFT + FastTree)",
+    pf_title: "Input checks",
+    pf_idle: "Check input files, sample groups and reference annotations before running.",
+    gf_title: "Gene family analysis",
+    gf_desc: "Identify family members, inspect gene structures and link RNA-seq results.",
+    btn_run_gf: "Run analysis",
+    gf_sec1: "Project & data",
+    gf_sec2: "Expression & settings",
+    opt_local_gf: "Local",
+    opt_remote_gf: "Remote SSH",
     lbl_input_source: "Input Source",
-    opt_gf_demo: "Built-in 24-Member Synthetic WRKY Demo",
-    opt_gf_custom: "Custom Genome FASTA + GFF3 + Pfam HMM",
+    opt_gf_demo: "WRKY demo",
+    opt_gf_custom: "My files",
     lbl_gf_prefix: "Family Name Prefix",
     lbl_hmm: "Pfam HMM Profile (.hmm)",
     lbl_seed: "Seed Protein FASTA (Optional BLAST cross-check)",
-    lbl_link_rna: "Link Completed PhytoFlow RNA-seq Job (Optional)",
-    opt_no_link: "None (static gene family characterization only)",
-    lbl_link_tpm: "Or specify external TPM matrix path (Optional)",
+    lbl_link_rna: "Link an RNA-seq job (optional)",
+    opt_no_link: "No linked job",
+    lbl_link_tpm: "Or use a TPM matrix",
     lbl_promoter: "Promoter Length (bp)",
     lbl_tree_method: "Phylogeny Engine",
     lbl_offline_cis: "Enable offline plant cis-element scanner (20 canonical motifs)",
-    gf_deliverables_title: "Automated Deliverables",
-    gf_deliverables_desc: "ExPASy Table 1 · 4-in-1 Tree/Domain/Motif/Structure · Chromosomal Map · Saturation-Aware Ka/Ks · Offline Cis-Elements · Linked RNA-seq Expression Heatmap & HTML Report",
-    jobs_title: "Jobs Monitor & Results Hub",
-    jobs_desc: "Track live local and remote runs, preview interactive HTML reports in place, search DEGs or Table 1, and jump straight to outputs or Plot Studio.",
+    gf_deliverables_title: "Expected results",
+    gf_deliverables_desc: "Member properties, gene structures, chromosome locations and Ka/Ks statistics. Link expression data to include a heatmap.",
+    jobs_title: "Jobs & results",
+    jobs_desc: "Track progress, inspect logs and explore reports and tables.",
     btn_refresh: "Refresh",
     jobs_history: "Job History",
     ph_search_jobs: "Filter by job name or ID...",
@@ -273,11 +320,11 @@ const I18N = {
     btn_stop: "Cancel Job",
     btn_open_folder: "Open Folder",
     btn_copy_path: "Copy Path",
-    btn_goto_studio: "Open in Studio",
+    btn_goto_studio: "Edit plots",
     btn_ext_report: "Open in Browser",
-    tab_overview: "Overview & Logs",
-    tab_report: "Embedded Report",
-    tab_deg: "DEG / Table 1 Explorer",
+    tab_overview: "Overview & logs",
+    tab_report: "Report",
+    tab_deg: "Results table",
     live_log: "Live Execution Log",
     report_empty: "Once the job finishes, the offline interactive HTML report will render here.",
     ph_search_gene: "Search gene ID (e.g. SAG12, WRKY75, AT5G)...",
@@ -286,24 +333,24 @@ const I18N = {
     lbl_only_sig: "Significant DEGs only",
     btn_prev: "Previous",
     btn_next: "Next",
-    studio_title: "Publication Plot Studio",
-    studio_desc: "Unified workspace combining Job Figures customization with a 24-tool offline BioChart Gallery (Excel/CSV/TSV upload, clipboard paste, job linkage, and reproducible vector exports).",
+    studio_title: "Plot studio",
+    studio_desc: "Plot sample data, your tables or job results. Export SVG, PDF or PNG.",
     btn_reattach: "Reconnect",
-    btn_replot: "Apply & Re-render",
-    studio_empty: "No completed jobs yet. Run an RNA-seq or Gene Family job, or switch to the BioChart Gallery tab to plot uploaded tables directly.",
-    tab_job_figures: "Job Figures",
-    tab_biochart_gallery: "BioChart Gallery (24 Offline Tools)",
+    btn_replot: "Update plots",
+    studio_empty: "No completed jobs yet. Use the gallery to plot a sample or your own data.",
+    tab_job_figures: "Job figures",
+    tab_biochart_gallery: "Chart gallery",
     btn_open_biochart: "Open in BioChart",
-    ph_bc_search: "Search 24 bio charts (Volcano, Heatmap, Venn, UpSet, Sankey, GWAS, Raincloud)...",
-    bc_back: "Back to Gallery",
-    bc_dl_template: "Template TSV",
-    bc_render: "Render / Update",
-    bc_sec_data: "1. Data Input (100% Offline)",
+    ph_bc_search: "Search charts or keywords",
+    bc_back: "All charts",
+    bc_dl_template: "Template",
+    bc_render: "Update plot",
+    bc_sec_data: "Data",
     bc_in_demo: "Plant Demo",
     bc_in_upload: "Upload File",
     bc_in_paste: "Paste Excel",
     bc_in_job: "From Job",
-    bc_demo_hint: "Load a realistic plant multi-omics demo table for this chart or download the standard TSV template.",
+    bc_demo_hint: "Use the demo table or download a template and replace the sample values.",
     bc_load_demo: "Reload Demo & Plot",
     bc_drop_title: "Click or drop table file here",
     bc_encoding: "Encoding",
@@ -314,46 +361,46 @@ const I18N = {
     bc_pick_artifact: "Result Table Artifact",
     bc_import_job: "Import & Auto-Map",
     bc_data_preview: "Data Table Preview",
-    bc_sec_mapping: "2. Column Mapping",
-    bc_sec_style: "3. Chart Options & Publication Style",
+    bc_sec_mapping: "Columns",
+    bc_sec_style: "Statistics & style",
     bc_title_opt: "Custom Title (blank = auto)",
     bc_xlabel: "X-Axis Label",
     bc_ylabel: "Y-Axis Label",
     bc_width: "Width (in)",
     bc_height: "Height (in)",
     bc_fontsize: "Font (pt)",
-    bc_canvas_ready: "Live Publication Canvas (White BG · Editable Vector)",
+    bc_canvas_ready: "Preview",
     bc_dl_repro: "Repro ZIP",
     bc_canvas_empty: "Preparing live publication canvas...",
-    bc_open_tool: "Open Tool →",
+    bc_open_tool: "Open",
     bc_select_all_num: "Select Numeric",
     bc_clear_cols: "Clear",
     bc_no_job_artifacts: "No completed job tables available yet (run RNA-seq or Gene Family first).",
-    lbl_palette: "Journal Palette",
+    lbl_palette: "Palette",
     lbl_topn: "Heatmap Top N",
     lbl_highlight: "Highlight Gene IDs (comma-separated)",
-    srv_title: "Remote Linux Server Profiles",
-    srv_desc: "Configure shared campus Linux servers (no root, no Docker) and probe CPU, RAM, load average, isolated Conda environments, and safe thread caps.",
-    srv_list_title: "Configured Compute Nodes",
-    srv_form_title: "Add / Update Server Profile",
+    srv_title: "Remote servers",
+    srv_desc: "Set up SSH connections and check the available software and resources.",
+    srv_list_title: "Compute nodes",
+    srv_form_title: "Server settings",
     lbl_srv_name: "Display Name",
-    lbl_srv_host: "Host / IP",
+    lbl_srv_host: "Host",
     lbl_srv_user: "Username",
     lbl_srv_alias: "SSH Alias (Optional)",
     lbl_srv_workdir: "Remote Work Directory",
     lbl_srv_conda: "Conda Root Path",
     lbl_srv_threads: "Max Thread Cap",
     btn_save_srv: "Save Server Profile",
-    plg_title: "Plugin Extension Center",
-    plg_desc: "Modules register via declarative plugin.manifest.json descriptors, ready for WGCNA, collinear synteny, metabolomics integration, and BSA-seq extensions.",
+    plg_title: "Plugins",
+    plg_desc: "Browse registered modules, versions and capabilities.",
     lb_fit: "Fit",
     // Dynamic strings
-    no_jobs: "No jobs yet. Launch an RNA-seq or Gene Family workflow to get started.",
-    no_profiles: "No server profiles configured yet. Add a lab Linux server on the right.",
+    no_jobs: "No jobs yet",
+    no_profiles: "No servers yet",
     no_table_data: "No interactive result table available for this job yet.",
     btn_zoom: "Zoom",
     btn_highlight: "+ Highlight",
-    btn_probe: "Probe Node",
+    btn_probe: "Check server",
     kpi_genes: "Quantified Genes",
     kpi_samples: "Samples",
     kpi_up: "Upregulated",
@@ -376,6 +423,65 @@ const I18N = {
     toast_folder_opened: "Opened job results folder",
     toast_path_copied: "Copied results path to clipboard",
     toast_added_hl: "Added to Plot Studio highlight list: ",
+    group_analysis: "Analysis",
+    group_work: "Workspace",
+    group_system: "Manage",
+    ready: "Local service online",
+    unavailable: "Local service offline",
+    rail: "Toggle sidebar",
+    theme: "Switch theme",
+    stage_files: "Input",
+    stage_qc: "Quality checks",
+    stage_quant: "Quantification",
+    stage_de: "Differential test",
+    stage_report: "Report",
+    stage_fam: "Identification",
+    stage_structure: "Structure",
+    stage_tree: "Phylogeny",
+    stage_count: "Count checks",
+    stage_ora: "Optional ORA",
+    demo_hint: "Uses simulated Brassicaceae data. No files required.",
+    demo_gf_hint: "Uses 24 simulated WRKY members.",
+    fastq_hint: "Provide FASTQ, a reference genome, GFF3 / GTF and a sample sheet.",
+    matrix_hint: "Use integer counts and match columns to the sample sheet.",
+    custom_hint: "Provide a genome, GFF3 / GTF and a Pfam HMM.",
+    add_server: "Add server",
+    pf_pending: "Not checked",
+    pf_busy: "Checking…",
+    pf_demo: "You can run this demo immediately or check the inputs first.",
+    quant: "Quantification",
+    de_method: "Statistical test",
+    thread_count: "Threads",
+    tree: "Tree method",
+    promoter: "Promoter",
+    edit_close: "Collapse",
+    empty_start: "Start an analysis",
+    empty_note: "Run a demo to explore progress, logs and results here.",
+    no_match: "No matching jobs",
+    clear_search: "Reset filters",
+    open_gallery: "Browse gallery",
+    status_completed: "Completed",
+    status_running: "Running",
+    status_queued: "Queued",
+    status_failed: "Failed",
+    status_cancelled: "Cancelled",
+    paste_path: "Paste the path in web mode. File dialogs are available in the desktop app.",
+    job_new: "Job submitted",
+    all_categories: "All uses",
+    bc_favorites: "Favorites",
+    bc_star: "Save to favorites",
+    bc_unstar: "Remove from favorites",
+    bc_empty_fav: "Use the star on a chart to save it here.",
+    srv_id: "Profile ID",
+    srv_rna: "RNA environment",
+    srv_r: "R environment",
+    srv_gf: "Family environment",
+    srv_help: "Add a compute node to use Remote SSH in analysis settings.",
+    srv_missing: "Enter the host and username",
+    srv_saved: "Server profile saved",
+    job_direct: "Open module",
+    status_pending: "Pending",
+    status_skipped: "Skipped",
   },
 };
 
@@ -395,7 +501,7 @@ const state = {
   tblMode: "deg", // "deg" or "family"
   tblTimer: null,
   pollTimer: null,
-  studioTab: "job", // "job" or "gallery"
+  studioTab: "gallery", // "job" or "gallery"
 };
 
 const API_TOKEN = document.querySelector('meta[name="phytoflow-token"]')?.content || "";
@@ -462,6 +568,7 @@ function applyTheme(theme) {
 
 function applyRail(collapsed) {
   state.railCollapsed = Boolean(collapsed);
+  $("btn-toggle-rail").setAttribute("aria-expanded", String(!state.railCollapsed));
   $("app-shell").classList.toggle("sidebar-collapsed", state.railCollapsed);
   localStorage.setItem("phytoflow_rail", state.railCollapsed ? "1" : "0");
 }
@@ -484,15 +591,23 @@ function applyLang(lang) {
   });
   document.querySelectorAll("[data-i18n-title]").forEach((el) => {
     const key = el.dataset.i18nTitle;
-    if (key) el.title = t(key);
+    if (key) {
+      el.title = t(key);
+      el.setAttribute("aria-label", t(key));
+    }
   });
 
+  syncChoices();
+  displayCheck();
+  updateHealth();
   updateRnaAdvSummary();
   updateGfAdvSummary();
+  if ($("view-jobs").classList.contains("active")) renderJobsList();
+  if ($("gf-linked-rna").options[0]) $("gf-linked-rna").options[0].textContent = t("opt_no_link");
   if ($("view-jobs").classList.contains("active")) renderSelectedJob(true);
+  if (window.BioCharts) window.BioCharts.onLangChange();
   if ($("view-studio").classList.contains("active")) {
     loadStudioPlots($("studio-job-select").value);
-    if (window.BioCharts) window.BioCharts.onLangChange();
   }
   if ($("view-servers").classList.contains("active")) loadProfiles();
   if ($("view-plugins").classList.contains("active")) loadPlugins();
@@ -500,30 +615,89 @@ function applyLang(lang) {
 
 /* ---------------- PROGRESSIVE DISCLOSURE SUMMARIES ---------------- */
 
+// Native radios project the existing select values, including per-engine restrictions.
+function setupFormChoices() {
+  document.querySelectorAll(".form-row > label:first-child").forEach((label) => {
+    const input = label.parentElement.querySelector("select, input");
+    if (input?.id) label.htmlFor = input.id;
+  });
+  const icons = { demo: "demo", matrix: "matrix", fastq: "files", local: "local", remote_ssh: "server" };
+  document.querySelectorAll(".choice-select").forEach((select) => {
+    const label = select.previousElementSibling;
+    label.id = select.id + "-title";
+    label.removeAttribute("for");
+    const group = document.createElement("div");
+    group.className = "choices";
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-labelledby", label.id);
+    for (const option of select.options) {
+      const item = document.createElement("label");
+      item.innerHTML = `<input type="radio" name="${select.id}" value="${option.value}">
+        <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-${icons[option.value]}"/></svg>
+        <span data-i18n="${option.dataset.i18n}"></span>`;
+      group.append(item);
+    }
+    group.onchange = (e) => {
+      select.value = e.target.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    select.hidden = true;
+    select.after(group);
+  });
+}
+
+function syncChoices() {
+  document.querySelectorAll(".choice-select").forEach((select) => {
+    select.nextElementSibling.querySelectorAll("input").forEach((radio, index) => {
+      radio.checked = select.value === radio.value;
+      radio.disabled = select.options[index].disabled;
+    });
+  });
+  const input = $("inp-input-type").value;
+  $("rna-input-hint").textContent = t(input + "_hint");
+  $("gf-input-hint").textContent = t($("gf-input-type").value === "demo" ? "demo_gf_hint" : "custom_hint");
+  const matrix = input === "matrix";
+  const stages = matrix ? ["count", "de", "ora"] : ["qc", "quant", "de"];
+  document.querySelectorAll("#view-rnaseq .workflow li").forEach((item, i) => {
+    if (!stages[i - 1]) return;
+    const stage = stages[i - 1];
+    const label = item.querySelector("span");
+    label.dataset.i18n = "stage_" + stage;
+    label.textContent = t(label.dataset.i18n);
+    item.querySelector("use").setAttribute("href", "#ic-" + (stage === "count" ? "qc" : stage));
+  });
+  $("inp-aligner").closest(".form-row").hidden = $("inp-aligner").disabled;
+  $("inp-clean-gff").closest("label").hidden = matrix;
+  $("gf-seed").closest(".form-row").hidden = $("gf-seed").disabled;
+}
+
+function showParameters(id, entries) {
+  $(id).innerHTML = entries.map(([label, value]) =>
+    `<span><small>${esc(label)}</small><b>${esc(value)}</b></span>`).join("");
+}
+
 function updateRnaAdvSummary() {
-  const alignerMap = { salmon: "Salmon", hisat2_featurecounts: "HISAT2+fC", kallisto: "Kallisto" };
-  const deMap = { deseq2: "DESeq2", edger: "edgeR", py_nb: "Moderated t" };
-  const a = $("inp-input-type").value === "matrix" ? "Counts" :
-    $("inp-input-type").value === "demo" && $("inp-exec-mode").value === "local" ? "Demo k-mer" :
-    alignerMap[$("inp-aligner").value] || $("inp-aligner").value;
-  const d = deMap[$("inp-de-method").value] || $("inp-de-method").value;
-  const lfc = $("inp-lfc").value || "1.0";
-  const padj = $("inp-padj").value || "0.05";
-  const thr = $("inp-threads").value || "4";
-  const flags = [];
-  if ($("inp-clean-gff").checked) flags.push("GFF-Clean");
-  if ($("inp-resume").checked) flags.push("Resume");
-  $("rna-adv-summary").textContent = `${a} · ${d} · |log2FC|≥${lfc} · FDR<${padj} · ${thr}T${flags.length ? " · " + flags.join(" · ") : ""}`;
+  const aligner = { salmon: "Salmon", hisat2_featurecounts: "HISAT2 + featureCounts", kallisto: "Kallisto" };
+  const de = { deseq2: "DESeq2", edger: "edgeR", py_nb: "Moderated t" };
+  const type = $("inp-input-type").value;
+  const method = type === "matrix" ? t("opt_rna_matrix") :
+    type === "demo" && $("inp-exec-mode").value === "local" ? "Demo k-mer" : aligner[$("inp-aligner").value];
+  showParameters("rna-adv-summary", [
+    [type === "matrix" ? t("lbl_input_type") : t("quant"), method],
+    [t("de_method"), de[$("inp-de-method").value]],
+    ["|log₂FC|", "≥ " + ($("inp-lfc").value || "1.0")],
+    ["FDR", "< " + ($("inp-padj").value || "0.05")],
+    [t("thread_count"), $("inp-threads").value || "4"],
+    [state.lang === "zh" ? "断点续跑" : "Resume", $("inp-resume").checked ? (state.lang === "zh" ? "已启用" : "On") : (state.lang === "zh" ? "已关闭" : "Off")],
+  ]);
 }
 
 function updateGfAdvSummary() {
-  const treeMap = { fasttree: "FastTree", iqtree: "IQ-TREE", upgma_local: "UPGMA" };
-  const tr = treeMap[$("gf-tree-method").value] || $("gf-tree-method").value;
-  const ev = $("gf-evalue").value || "1e-5";
-  const prom = $("gf-promoter").value || "2000";
-  const thr = $("gf-threads").value || "4";
-  const cis = $("gf-offline-cis").checked ? " · Offline Cis" : "";
-  $("gf-adv-summary").textContent = `${tr} · E≤${ev} · ${prom}bp · ${thr}T${cis}`;
+  const tree = { fasttree: "FastTree", iqtree: "IQ-TREE", upgma_local: "UPGMA" };
+  showParameters("gf-adv-summary", [
+    [t("tree"), tree[$("gf-tree-method").value]], ["E-value", "≤ " + ($("gf-evalue").value || "1e-5")],
+    [t("promoter"), ($("gf-promoter").value || "2000") + " bp"], [t("thread_count"), $("gf-threads").value || "4"],
+  ]);
 }
 
 /* ---------------- NAVIGATION ---------------- */
@@ -535,6 +709,8 @@ function switchView(name) {
   if (v) v.classList.add("active");
   const b = document.querySelector(`.nav-btn[data-view="${name}"]`);
   if (b) b.classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach((el) => el.setAttribute("aria-current", el === b ? "page" : "false"));
+  window.scrollTo(0, 0);
 
   if (name === "jobs") refreshJobs();
   if (name === "genefamily") refreshLinkedRnaSelector();
@@ -558,7 +734,7 @@ function switchStudioTab(tab) {
   });
   const jobActs = $("studio-job-actions");
   if (jobActs) jobActs.style.display = state.studioTab === "job" ? "flex" : "none";
-  if (state.studioTab === "gallery" && window.BioCharts) {
+  if (state.studioTab === "gallery" && window.BioCharts && $("view-studio").classList.contains("active")) {
     window.BioCharts.ensureInitialized();
   }
 }
@@ -587,11 +763,14 @@ function updateFormVisibility() {
   const mode = $("inp-exec-mode").value;
   const inputType = $("inp-input-type").value;
   const local = mode === "local";
+  $("view-rnaseq").classList.toggle("custom-input", inputType !== "demo");
   limitMethods("inp-aligner", local ? ["kallisto"] : ["salmon", "hisat2_featurecounts"]);
   limitMethods("inp-de-method", local ? ["py_nb"] : ["deseq2", "edger"]);
   $("inp-aligner").disabled = inputType === "matrix" || (local && inputType === "demo");
   $("inp-clean-gff").checked = true;
   $("inp-clean-gff").disabled = true;
+  syncChoices();
+  resetCheck();
   updateRnaAdvSummary();
   $("row-server-select").style.display = mode === "remote_ssh" ? "block" : "none";
   $("custom-paths-box").style.display = inputType === "demo" ? "none" : "block";
@@ -608,8 +787,10 @@ function updateGfFormVisibility() {
   limitMethods("gf-input-type", local ? ["demo", "fastq"] : ["fastq"]);
   limitMethods("gf-tree-method", local ? ["upgma_local"] : ["fasttree", "iqtree"]);
   $("gf-seed").disabled = local;
+  syncChoices();
   updateGfAdvSummary();
   const src = $("gf-input-type").value;
+  $("view-genefamily").classList.toggle("custom-input", src !== "demo");
   $("gf-row-server").style.display = mode === "remote_ssh" ? "block" : "none";
   $("gf-custom-box").style.display = src === "demo" ? "none" : "block";
   $("gf-row-upload").style.display = mode === "remote_ssh" && src !== "demo" ? "flex" : "none";
@@ -641,10 +822,45 @@ function collectJobConfig() {
   };
 }
 
+let checkRevision = 0;
+let latestCheck = null;
+
+function resetCheck() {
+  checkRevision += 1;
+  latestCheck = null;
+  displayCheck();
+}
+
+function displayCheck() {
+  const box = $("preflight-box");
+  const badge = $("pf-status");
+  const rep = latestCheck;
+  const busy = rep === "busy";
+  $("btn-preflight").disabled = busy;
+  box.setAttribute("aria-busy", String(busy));
+  if (!rep || busy) {
+    badge.textContent = t(busy ? "pf_busy" : "pf_pending");
+    badge.className = "check-state";
+    box.textContent = t($("inp-input-type").value === "demo" ? "pf_demo" : "pf_idle");
+    return;
+  }
+  const severity = ["error", "warn"].find(level => rep.checks.some(c => c.severity === level)) || "pass";
+  badge.className = "check-state " + severity;
+  const labels = state.lang === "zh" ? {error:"有错误", warn:"有提示", pass:"已通过"} :
+    {error:"Errors", warn:"Warnings", pass:"Passed"};
+  badge.textContent = labels[severity];
+  box.innerHTML = `<div class="pf-title">${esc(state.lang === "en" ? rep.summary : rep.summary_zh)}</div>` +
+    rep.checks.filter(c => c.title || c.title_zh || c.detail).map((c) => {
+      const title = state.lang === "en" ? c.title : c.title_zh || c.title;
+      return `<div class="pf-item ${esc(c.severity)}"><strong>${esc(title)}</strong><div>${esc(c.detail)}</div>${c.suggestion ? `<div class="muted">${esc(c.suggestion)}</div>` : ""}</div>`;
+    }).join("");
+}
+
 async function runPreflight() {
   const cfg = collectJobConfig();
-  const box = $("preflight-box");
-  box.innerHTML = `<div class="pf-title">${esc(t("pf_title"))}</div><div class="pf-body muted">...</div>`;
+  const revision = ++checkRevision;
+  latestCheck = "busy";
+  displayCheck();
   try {
     const rep = await api("/api/preflight", {
       method: "POST",
@@ -663,16 +879,15 @@ async function runPreflight() {
         threads: cfg.threads,
       }),
     });
-    const sumText = state.lang === "en" ? rep.summary : rep.summary_zh;
-    const itemsHtml = rep.checks
-      .map((c) => {
-        const title = state.lang === "en" ? c.title : c.title_zh || c.title;
-        return `<div class="pf-item ${esc(c.severity)}"><strong>[${esc(c.severity.toUpperCase())}] ${esc(title)}</strong><div>${esc(c.detail)}</div>${c.suggestion ? `<div class="muted">${esc(c.suggestion)}</div>` : ""}</div>`;
-      })
-      .join("");
-    box.innerHTML = `<div class="pf-title">${esc(sumText)}</div><div class="pf-body">${itemsHtml}</div>`;
+    if (revision !== checkRevision) return;
+    latestCheck = rep;
   } catch (err) {
-    box.innerHTML = `<div class="pf-item error">${esc(err.message)}</div>`;
+    if (revision !== checkRevision) return;
+    latestCheck = {summary: err.message, summary_zh: err.message, checks: [{severity: "error"}]};
+  }
+  displayCheck();
+  if ($("view-rnaseq").classList.contains("active")) {
+    $("pf-status").scrollIntoView({block:"nearest"});
   }
 }
 
@@ -680,10 +895,7 @@ async function submitJob() {
   const cfg = collectJobConfig();
   try {
     const job = await api("/api/jobs", { method: "POST", body: JSON.stringify(cfg) });
-    state.selectedJobId = job.job_id;
-    state.activeSubtab = "overview";
-    toast(`${job.job_id}`);
-    switchView("jobs");
+    showSubmittedJob(job);
   } catch (err) {
     toast(`Error: ${err.message}`);
   }
@@ -734,10 +946,7 @@ async function submitGeneFamilyJob() {
   };
   try {
     const job = await api("/api/jobs", { method: "POST", body: JSON.stringify(cfg) });
-    state.selectedJobId = job.job_id;
-    state.activeSubtab = "overview";
-    toast(`${job.job_id}`);
-    switchView("jobs");
+    showSubmittedJob(job);
   } catch (err) {
     toast(`Error: ${err.message}`);
   }
@@ -757,12 +966,37 @@ function getFilteredJobs() {
   });
 }
 
+function showSubmittedJob(job) {
+  state.jobs = [job, ...state.jobs.filter(j => j.job_id !== job.job_id)];
+  state.selectedJobId = job.job_id;
+  state.loadedReportJobId = null;
+  state.tblPage = 1;
+  switchJobSubtab("overview");
+  clearJobFilter();
+  toast(t("job_new"));
+  switchView("jobs");
+}
+
+function clearJobFilter() {
+  $("job-search").value = "";
+  state.activeJobFilter = "all";
+  document.querySelectorAll("#job-filters .chip").forEach(c => c.classList.toggle("active", c.dataset.filter === "all"));
+  renderJobsList();
+  renderSelectedJob(true);
+}
+
 function renderJobsList() {
+  const focused = document.activeElement?.dataset.job;
   const filtered = getFilteredJobs();
   $("jobs-count").textContent = String(filtered.length);
   const list = $("jobs-list");
+  $("jobs-placeholder").hidden = !!filtered.length;
+  document.querySelector(".job-detail-card").hidden = !filtered.length;
   if (!filtered.length) {
-    list.innerHTML = `<div class="empty-state">${esc(t("no_jobs"))}</div>`;
+    list.innerHTML = state.jobs.length
+      ? `<div class="empty-state">${esc(t("no_match"))}<br><button class="btn secondary small" id="reset-filter">${esc(t("clear_search"))}</button></div>`
+      : `<div class="empty-state">${esc(t("no_jobs"))}</div>`;
+    if (state.jobs.length) list.querySelector("button").onclick = () => clearJobFilter();
     return;
   }
   if (!state.selectedJobId || !filtered.some((j) => j.job_id === state.selectedJobId)) {
@@ -770,20 +1004,21 @@ function renderJobsList() {
   }
   list.innerHTML = filtered
     .map((j) => {
-      const wf = j.config.plugin_id === "plant-gene-family" ? "Gene Family" : "RNA-seq";
-      const md = j.config.execution_mode === "remote_ssh" ? "SSH" : "Local";
+      const wf = j.config.plugin_id === "plant-gene-family" ? t("nav_gf") : "RNA-seq";
+      const md = j.config.execution_mode === "remote_ssh" ? "SSH" : t("opt_local_rna");
       return `
-      <div class="job-item ${j.job_id === state.selectedJobId ? "active" : ""}" data-job="${esc(j.job_id)}">
+      <button class="job-item ${j.job_id === state.selectedJobId ? "active" : ""}" data-job="${esc(j.job_id)}" aria-pressed="${j.job_id === state.selectedJobId}" title="${esc(j.config.job_name)}">
         <div class="j-name">${esc(j.config.job_name)}</div>
         <div class="j-meta">
           <span>${esc(wf)} · ${esc(md)} · ${Number(j.progress_pct)}%</span>
-          <span class="status-pill ${esc(j.status)}">${esc(j.status)}</span>
+          <span class="status-pill ${esc(j.status)}">${esc(I18N[state.lang]["status_" + j.status] || j.status)}</span>
         </div>
-      </div>`;
+      </button>`;
     })
     .join("");
 
   list.querySelectorAll(".job-item").forEach((el) => {
+    if (focused === el.dataset.job) el.focus({preventScroll:true});
     el.onclick = () => {
       if (state.selectedJobId !== el.dataset.job) {
         state.selectedJobId = el.dataset.job;
@@ -796,9 +1031,13 @@ function renderJobsList() {
   });
 }
 
+let jobsRequest = 0;
 async function refreshJobs() {
+  const requested = ++jobsRequest;
   try {
-    state.jobs = await api("/api/jobs");
+    const jobs = await api("/api/jobs");
+    if (requested !== jobsRequest || !$("view-jobs").classList.contains("active")) return;
+    state.jobs = jobs;
     renderJobsList();
     await renderSelectedJob(false);
   } catch (err) {
@@ -883,6 +1122,7 @@ async function loadExplorerTable(resetPage = false) {
 
   try {
     const res = await api(endpoint);
+    if (job.job_id !== state.selectedJobId) return;
     state.tblTotal = res.total || 0;
     const totalPages = Math.max(1, Math.ceil(state.tblTotal / state.tblPageSize));
     if (state.tblPage > totalPages) state.tblPage = totalPages;
@@ -953,11 +1193,24 @@ function addGeneToStudioHighlight(geneId) {
   toast(`${t("toast_added_hl")}${geneId}`);
 }
 
+function stepName(step) {
+  const names = {
+    preflight: "数据预检", qc: "读段质控", quant: "表达定量", de: "差异表达", enrich: "功能富集", report: "图表与报告",
+    extract: "序列提取", identify: "家族鉴定", physico: "理化性质", phylo: "系统发育与基序",
+    synteny: "染色体定位与 Ka/Ks", cis: "顺式元件", expr: "表达联动与报告",
+  };
+  return state.lang === "zh" ? names[step.id] || step.name_zh || step.name : step.name;
+}
+
 async function renderSelectedJob(forceReloadSubtabs = false) {
   const job = state.jobs.find((j) => j.job_id === state.selectedJobId);
-  if (!job) return;
-  $("detail-title").textContent = `${job.config.job_name} (${job.job_id})`;
-  $("detail-meta").textContent = `Mode: ${job.config.execution_mode} · Plugin: ${job.config.plugin_id} · Status: ${job.status}${job.remote_pid ? ` · PID ${job.remote_pid}` : ""}`;
+  if (!job || document.querySelector(".job-detail-card").hidden) return;
+  $("detail-title").textContent = job.config.job_name;
+  const route = job.config.execution_mode === "remote_ssh" ? "SSH" : t("opt_local_rna");
+  const family = job.config.plugin_id === "plant-gene-family";
+  $("detail-meta").textContent = [family ? t("nav_gf") : "RNA-seq", route,
+    I18N[state.lang]["status_" + job.status] || job.status, job.job_id,
+    job.remote_pid ? "PID " + job.remote_pid : ""].filter(Boolean).join(" · ");
   $("detail-progress").style.width = `${job.progress_pct}%`;
   $("detail-pct").textContent = `${job.progress_pct}%`;
 
@@ -999,16 +1252,21 @@ async function renderSelectedJob(forceReloadSubtabs = false) {
     .map(
       (s) => `
       <div class="step-chip ${esc(s.status)}">
-        <strong>${esc(s.name)}</strong><br/>
-        <span class="muted">${esc(s.status)}${s.message ? " · " + esc(s.message) : ""}</span>
+        <strong>${esc(stepName(s))}</strong><br/>
+        <span class="muted">${esc(I18N[state.lang]["status_" + s.status] || s.status)}${s.message ? " · " + esc(s.message) : ""}</span>
       </div>`
     )
     .join("");
 
-  const logRes = await api(`/api/jobs/${encodeURIComponent(job.job_id)}/logs?tail=160`).catch(() => ({ logs: "" }));
   const pre = $("detail-logs");
-  pre.textContent = logRes.logs || (job.error ? `ERROR: ${job.error}` : "...");
-  pre.scrollTop = pre.scrollHeight;
+  if (pre.dataset.job !== job.job_id) pre.textContent = "...";
+  const logRes = await api(`/api/jobs/${encodeURIComponent(job.job_id)}/logs?tail=160`).catch(() => ({ logs: "" }));
+  if (state.selectedJobId !== job.job_id) return;
+  const follow = pre.dataset.job !== job.job_id || pre.scrollHeight - pre.scrollTop - pre.clientHeight < 8;
+  pre.dataset.job = job.job_id;
+  const logs = logRes.logs || (job.error ? `ERROR: ${job.error}` : "...");
+  if (pre.textContent !== logs) pre.textContent = logs;
+  if (follow) pre.scrollTop = pre.scrollHeight;
 
   if (state.activeSubtab === "report" && (forceReloadSubtabs || state.loadedReportJobId !== job.job_id)) {
     syncEmbeddedReport();
@@ -1078,12 +1336,14 @@ async function refreshStudioSelector() {
   const sel = $("studio-job-select");
   if (!completed.length) {
     sel.innerHTML = `<option value="">--</option>`;
+    sel.hidden = true;
     $("studio-empty").style.display = "block";
     $("studio-rna-controls").style.display = "none";
     $("btn-replot").style.display = "none";
     $("studio-plots").innerHTML = "";
     return;
   }
+  sel.hidden = false;
   $("studio-empty").style.display = "none";
   sel.innerHTML = completed
     .map((j) => {
@@ -1138,22 +1398,31 @@ function loadStudioPlots(jobId) {
   });
 }
 
+let lightboxTrigger;
 function openLightbox(title, src, svgHref, pngHref) {
+  lightboxTrigger = document.activeElement;
   $("lb-title").textContent = title;
   const img = $("lb-img");
   img.src = src;
   img.style.width = "auto";
   img.style.maxWidth = "100%";
+  img.style.maxHeight = "100%";
   $("lb-dl-svg").href = svgHref;
   $("lb-dl-png").href = pngHref;
   const modal = $("lightbox-modal");
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
+  $("app-shell").inert = true;
+  $("lb-close").focus();
+  modal.querySelector(".lightbox-body").scrollTo(0, 0);
 }
 
 function closeLightbox() {
   const modal = $("lightbox-modal");
+  if (!modal.classList.contains("open")) return;
   modal.classList.remove("open");
+  $("app-shell").inert = false;
+  lightboxTrigger?.focus({preventScroll:true});
   modal.setAttribute("aria-hidden", "true");
 }
 
@@ -1191,12 +1460,20 @@ async function loadProfiles() {
   const optsHtml = state.profiles.length
     ? state.profiles.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.host)})</option>`).join("")
     : `<option value="">--</option>`;
-  $("inp-server-profile").innerHTML = optsHtml;
-  if ($("gf-server-profile")) $("gf-server-profile").innerHTML = optsHtml;
+  for (const id of ["inp-server-profile", "gf-server-profile"]) {
+    const select = $(id);
+    const previous = select.value;
+    select.innerHTML = optsHtml;
+    if (previous && state.profiles.some(p => p.id === previous)) select.value = previous;
+    select.hidden = !state.profiles.length;
+    select.nextElementSibling.hidden = !!state.profiles.length;
+    if (id === "inp-server-profile" && previous !== select.value) resetCheck();
+  }
 
   const box = $("profiles-list");
   if (!state.profiles.length) {
-    box.innerHTML = `<div class="empty-state">${esc(t("no_profiles"))}</div>`;
+    box.innerHTML = `<div class="placeholder"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-server"/></svg><h3>${esc(t("no_profiles"))}</h3><p>${esc(t("srv_help"))}</p><button class="btn secondary small" id="new-node">${esc(t("add_server"))}</button></div>`;
+    box.querySelector("button").onclick = () => $("srv-name").focus();
     return;
   }
   box.innerHTML = state.profiles
@@ -1254,10 +1531,10 @@ async function saveProfile() {
     gf_env: $("srv-gf-env").value.trim() || "phytoflow_gf",
     max_threads: parseInt($("srv-threads").value || "8", 10),
   };
-  if (!profile.host || !profile.user) return toast("Host & Username required");
+  if (!profile.host || !profile.user) return toast(t("srv_missing"));
   try {
     await api("/api/profiles", { method: "POST", body: JSON.stringify(profile) });
-    toast("Server profile saved");
+    toast(t("srv_saved"));
     loadProfiles();
   } catch (err) {
     toast(`Error: ${err.message}`);
@@ -1267,19 +1544,22 @@ async function saveProfile() {
 async function loadPlugins() {
   const plugins = await api("/api/plugins").catch(() => []);
   const box = $("plugins-list");
-  box.innerHTML = plugins
-    .map(
-      (p) => `
-    <div class="card plugin-card">
+  const destinations = new Map([["plant-rnaseq","rnaseq"], ["plant-gene-family","genefamily"]]);
+  box.innerHTML = plugins.map(p => {
+    const view = destinations.get(p.id);
+    const name = view ? t(view === "rnaseq" ? "nav_rnaseq" : "nav_gf") : state.lang === "zh" ? p.name_zh || p.name : p.name;
+    const summary = view ? t(view === "rnaseq" ? "rna_desc" : "gf_desc") : state.lang === "zh" ? p.summary_zh || p.summary : p.summary;
+    return `<div class="card plugin-card">
       <div class="profile-head">
-        <h3>${esc(state.lang === "en" ? p.name : p.name_zh || p.name)}</h3>
+        <h3>${esc(name)}</h3>
         <span class="badge ${p.status === "ready" ? "" : "planned"}">${esc(p.status.toUpperCase())} · v${esc(p.version)}</span>
       </div>
-      <div class="muted small-text">${esc(p.description)}</div>
-      <ul>${(p.steps || []).map((s) => `<li><strong>${esc(s.name)}</strong> (${esc(s.id)})</li>`).join("")}</ul>
-    </div>`
-    )
-    .join("");
+      <p class="muted">${esc(summary)}</p>
+      <ol>${(p.steps || []).map(s => `<li>${esc(stepName(s))}</li>`).join("")}</ol>
+      ${view && p.status === "ready" ? `<button class="btn secondary small" data-module="${view}">${esc(t("job_direct"))}</button>` : ""}
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-module]").forEach(btn => btn.onclick = () => switchView(btn.dataset.module));
 }
 
 function bindFilePickers() {
@@ -1287,9 +1567,13 @@ function bindFilePickers() {
     btn.onclick = async () => {
       if (window.pywebview?.api?.pick_file) {
         const p = await window.pywebview.api.pick_file();
-        if (p) $(btn.dataset.pickFile).value = p;
+        if (p) {
+          const control = $(btn.dataset.pickFile);
+          control.value = p;
+          control.dispatchEvent(new Event("input", {bubbles:true}));
+        }
       } else {
-        toast("Native file dialog available in desktop window; paste path directly in browser mode.");
+        toast(t("paste_path"));
       }
     };
   });
@@ -1297,9 +1581,13 @@ function bindFilePickers() {
     btn.onclick = async () => {
       if (window.pywebview?.api?.pick_directory) {
         const p = await window.pywebview.api.pick_directory();
-        if (p) $(btn.dataset.pickDir).value = p;
+        if (p) {
+          const control = $(btn.dataset.pickDir);
+          control.value = p;
+          control.dispatchEvent(new Event("input", {bubbles:true}));
+        }
       } else {
-        toast("Native folder dialog available in desktop window; paste path directly in browser mode.");
+        toast(t("paste_path"));
       }
     };
   });
@@ -1307,7 +1595,13 @@ function bindFilePickers() {
 
 /* ---------------- BOOTSTRAP ---------------- */
 
+function updateHealth() {
+  const pill = $("health-pill");
+  if (pill.dataset.online) pill.textContent = t(pill.dataset.online === "yes" ? "ready" : "unavailable");
+}
+
 async function init() {
+  setupFormChoices();
   applyTheme(state.theme);
   applyRail(state.railCollapsed);
   applyLang(state.lang);
@@ -1336,21 +1630,44 @@ async function init() {
     $(id).addEventListener("input", updateGfAdvSummary);
   });
 
+  const onEdit = (event) => {
+    if (event.target.matches("input,select")) resetCheck();
+  };
+  $("view-rnaseq").addEventListener("input", onEdit);
+  $("view-rnaseq").addEventListener("change", onEdit);
+  document.querySelectorAll("[data-open]").forEach(btn => {
+    btn.onclick = () => {
+      switchView(btn.dataset.open);
+      if (btn.dataset.open === "servers") $("srv-name").focus();
+    };
+  });
+  $("open-gallery").onclick = () => switchStudioTab("gallery");
   $("btn-preflight").onclick = runPreflight;
-  $("btn-run-job").onclick = submitJob;
-  $("btn-run-gf").onclick = submitGeneFamilyJob;
+  for (const [id, submit] of [["btn-run-job", submitJob], ["btn-run-gf", submitGeneFamilyJob]]) {
+    const btn = $(id);
+    btn.onclick = async () => {
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+      try { await submit(); }
+      finally {
+        btn.disabled = false;
+        btn.removeAttribute("aria-busy");
+      }
+    };
+  }
   $("btn-refresh-jobs").onclick = refreshJobs;
   $("btn-save-profile").onclick = saveProfile;
   $("btn-replot").onclick = replotSelected;
   $("studio-job-select").onchange = (e) => loadStudioPlots(e.target.value);
 
   // Jobs search, filters, subtabs & actions
-  $("job-search").addEventListener("input", () => renderJobsList());
+  $("job-search").addEventListener("input", () => { renderJobsList(); renderSelectedJob(true); });
   document.querySelectorAll("#job-filters .chip").forEach((c) => {
     c.onclick = () => {
       state.activeJobFilter = c.dataset.filter;
       document.querySelectorAll("#job-filters .chip").forEach((x) => x.classList.toggle("active", x === c));
       renderJobsList();
+      renderSelectedJob(true);
     };
   });
   document.querySelectorAll("#job-subtabs .subtab").forEach((b) => {
@@ -1372,8 +1689,8 @@ async function init() {
     const isGf = job.config.plugin_id === "plant-gene-family";
     const artifact = isGf ? "physicochemical_table.tsv" : "deg_results.tsv";
     const chartId = isGf ? "hist_kde" : "volcano_plot";
-    switchView("studio");
     switchStudioTab("gallery");
+    switchView("studio");
     if (window.BioCharts) {
       window.BioCharts.openWithJobArtifact(job.job_id, artifact, chartId);
     }
@@ -1425,13 +1742,16 @@ async function init() {
   $("lb-zoom-fit").onclick = () => {
     $("lb-img").style.width = "auto";
     $("lb-img").style.maxWidth = "100%";
+    $("lb-img").style.maxHeight = "100%";
   };
   $("lb-zoom-125").onclick = () => {
     $("lb-img").style.maxWidth = "none";
+    $("lb-img").style.maxHeight = "none";
     $("lb-img").style.width = "125%";
   };
   $("lb-zoom-160").onclick = () => {
     $("lb-img").style.maxWidth = "none";
+    $("lb-img").style.maxHeight = "none";
     $("lb-img").style.width = "160%";
   };
 
@@ -1443,10 +1763,12 @@ async function init() {
 
   try {
     const h = await api("/api/health");
-    $("health-pill").textContent = `${h.app} v${h.version} · Ready`;
+    $("health-pill").dataset.online = "yes";
+    document.querySelector(".version").textContent = "v" + h.version;
   } catch {
-    $("health-pill").textContent = "API Offline";
+    $("health-pill").dataset.online = "no";
   }
+  updateHealth();
 
   await loadProfiles();
   await refreshLinkedRnaSelector();

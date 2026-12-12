@@ -1,4 +1,4 @@
-/* PhytoFlow v0.4.0 BioChart Gallery & Workbench Controller (Zero-Bundler Vanilla ES)
+/* PhytoFlow BioChart Gallery & Workbench Controller (Zero-Bundler Vanilla ES)
  * Powers 24 offline publication-grade bioinformatics charts with:
  *   - ECharts-inspired categorized visual SVG thumbnail gallery
  *   - 4 input modes: Plant Demo + Template, File Upload (.xlsx/.csv/.tsv), Excel Clipboard Paste, Completed Job Import
@@ -29,10 +29,15 @@
     ["bc-dl-png", "bc-dl-svg", "bc-dl-pdf", "bc-dl-zip", "bc-btn-zoom"].forEach((id) => {
       const el = $(id);
       if (!el) return;
+      if (!enabled && el.tagName === "A") el.removeAttribute("href");
+      if (el.tagName === "BUTTON") el.disabled = !enabled;
       el.style.pointerEvents = enabled ? "" : "none";
       el.style.opacity = enabled ? "" : "0.42";
       el.setAttribute("aria-disabled", enabled ? "false" : "true");
     });
+    const preview = $("bc-canvas-img");
+    preview.style.pointerEvents = enabled ? "" : "none";
+    if (!enabled) preview.onclick = null;
   }
 
   function markPreviewStale() {
@@ -91,116 +96,109 @@
 
   /* ---------------- GALLERY SCREEN ---------------- */
 
+  const favoriteKey = "phytoflow_favorite_charts";
+  const favorites = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(favoriteKey) || "[]");
+    if (Array.isArray(saved)) saved.forEach(id => favorites.add(id));
+  } catch { /* Ignore invalid preferences. */ }
+
+  function inCategory(chart) {
+    const category = bcState.activeCategory;
+    return category === "all" || category === chart.category || (category === "favorites" && favorites.has(chart.id));
+  }
+
   function renderGalleryControls() {
     if (!bcState.catalog) return;
-    const cats = bcState.catalog.categories || [];
+    const charts = bcState.catalog.charts;
+    const categories = [...bcState.catalog.categories, {
+      id: "favorites", count: charts.filter(c => favorites.has(c.id)).length,
+      label_en: t("bc_favorites"), label_zh: t("bc_favorites")
+    }];
     const pills = $("bc-cat-pills");
-    pills.innerHTML = cats
-      .map((c) => {
-        const lbl = isEn() ? c.label_en : c.label_zh;
-        const active = bcState.activeCategory === c.id && !bcState.activeSubcategory;
-        return `<button class="chip ${active ? "active" : ""}" data-bc-cat="${esc(c.id)}">${esc(lbl)} (${esc(c.count)})</button>`;
-      })
-      .join("");
-    pills.querySelectorAll("[data-bc-cat]").forEach((btn) => {
+    pills.innerHTML = categories.map(c => {
+      const active = bcState.activeCategory === c.id;
+      const lbl = isEn() ? c.label_en : c.label_zh;
+      return `<button class="chip ${active ? "active" : ""}" aria-pressed="${active}" data-bc-cat="${esc(c.id)}">${esc(lbl)} <span>${c.count}</span></button>`;
+    }).join("");
+    pills.querySelectorAll("button").forEach(btn => {
       btn.onclick = () => {
         bcState.activeCategory = btn.dataset.bcCat;
         bcState.activeSubcategory = "";
         renderGalleryControls();
         renderGalleryGrid();
+        pills.querySelector(".active").focus({preventScroll:true});
       };
     });
 
-    // ECharts-inspired left category & subcategory navigation sidebar
-    const sidebar = $("bc-cat-sidebar");
-    const charts = bcState.catalog.charts || [];
-    const grouped = new Map();
-    for (const cat of cats) {
-      if (cat.id === "all") continue;
-      const subMap = new Map();
-      for (const ch of charts) {
-        if (ch.category !== cat.id) continue;
-        const sk = ch.subcategory_en;
-        if (!subMap.has(sk)) {
-          subMap.set(sk, { key: sk, zh: ch.subcategory_zh, en: ch.subcategory_en, count: 0 });
-        }
-        subMap.get(sk).count += 1;
-      }
-      grouped.set(cat.id, { cat, subs: Array.from(subMap.values()) });
-    }
-
-    let html = `
-      <div class="bc-side-group">
-        <button class="bc-side-btn ${bcState.activeCategory === "all" && !bcState.activeSubcategory ? "active" : ""}" data-side-cat="all" data-side-sub="">
-          <span>${esc(isEn() ? "All BioCharts" : "全部生信图表")}</span>
-          <span class="muted">${charts.length}</span>
-        </button>
-      </div>`;
-
-    for (const [catId, info] of grouped.entries()) {
-      const catLbl = isEn() ? info.cat.label_en : info.cat.label_zh;
-      html += `<div class="bc-side-group"><div class="bc-side-title">${esc(catLbl)} (${info.cat.count})</div>`;
-      for (const sub of info.subs) {
-        const subLbl = isEn() ? sub.en : sub.zh;
-        const isAct = bcState.activeCategory === catId && bcState.activeSubcategory === sub.key;
-        html += `
-          <button class="bc-side-btn ${isAct ? "active" : ""}" data-side-cat="${esc(catId)}" data-side-sub="${esc(sub.key)}">
-            <span>${esc(subLbl)}</span>
-            <span class="muted">${sub.count}</span>
-          </button>`;
-      }
-      html += `</div>`;
-    }
-    sidebar.innerHTML = html;
-    sidebar.querySelectorAll("[data-side-cat]").forEach((btn) => {
-      btn.onclick = () => {
-        bcState.activeCategory = btn.dataset.sideCat;
-        bcState.activeSubcategory = btn.dataset.sideSub;
-        renderGalleryControls();
-        renderGalleryGrid();
-      };
-    });
+    const select = $("bc-subcategory");
+    const subs = new Map(charts.filter(inCategory).map(c => [c.subcategory_en, chartSubcat(c)]));
+    if (!subs.has(bcState.activeSubcategory)) bcState.activeSubcategory = "";
+    select.replaceChildren(new Option(t("all_categories"), ""));
+    for (const [key, label] of subs) select.add(new Option(label, key));
+    select.value = bcState.activeSubcategory;
+    select.onchange = () => {
+      bcState.activeSubcategory = select.value;
+      renderGalleryGrid();
+    };
   }
 
   function renderGalleryGrid() {
     if (!bcState.catalog) return;
-    const q = ($("bc-search")?.value || "").trim().toLowerCase();
-    const charts = (bcState.catalog.charts || []).filter((c) => {
-      if (bcState.activeCategory !== "all" && c.category !== bcState.activeCategory) return false;
+    const q = $("bc-search").value.trim().toLowerCase();
+    const first = ["volcano_plot", "cluster_heatmap", "pca_score", "enrich_bubble"];
+    const rank = c => first.includes(c.id) ? first.indexOf(c.id) : first.length;
+    const charts = bcState.catalog.charts.filter(c => {
+      if (!inCategory(c)) return false;
       if (bcState.activeSubcategory && c.subcategory_en !== bcState.activeSubcategory) return false;
-      if (q) {
-        const hay = `${c.id} ${c.name_zh} ${c.name_en} ${c.desc_zh} ${c.desc_en} ${c.subcategory_zh} ${c.subcategory_en} ${(c.tags || []).join(" ")}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+      const terms = [c.id, c.name_zh, c.name_en, c.desc_zh, c.desc_en, c.subcategory_zh, c.subcategory_en, ...(c.tags || [])];
+      return !q || terms.join(" ").toLowerCase().includes(q);
+    }).sort((a, b) => rank(a) - rank(b));
 
     const grid = $("bc-cards-grid");
     if (!charts.length) {
-      grid.innerHTML = `<div class="empty-state card" style="grid-column:1/-1;">${esc(isEn() ? "No matching charts found." : "未找到匹配的图表工具。")}</div>`;
+      const empty = bcState.activeCategory === "favorites" && !favorites.size;
+      const message = empty ? t("bc_empty_fav") : (isEn() ? "No matching charts found." : "未找到匹配的图表。");
+      grid.innerHTML = `<div class="placeholder card">${esc(message)}<p><button class="btn secondary small">${esc(t("clear_search"))}</button></p></div>`;
+      grid.querySelector("button").onclick = () => {
+        $("bc-search").value = "";
+        $("bc-cat-pills").querySelector('[data-bc-cat="all"]').click();
+      };
       return;
     }
+    grid.innerHTML = charts.map(c => {
+      const active = favorites.has(c.id);
+      const label = t(active ? "bc_unstar" : "bc_star");
+      return `<article class="bc-tile">
+        <button type="button" class="bc-card" data-chart-id="${esc(c.id)}">
+          <span class="bc-thumb-box" aria-hidden="true">${c.thumbnail_svg || ""}</span>
+          <span class="bc-card-title">${esc(chartName(c))}</span>
+          <span class="bc-card-desc">${esc(chartDesc(c))}</span>
+        </button>
+        <button type="button" class="star" data-star="${esc(c.id)}" title="${esc(label)}" aria-pressed="${active}" aria-label="${esc(label + " · " + chartName(c))}">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4 1-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-1Z"/></svg>
+        </button>
+      </article>`;
+    }).join("");
 
-    grid.innerHTML = charts
-      .map(
-        (c) => `
-      <div class="bc-card" data-chart-id="${esc(c.id)}">
-        <div class="bc-thumb-box">${c.thumbnail_svg || ""}</div>
-        <div class="bc-card-head">
-          <div class="bc-card-title">${esc(chartName(c))}</div>
-          <span class="bc-card-sub">${esc(chartSubcat(c))}</span>
-        </div>
-        <div class="bc-card-desc">${esc(chartDesc(c))}</div>
-        <div class="bc-card-foot">
-          <span class="muted">${esc(c.id)}</span>
-          <span>${esc(t("bc_open_tool"))}</span>
-        </div>
-      </div>`
-      )
-      .join("");
-
-    grid.querySelectorAll("[data-chart-id]").forEach((card) => {
-      card.onclick = () => openChartWorkbench(card.dataset.chartId, true);
+    grid.querySelectorAll("[data-chart-id]").forEach(card => {
+      card.onclick = () => {
+        bcState.galleryScroll = window.scrollY;
+        openChartWorkbench(card.dataset.chartId, true);
+      };
+    });
+    grid.querySelectorAll("[data-star]").forEach(star => {
+      star.onclick = () => {
+        const id = star.dataset.star;
+        if (favorites.has(id)) favorites.delete(id);
+        else favorites.add(id);
+        try { localStorage.setItem(favoriteKey, JSON.stringify([...favorites])); }
+        catch { toast(isEn() ? "Saved for this session only" : "仅在本次会话保存"); }
+        renderGalleryControls();
+        renderGalleryGrid();
+        const next = [...grid.querySelectorAll("[data-star]")].find(b => b.dataset.star === id);
+        (next || $("bc-cat-pills").querySelector(".active")).focus({preventScroll:true});
+      };
     });
   }
 
@@ -209,6 +207,9 @@
   function showGalleryScreen() {
     $("bc-workbench-screen").style.display = "none";
     $("bc-gallery-screen").style.display = "block";
+    const last = [...document.querySelectorAll("[data-chart-id]")].find(c => c.dataset.chartId === bcState.activeChart?.id);
+    (last || $("bc-search")).focus({preventScroll:true});
+    window.scrollTo(0, bcState.galleryScroll || 0);
   }
 
   async function openChartWorkbench(chartId, autoLoadDemo = true) {
@@ -228,6 +229,8 @@
 
     $("bc-gallery-screen").style.display = "none";
     $("bc-workbench-screen").style.display = "block";
+    window.scrollTo(0, 0);
+    $("bc-btn-back").focus({preventScroll:true});
 
     updateWorkbenchHeader();
     buildChartOptionsForm(spec);
@@ -245,6 +248,7 @@
     $("bc-canvas-img").style.display = "none";
     $("bc-canvas-empty").style.display = "block";
     $("bc-canvas-empty").textContent = t("bc_canvas_empty");
+    $("bc-canvas-status").textContent = t("bc_canvas_ready");
     $("bc-stats-bar").textContent = "";
 
     await refreshJobArtifacts();
@@ -750,6 +754,12 @@
     });
 
     const fInput = $("bc-file-input");
+    $("bc-dropzone").onkeydown = e => {
+      if (["Enter", " "].includes(e.key)) {
+        e.preventDefault();
+        fInput.click();
+      }
+    };
     fInput.onchange = (e) => {
       const f = e.target.files?.[0];
       if (f) handleFileUpload(f);
@@ -788,6 +798,7 @@
     renderGalleryControls();
     renderGalleryGrid();
     if (bcState.activeChart) {
+      if (bcState.renderedRev === bcState.rev) $("bc-canvas-status").textContent = t("bc_canvas_ready");
       const prevMap = bcState.dataset ? collectMapping() : null;
       const prevOpts = collectOptions();
       updateWorkbenchHeader();
