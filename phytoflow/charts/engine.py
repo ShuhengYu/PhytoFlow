@@ -334,7 +334,7 @@ def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_di
     """Standalone helper used by exported `reproduce_chart.py` scripts."""
     chart_id = str(recipe["chart_id"])
     renderer = ALL_RENDERERS[chart_id]
-    table = parse_local_file(data_tsv_path, source_kind="reproduce")
+    table = parse_local_file(data_tsv_path, encoding="utf-8", delimiter="tab", source_kind="reproduce")
     opts = dict(recipe.get("options") or {})
     dpi = int(recipe.get("dpi", 300))
     font_size = float(recipe.get("font_size", 10.0))

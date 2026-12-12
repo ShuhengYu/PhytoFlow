@@ -13,7 +13,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-24.04, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 14
+    timeout-minutes: 20
     env:
       PYTHONUTF8: '1'
       OPENBLAS_NUM_THREADS: '1'
@@ -32,15 +32,28 @@ jobs:
           /usr/bin/python3 -m venv --system-site-packages .native
           echo "$PWD/.native/bin" >> "$GITHUB_PATH"
       - name: Install application
-        run: python -m pip install -r requirements.txt pywebview==6.2.1
+        run: python -m pip install -r requirements.txt pywebview==6.2.1 pyinstaller
+      - name: Freeze a diagnostic edition with the normal app and native test entrypoint
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          data=Path('phytoflow.spec').read_text(encoding='utf-8')
+          assert data.count('["phytoflow/main.py"]')==1
+          Path('diagnostic.spec').write_text(data.replace('["phytoflow/main.py"]','["scripts/check_native.py"]').replace('console=False','console=True'),encoding='utf-8')
+          PY
+          python -m PyInstaller --noconfirm diagnostic.spec
       - name: Native WebView and file/folder dialog checks
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
-            xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- python scripts/check_native.py
+            xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- ./dist/PhytoFlow/PhytoFlow
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            ./dist/PhytoFlow.app/Contents/MacOS/PhytoFlow
           else
-            python scripts/check_native.py
+            ./dist/PhytoFlow/PhytoFlow.exe
           fi
+          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files']"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

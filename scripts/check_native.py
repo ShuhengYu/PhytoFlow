@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import traceback
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -17,6 +18,7 @@ from phytoflow import main, __version__
 import webview
 
 receipt = {"platform":platform.platform(),"arch":platform.machine(),"version":__version__,
+           "frozen":bool(getattr(sys,'frozen',False)),
            "pywebview":importlib.metadata.version("pywebview")}
 record = Path('native-results.json').resolve()
 
@@ -103,6 +105,17 @@ def exercise():
             wait(lambda:js("document.querySelectorAll('.job-item .status-pill.completed').length")>prior,70)
             receipt[view]=True
             save()
+        from phytoflow.charts.engine import BioChartManager
+        manager=BioChartManager(Path(os.environ['PHYTOFLOW_DATA_DIR'])/'native-charts')
+        sample=manager.load_demo('volcano_plot')
+        result=manager.render_chart(chart_id='volcano_plot',dataset_id=sample['dataset_id'],
+                                    mapping=sample['suggested_mapping'],options={'dpi':120})
+        with ZipFile(manager.resolve_render_file(result['render_id'],'zip')) as archive:
+            assert archive.testzip() is None
+            assert all(archive.getinfo(f).file_size>0 for f in [
+                'runtime/phytoflow/charts/engine.py','requirements.txt','README.txt',
+                'volcano_plot.svg','volcano_plot.png','volcano_plot.pdf'])
+        receipt['chart_files']=True
         receipt['passed']=True
     except Exception as e:
         traceback.print_exc()

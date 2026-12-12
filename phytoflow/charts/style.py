@@ -14,6 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Ellipse
+from phytoflow.charts.replay_files import DRIVER, add_runtime
 
 JOURNAL_PALETTES: Dict[str, List[str]] = {
     "nature": ["#E64B35", "#4DBBD5", "#00A087", "#3C5488", "#F39B7F", "#8491B4", "#91D1C2", "#DC0000"],
@@ -263,25 +264,13 @@ def save_figure_bundle(
         plt.close(fig)
 
     recipe_path.write_text(json.dumps(recipe, indent=2, ensure_ascii=False), encoding="utf-8")
-    data_path.write_text(data_tsv, encoding="utf-8")
-
-    repro_code = f'''#!/usr/bin/env python3
-"""Standalone PhytoFlow BioChart reproduction script for `{chart_id}`."""
-import json
-from pathlib import Path
-from phytoflow.charts.engine import reproduce_from_bundle
-
-if __name__ == "__main__":
-    here = Path(__file__).resolve().parent
-    recipe = json.loads((here / "recipe.json").read_text(encoding="utf-8"))
-    out = reproduce_from_bundle(here / "input_data.tsv", recipe, here / "reproduced")
-    print("Reproduced publication figures:", out)
-'''
-    script_path.write_text(repro_code, encoding="utf-8")
+    data_path.write_text(data_tsv, encoding="utf-8", newline="")
+    script_path.write_text(DRIVER, encoding="utf-8")
 
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for p in (svg_path, pdf_path, png_path, recipe_path, data_path, script_path):
             zf.write(p, arcname=p.name)
+        add_runtime(zf, recipe)
 
     return {
         "svg": svg_path,

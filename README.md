@@ -67,6 +67,15 @@ After building the desktop folder, run `python scripts/smoke_desktop.py dist --u
 
 The check launches the packaged service with a temporary data directory and tests both demo workflows, all 24 chart previews, filtering, zoom, export state and responsive layouts in Chinese and English. It uses a browser and leaves verification of the native window and platform file dialogs to a separate desktop test.
 
+## Replay a BioChart export
+
+Each newly exported chart ZIP includes the plotting table, settings, rendering modules,
+license, pinned direct Python requirements and a bilingual README. Review the table and
+recipe before sharing. In a compatible fresh Python environment, extract the whole ZIP,
+install its requirements and run `python reproduce_chart.py`. Rendering is offline once
+the dependencies are installed. The desktop executable and a source checkout are not needed.
+Older ZIPs do not acquire the new runtime automatically. Re-export them with the updated build.
+
 ## License
 
 [MIT](LICENSE) covers the application. External software and reference data retain their own [licenses and citation requirements](THIRD_PARTY_LICENSES.md).

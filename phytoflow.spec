@@ -2,7 +2,11 @@
 """Cross-platform PyInstaller build spec for PhytoFlow (Windows / macOS / Linux)."""
 
 import sys
+from pathlib import Path
 from PyInstaller.utils.hooks import collect_submodules
+
+sys.path.insert(0, SPECPATH)
+from phytoflow.charts.replay_files import SOURCES
 
 block_cipher = None
 
@@ -29,6 +33,7 @@ a = Analysis(
         ("phytoflow/core/worker_contract.py", "phytoflow/core"),
         ("LICENSE", "."),
         ("THIRD_PARTY_LICENSES.md", "."),
+        *((src, str(Path("chart_sources") / Path(src).parent)) for src in SOURCES),
     ],
     hiddenimports=hiddenimports,
     hookspath=[],

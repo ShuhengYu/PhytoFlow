@@ -1,0 +1,74 @@
+"""Files needed to replay a chart without installing the PhytoFlow desktop app."""
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+import matplotlib
+import numpy
+import pandas
+import scipy
+
+SOURCES = (
+    "LICENSE", "phytoflow/__init__.py", "phytoflow/core/__init__.py",
+    "phytoflow/core/mpl_lock.py",
+    *(f"phytoflow/charts/{s}.py" for s in (
+        "__init__", "demo_data", "engine", "io_parser", "renderers_advanced",
+        "renderers_basic", "renderers_omics", "specs", "style", "replay_files"
+    )),
+)
+
+DRIVER = '''"""Replay a trusted PhytoFlow export with its bundled chart code."""
+import json
+from pathlib import Path
+import sys
+
+here = Path(__file__).resolve().parent
+runtime = here / "runtime"
+if not (runtime / "phytoflow/charts/engine.py").is_file():
+    raise SystemExit("Extract the entire archive, including runtime/, before running this script.")
+sys.path.insert(0, str(runtime))
+try:
+    from phytoflow.charts.engine import reproduce_from_bundle
+except ModuleNotFoundError as exc:
+    raise SystemExit(f"Missing {exc.name}. See README.txt and install requirements.txt.") from exc
+
+if __name__ == "__main__":
+    recipe = json.loads((here / "recipe.json").read_text(encoding="utf-8"))
+    output = reproduce_from_bundle(here / "input_data.tsv", recipe, here / "reproduced")
+    print("Reproduced:", output)
+'''
+
+GUIDE = """PhytoFlow BioChart   {version}   /   {chart}
+
+请先完整解压。此包包含绘图时使用的输入表、绘图配置、图片和绘图模块源码。
+对外分享前请核对 input_data.tsv 及 recipe.json。只运行来源可信的脚本。
+复现无需安装 PhytoFlow。请先安装与原环境兼容的 Python，并在解压目录打开终端。
+推荐在新虚拟环境中执行下列命令。首次安装依赖需要联网或本地软件包。
+已有所需依赖后可完全离线重绘。结果位于 reproduced 目录，原图不变。
+表格是导入处理后的数据。若导入时截断过行列，本包无法恢复原始文件。
+字体、系统和库版本可能影响外观。PDF 和 SVG 的文件摘要也可能因元数据而异。
+
+Extract all files. Review the full plotting table and recipe before sharing.
+Run only trusted scripts. No PhytoFlow checkout, server or desktop installation is needed.
+Use a fresh virtual environment. The original Python was {python}. From the extracted folder run
+
+    python -m pip install -r requirements.txt
+    python reproduce_chart.py
+
+An offline installation requires matching local wheels for the packages and their dependencies.
+After installation, regeneration is offline. Look in reproduced/ for new PNG, PDF and SVG files.
+The table contains the data retained by the importer. Check any import limits and warnings.
+Fonts, dependencies and metadata can affect appearance and file hashes.
+"""
+
+
+def add_runtime(zf: ZipFile, recipe: dict) -> None:
+    base = Path(__file__).resolve().parents[2]
+    if getattr(sys, "frozen", False):
+        base = Path(sys._MEIPASS) / "chart_sources"
+    for name in SOURCES:
+        zf.write(base/name, "runtime/"+name)
+    packages = [numpy, scipy, pandas, matplotlib]
+    zf.writestr("requirements.txt", "".join(f"{m.__name__}=={m.__version__}\n" for m in packages))
+    zf.writestr("README.txt", GUIDE.format(version=recipe["phytoflow_version"], chart=recipe["chart_id"],
+                                          python=sys.version.split()[0]))
