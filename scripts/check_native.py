@@ -1,5 +1,6 @@
 """Exercise the real pywebview UI. Does not accept a browser fallback as a native pass."""
 import ctypes
+import faulthandler
 import importlib.metadata
 import json
 import os
@@ -25,11 +26,11 @@ record = Path('native-results.json').resolve()
 
 def save():
     record.write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf8')
-    print(receipt, flush=True)
+    print(ascii(receipt), flush=True)
 
 
 def close_panel(target=None):
-    # Only handle a panel belonging to this process. No simulated mouse/keyboard input.
+    # Only handle a panel belonging to this process.
     if sys.platform == "win32":
         from ctypes import wintypes as wt
         user = ctypes.windll.user32
@@ -67,15 +68,22 @@ def close_panel(target=None):
         return bool(found)
     if sys.platform == "darwin":
         import AppKit
-        panel = AppKit.NSApplication.sharedApplication().modalWindow()
+        app = AppKit.NSApplication.sharedApplication()
+        panel = app.modalWindow()
         if panel is not None and panel.isKindOfClass_(AppKit.NSOpenPanel):
             if target is None:
                 panel.performSelectorOnMainThread_withObject_waitUntilDone_('cancel:',None,False)
             else:
-                if target.is_file():
-                    panel.performSelectorOnMainThread_withObject_waitUntilDone_('setNameFieldStringValue:',target.name,False)
-                    time.sleep(.5)
-                panel.performSelectorOnMainThread_withObject_waitUntilDone_('ok:',None,False)
+                # The open panel has no editable save-as field. The fixture is
+                # its only file. Send events within this process to this panel.
+                for char,code in ([('\uf701',125)] if target.is_file() else [])+[('\r',36)]:
+                    if app.modalWindow()!=panel:
+                        break
+                    for kind in (AppKit.NSKeyDown,AppKit.NSKeyUp):
+                        event=AppKit.NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_(
+                            kind,(0.,0.),0,time.monotonic(),panel.windowNumber(),None,char,char,False,code)
+                        panel.performSelectorOnMainThread_withObject_waitUntilDone_('sendEvent:',event,False)
+                    time.sleep(.55)
             return True
         return False
     from gi.repository import Gtk, GLib
@@ -143,6 +151,10 @@ def exercise():
                 'runtime/phytoflow/charts/engine.py','requirements.txt','README.txt',
                 'volcano_plot.svg','volcano_plot.png','volcano_plot.pdf'])
         receipt['chart_files']=True
+        save()
+        if os.getenv('GITHUB_ACTIONS')=='true':
+            import shutil
+            shutil.copyfile(manager.resolve_render_file(result['render_id'],'zip'), 'demo-chart.zip')
         directory=Path(os.environ["PHYTOFLOW_DATA_DIR"]).resolve()/'校验 example'
         directory.mkdir()
         fixture=directory/'sample 01.tsv'
@@ -151,8 +163,9 @@ def exercise():
         original_dialog=w.create_file_dialog
         w.create_file_dialog=lambda kind:original_dialog(kind,directory=str(directory))
         for method,path in [('pick_directory',directory),('pick_file',fixture)]:
-            js("window.testReturn=null;window.pywebview.api."+method+"().then(v=>window.testReturn=v);true")
-            time.sleep(.75)
+            print('Selecting',method,flush=True)
+            js("window.testReturn=null;window.pywebview.api."+method+"().then(v=>window.testReturn=v).catch(e=>window.testReturn='Error '+String(e));true")
+            time.sleep(1.5)
             try:
                 wait(lambda:close_panel(path),10)
                 wait(lambda:js("window.testReturn!==null"),7)
@@ -160,7 +173,7 @@ def exercise():
                 print(method,ascii(selected),flush=True)
                 receipt[method+'_selected']=bool(selected and Path(selected).resolve()==path)
             except TimeoutError:
-                close_panel()
+                print('No return value. Cancelling panel:',close_panel(),flush=True)
                 wait(lambda:js("window.testReturn!==null"),7)
                 receipt[method+'_selected']=False
             save()
@@ -177,6 +190,8 @@ def exercise():
 
 
 if __name__=='__main__':
+    if os.getenv('GITHUB_ACTIONS')=='true':
+        faulthandler.dump_traceback_later(105,exit=True)
     real_start=webview.start
     def start():
         real_start(exercise)

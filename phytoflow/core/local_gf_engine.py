@@ -13,6 +13,7 @@ from typing import Any, Callable, Dict, List, Optional
 import pandas as pd
 
 from phytoflow import __version__
+from phytoflow.core import worker_contract as contract
 from phytoflow.core.gene_family import (
     PLANT_CIS_LIBRARY,
     analyze_duplications_and_kaks,
@@ -315,6 +316,7 @@ def run_local_gene_family_job(
     # Step 4: Alignment, Phylogeny & Conserved Motifs
     on_step("phylo", "running", 58, "Running MSA, phylogeny inference & conserved motif discovery")
     mafft_bin = shutil.which("mafft")
+    alignment = {}
     has_real_msa = False
     if mafft_bin:
         fam_fa = work_dir / "family_proteins.fa"
@@ -322,12 +324,13 @@ def run_local_gene_family_job(
             for gid, seq in fam_proteins.items():
                 fh.write(f">{gid}\n{seq}\n")
         msa_fa = work_dir / "family_mafft.fa"
-        cmd_m = [mafft_bin, "--auto", "--thread", str(max(1, config.threads)), str(fam_fa)]
+        cmd_m = contract.mafft_command(mafft_bin, config.threads, fam_fa)
         commands.append(" ".join(cmd_m))
         mp = subprocess.run(cmd_m, capture_output=True, text=True)
         if mp.returncode != 0:
             raise RuntimeError(f"MAFFT failed: {mp.stderr[-400:]}")
-        msa_fa.write_text(mp.stdout, encoding="utf-8")
+        msa_fa.write_text(mp.stdout, encoding="utf-8", newline="\n")
+        alignment = contract.alignment_record(fam_fa, msa_fa, cmd_m)
         aligned = _read_fasta_dict(msa_fa)
         tool_versions["msa"] = "mafft (native)"
         has_real_msa = True
@@ -395,7 +398,7 @@ def run_local_gene_family_job(
         execution_mode=config.execution_mode,
         platform_info={"os": platform.platform(), "python": platform.python_version()},
         tool_versions=tool_versions,
-        parameters={**config.model_dump(), "is_demo": is_demo},
+        parameters={**config.model_dump(), "is_demo": is_demo, "alignment": alignment},
         commands=commands,
         citations=[
             f"PhytoFlow v{__version__} (MIT License) — One-Click Plant Gene Family & Transcriptomics Workbench",

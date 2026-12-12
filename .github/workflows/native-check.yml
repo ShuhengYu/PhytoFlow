@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth xdotool
+          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth
           /usr/bin/python3 -m venv --system-site-packages .native
           echo "$PWD/.native/bin" >> "$GITHUB_PATH"
       - name: Install application
@@ -55,6 +55,30 @@ jobs:
             ./dist/PhytoFlow/PhytoFlow.exe
           fi
           python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files']"
+      - name: Reproduce the packaged demo outside the checkout
+        if: always()
+        shell: bash
+        run: |
+          python -I - <<'PY'
+          import importlib.util, json, subprocess, sys, tempfile, zipfile
+          from pathlib import Path
+          from PIL import Image
+          assert not importlib.util.find_spec('phytoflow')
+          with tempfile.TemporaryDirectory() as t:
+              p=Path(t)/'重绘 example'
+              with zipfile.ZipFile('demo-chart.zip') as z:
+                  z.extractall(p)
+              subprocess.run([sys.executable, '-I', str(p/'reproduce_chart.py')], cwd=t, check=True)
+              for name in ('recipe.json','input_data.tsv'):
+                  assert (p/name).read_bytes()==(p/'reproduced'/name).read_bytes()
+              with Image.open(p/'volcano_plot.png') as a, Image.open(p/'reproduced/volcano_plot.png') as b:
+                  identical=a.size==b.size and a.convert('RGBA').tobytes()==b.convert('RGBA').tobytes()
+              file=Path('native-results.json')
+              result=json.loads(file.read_text())
+              result.update(replay=True, same_pixels=identical)
+              file.write_text(json.dumps(result,indent=2)+'\n')
+              assert identical
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
