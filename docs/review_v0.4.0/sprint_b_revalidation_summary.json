@@ -2,7 +2,7 @@
   "sprint": "Sprint B — Real-Server End-to-End Revalidation (v0.5.0-dev)",
   "date": "2026-12-12",
   "base_commit_sprint_a": "950e514",
-  "pytest_regression_suite": "68 passed, 0 PhytoFlow warnings",
+  "pytest_regression_suite": "69 passed, 0 PhytoFlow warnings (incl. Gmove exon-less CDS+UTR parity test)",
   "part0_ng86_kaks_vs_kakscalculator2": {
     "n_total_pairs": 127,
     "sd_exact_match_1e3": 127,
@@ -424,14 +424,6 @@
       }
     }
   ],
-  "part3_brassica_napus_prjna682529_script": {
-    "script": "scripts/run_sprint_b_part3_brassica_prjna682529.py",
-    "manifest": "docs/review_v0.4.0/brassica_PRJNA682529_candidate.tsv",
-    "pilot_6_size_gb": 19.39,
-    "factorial_12_size_gb": 37.03,
-    "dry_run_verified_gls_darmor_v10": true,
-    "note": "Resumable MD5-verified script ready for overnight execution; Darmor-bzh v10 M2 WRKY (291 members: 141 A / 144 C / 6 scaffold) already validated in Part 2."
-  },
   "part4_brapa_prjd14827_symmetric_pe_dual_engine": {
     "study": "PRJDB14827",
     "organism": "Brassica rapa (Chiifu v4.1 BRAD)",
@@ -670,6 +662,281 @@
         "baseMean": 278.157,
         "log2FoldChange": 1.3583,
         "padj": 5.13442801772001e-13,
+        "de_status": "ok"
+      }
+    ]
+  },
+  "gmove_gff3_fix": "Added automatic contiguous CDS+UTR exon merging in both phytoflow/core/preflight.py and plugins/plant-rnaseq/scripts/run_rnaseq_remote.py for exon-less Gmove/Genoscope GFF3s (e.g., BnaOmics B. napus Darmor-bzh v10: 108,190 mRNA + 491,921 CDS + 105,551 UTR, 0 explicit exon).",
+  "part3_brassica_napus_prjna682529_pilot_6": {
+    "study": "PRJNA682529",
+    "organism": "Brassica napus cv. Darmor-bzh v10 (BnaOmics Gmove, 2n=4x=38 AACC)",
+    "subset": "pilot_6",
+    "contrast": "T_24h (cold stress 24h) vs T_0h (control 0h), 3v3 distinct BioSamples",
+    "total_fastq_gb": 19.39,
+    "pe_protocol_audit": [
+      {
+        "sample": "T0-1",
+        "run": "SRR13197314",
+        "biosample": "SAMN16993239",
+        "r1_median_len": 150,
+        "r1_polyT10_pct": 1.0,
+        "r2_median_len": 150,
+        "r2_polyT10_pct": 1.0
+      },
+      {
+        "sample": "T0-2",
+        "run": "SRR13197313",
+        "biosample": "SAMN16993240",
+        "r1_median_len": 150,
+        "r1_polyT10_pct": 0.8,
+        "r2_median_len": 150,
+        "r2_polyT10_pct": 0.65
+      },
+      {
+        "sample": "T0-3",
+        "run": "SRR13197304",
+        "biosample": "SAMN16993241",
+        "r1_median_len": 150,
+        "r1_polyT10_pct": 0.6,
+        "r2_median_len": 150,
+        "r2_polyT10_pct": 0.75
+      },
+      {
+        "sample": "T24-1",
+        "run": "SRR13197300",
+        "biosample": "SAMN16993245",
+        "r1_median_len": 150,
+        "r1_polyT10_pct": 0.9,
+        "r2_median_len": 150,
+        "r2_polyT10_pct": 0.75
+      },
+      {
+        "sample": "T24-2",
+        "run": "SRR13197299",
+        "biosample": "SAMN16993246",
+        "r1_median_len": 150,
+        "r1_polyT10_pct": 1.45,
+        "r2_median_len": 150,
+        "r2_polyT10_pct": 0.65
+      },
+      {
+        "sample": "T24-3",
+        "run": "SRR13197298",
+        "biosample": "SAMN16993247",
+        "r1_median_len": 150,
+        "r1_polyT10_pct": 0.85,
+        "r2_median_len": 150,
+        "r2_polyT10_pct": 1.25
+      }
+    ],
+    "m1_salmon_deseq2": {
+      "job_id": "pf_20261212_134754_4cf09a",
+      "elapsed_sec": 1535.2,
+      "summary_metrics": {
+        "total_genes": 108190,
+        "num_samples": 6,
+        "up_genes": 8232,
+        "down_genes": 8685,
+        "enriched_terms_fdr05": 0
+      },
+      "has_tpm_matrix": true,
+      "de_status_counts": {
+        "ok": 61245,
+        "all_zero": 36044,
+        "independent_filtered": 10896,
+        "cooks_outlier_or_untested": 5
+      }
+    },
+    "m1_hisat2_deseq2": {
+      "job_id": "pf_20261212_141329_4bd7d6",
+      "elapsed_sec": 5535.6,
+      "summary_metrics": {
+        "total_genes": 108190,
+        "num_samples": 6,
+        "up_genes": 8211,
+        "down_genes": 8684,
+        "enriched_terms_fdr05": 0
+      },
+      "has_tpm_matrix": true
+    },
+    "m1_salmon_edger": {
+      "job_id": "pf_20261212_154545_0ab05e",
+      "elapsed_sec": 2890.3,
+      "summary_metrics": {
+        "total_genes": 108190,
+        "num_samples": 6,
+        "up_genes": 8535,
+        "down_genes": 9341,
+        "enriched_terms_fdr05": 0
+      }
+    },
+    "concordance_salmon_vs_hisat2": {
+      "pair": "salmon_vs_hisat2",
+      "n_expressed_both_bm10": 45016,
+      "lfc_pearson_r": 0.98229,
+      "lfc_spearman_rho": 0.98203,
+      "salmon_degs": 16917,
+      "hisat2_degs": 16895,
+      "deg_intersection": 14919,
+      "deg_jaccard": 0.7897,
+      "opposite_sign_degs": 0
+    },
+    "concordance_deseq2_vs_edger": {
+      "pair": "deseq2_vs_edger",
+      "n_expressed_both_bm10": 18133,
+      "lfc_pearson_r": 0.999959,
+      "lfc_spearman_rho": 0.999989,
+      "deseq2_degs": 16917,
+      "edger_degs": 17876,
+      "deg_intersection": 16842,
+      "deg_jaccard": 0.9382,
+      "opposite_sign_degs": 0
+    },
+    "m2_bnap_wrky_linked": {
+      "job_id": "pf_20261212_163356_4455d5",
+      "elapsed_sec": 155.0,
+      "summary_metrics": {
+        "family_members": 291,
+        "chromosomes": 24,
+        "tandem_pairs": 5,
+        "proximal_pairs": 0,
+        "dispersed_wgd_candidate_pairs": 148,
+        "valid_kaks_pairs": 149,
+        "undetermined_kaks_pairs": 4,
+        "median_kaks": 0.2651,
+        "family_deg_up": 74,
+        "family_deg_down": 12
+      }
+    },
+    "subgenome_breakdown": {
+      "genome_wide_deg_up": {
+        "A_subgenome": 4055,
+        "C_subgenome": 4099,
+        "unanchored_scaffold": 78
+      },
+      "genome_wide_deg_down": {
+        "A_subgenome": 4113,
+        "unanchored_scaffold": 72,
+        "C_subgenome": 4500
+      },
+      "wrky_total_members": {
+        "C_subgenome": 144,
+        "A_subgenome": 141,
+        "unanchored_scaffold": 6
+      },
+      "wrky_deg_up": {
+        "C_subgenome": 38,
+        "A_subgenome": 36
+      },
+      "wrky_deg_down": {
+        "C_subgenome": 7,
+        "A_subgenome": 5
+      }
+    },
+    "top_15_wrky_degs": [
+      {
+        "gene_id": "C03p25210.1_BnaDAR",
+        "baseMean": 1524.908,
+        "log2FoldChange": 3.7094,
+        "padj": 0.0,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A09p16420.1_BnaDAR",
+        "baseMean": 1174.28,
+        "log2FoldChange": 3.4652,
+        "padj": 5.90348693413018e-302,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A03p21330.1_BnaDAR",
+        "baseMean": 824.861,
+        "log2FoldChange": 3.2889,
+        "padj": 2.37070314989145e-223,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "C04p09050.1_BnaDAR",
+        "baseMean": 466.139,
+        "log2FoldChange": 3.9218,
+        "padj": 2.61805450661157e-161,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "C09p19920.1_BnaDAR",
+        "baseMean": 899.762,
+        "log2FoldChange": 2.8273,
+        "padj": 1.52534349425139e-149,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A08p18560.1_BnaDAR",
+        "baseMean": 606.682,
+        "log2FoldChange": 2.7882,
+        "padj": 5.15761063728106e-139,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "C03p87840.1_BnaDAR",
+        "baseMean": 567.391,
+        "log2FoldChange": 2.4474,
+        "padj": 2.54883575898996e-116,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A04p17800.1_BnaDAR",
+        "baseMean": 707.866,
+        "log2FoldChange": 2.1038,
+        "padj": 1.4933760127688e-115,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "C04p52630.1_BnaDAR",
+        "baseMean": 502.132,
+        "log2FoldChange": 2.6122,
+        "padj": 3.23101128572909e-104,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A04p29420.1_BnaDAR",
+        "baseMean": 291.682,
+        "log2FoldChange": 3.8988,
+        "padj": 1.87084963715113e-103,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A01p13410.1_BnaDAR",
+        "baseMean": 221.631,
+        "log2FoldChange": 4.0268,
+        "padj": 3.93619607323632e-81,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A02p23110.1_BnaDAR",
+        "baseMean": 231.354,
+        "log2FoldChange": 3.7555,
+        "padj": 1.423255685013e-79,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A10p25120.1_BnaDAR",
+        "baseMean": 365.788,
+        "log2FoldChange": 7.2641,
+        "padj": 8.10977441682589e-76,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A05p07570.1_BnaDAR",
+        "baseMean": 203.391,
+        "log2FoldChange": 4.2206,
+        "padj": 4.72947280038499e-73,
+        "de_status": "ok"
+      },
+      {
+        "gene_id": "A03p05790.1_BnaDAR",
+        "baseMean": 285.601,
+        "log2FoldChange": 6.6408,
+        "padj": 3.26090863705956e-71,
         "de_status": "ok"
       }
     ]

@@ -558,3 +558,47 @@ def test_scatter_corr_and_cluster_heatmap_p0_fixes() -> None:
 def test_global_mpl_render_lock_is_shared(tmp_path: Path) -> None:
     app = create_app(data_dir=tmp_path)
     assert app.state.chart_manager._render_lock is MPL_RENDER_LOCK
+
+
+def test_gmove_exonless_cds_utr_reconstruction_parity(tmp_path: Path) -> None:
+    """Gmove/BnaOmics Darmor-bzh v10 GFF3 has mRNA+CDS+UTR with zero 'exon'/'gene' rows."""
+    import importlib.util
+
+    from phytoflow.core.preflight import clean_plant_gff_and_extract_transcripts
+
+    fa = tmp_path / "bna.fa"
+    fa.write_text(">A01\n" + ("ACGT" * 800) + "\n", encoding="utf-8")
+    # Real Darmor-bzh v10 structure: A01p00020.1_BnaDAR (exons=3, model_size=980)
+    gff = tmp_path / "bna_gmove.gff3"
+    gff.write_text(
+        "A01\tGmove\tmRNA\t1351\t2505\t810\t-\t.\tID=A01p00020.1_BnaDAR;Name=A01p00020.1_BnaDAR\n"
+        "A01\tGmove\tUTR\t1351\t1480\t.\t-\t.\tParent=A01p00020.1_BnaDAR\n"
+        "A01\tGmove\tCDS\t1481\t1862\t.\t-\t.\tParent=A01p00020.1_BnaDAR\n"
+        "A01\tGmove\tCDS\t1953\t2247\t.\t-\t.\tParent=A01p00020.1_BnaDAR\n"
+        "A01\tGmove\tCDS\t2333\t2465\t.\t-\t.\tParent=A01p00020.1_BnaDAR\n"
+        "A01\tGmove\tUTR\t2466\t2505\t.\t-\t.\tParent=A01p00020.1_BnaDAR\n",
+        encoding="utf-8",
+    )
+
+    local_out = clean_plant_gff_and_extract_transcripts(fa, gff, tmp_path / "local_ref")
+    local_tx = Path(local_out["transcripts_fa"]).read_text(encoding="utf-8").splitlines()
+    assert local_tx[0].startswith(">A01p00020.1_BnaDAR")
+    local_seq = "".join(local_tx[1:])
+    assert len(local_seq) == 980
+    local_exons = [ln for ln in Path(local_out["cleaned_gff"]).read_text(encoding="utf-8").splitlines() if "\texon\t" in ln]
+    assert len(local_exons) == 3
+
+    # Verify remote M1 worker matches identically
+    spec = importlib.util.spec_from_file_location(
+        "run_rnaseq_remote",
+        Path(__file__).resolve().parent.parent / "plugins" / "plant-rnaseq" / "scripts" / "run_rnaseq_remote.py",
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    clean_gtf, _t2g, remote_tfa, gene_lens = mod.clean_gff_and_extract_transcripts(fa, gff, tmp_path / "remote_ref")
+    assert gene_lens["A01p00020.1_BnaDAR"] == 980
+    remote_exons = [ln for ln in clean_gtf.read_text(encoding="utf-8").splitlines() if "\texon\t" in ln]
+    assert len(remote_exons) == 3
+    remote_seq = "".join(remote_tfa.read_text(encoding="utf-8").splitlines()[1:])
+    assert remote_seq == local_seq

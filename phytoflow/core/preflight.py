@@ -373,6 +373,7 @@ def clean_plant_gff_and_extract_transcripts(
 
     tx_to_gene: Dict[str, str] = {}
     tx_exons: Dict[str, List[Tuple[str, int, int, str]]] = defaultdict(list)
+    tx_cds_utr: Dict[str, List[Tuple[str, int, int, str]]] = defaultdict(list)
     cleaned_lines: List[str] = ["##gff-version 3"]
 
     with _open_maybe_gz(gff_path) as fh:
@@ -394,7 +395,7 @@ def clean_plant_gff_and_extract_transcripts(
                 raw_gid = attrs.get("Parent") or attrs.get("gene_id") or attrs.get("locus_tag") or tid
                 if tid and raw_gid:
                     tx_to_gene[tid] = _normalize_plant_gene_id(raw_gid, attrs)
-            elif ftype == "exon":
+            elif ftype in ("exon", "cds", "utr", "five_prime_utr", "three_prime_utr", "5'-utr", "3'-utr"):
                 parent = attrs.get("Parent") or attrs.get("transcript_id")
                 if not parent:
                     continue
@@ -403,13 +404,42 @@ def clean_plant_gff_and_extract_transcripts(
                     end = int(cols[4])
                 except ValueError:
                     continue
+                if end < start:
+                    start, end = end, start
                 strand = cols[6] if cols[6] in ("+", "-") else "+"
                 raw_gid = attrs.get("gene_id") or attrs.get("locus_tag")
+                target = tx_exons if ftype == "exon" else tx_cds_utr
                 for tid in parent.split(","):
                     if tid not in tx_to_gene and raw_gid:
                         tx_to_gene[tid] = _normalize_plant_gene_id(raw_gid, attrs)
-                    tx_exons[tid].append((resolved, start, end, strand))
+                    target[tid].append((resolved, start, end, strand))
             cleaned_lines.append("\t".join(cols))
+
+    # Reconstruct merged exon intervals for exon-less Gmove/Genoscope GFF3s (CDS + UTR only, e.g., BnaOmics Darmor v10)
+    for tid, parts in tx_cds_utr.items():
+        if tid in tx_exons:
+            continue
+        by_chrom: Dict[Tuple[str, str], List[Tuple[int, int]]] = defaultdict(list)
+        for chrom, s, e, st in parts:
+            by_chrom[(chrom, st)].append((s, e))
+        merged: List[Tuple[str, int, int, str]] = []
+        for (chrom, st), ivs in by_chrom.items():
+            ivs.sort()
+            cur_s, cur_e = ivs[0]
+            for s, e in ivs[1:]:
+                if s <= cur_e + 1:
+                    if e > cur_e:
+                        cur_e = e
+                else:
+                    merged.append((chrom, cur_s, cur_e, st))
+                    cur_s, cur_e = s, e
+            merged.append((chrom, cur_s, cur_e, st))
+        merged.sort(key=lambda x: x[1])
+        tx_exons[tid] = merged
+        for idx_ex, (chrom, s, e, st) in enumerate(merged, start=1):
+            cleaned_lines.append(
+                f"{chrom}\tPhytoFlow\texon\t{s}\t{e}\t.\t{st}\t.\tID={tid}.exon{idx_ex};Parent={tid}"
+            )
 
     # Determine longest transcript per gene
     gene_best_tx: Dict[str, Tuple[str, int]] = {}
