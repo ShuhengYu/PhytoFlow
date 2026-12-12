@@ -99,7 +99,6 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
                     ok = (
                         (bool(ck) and secrets.compare_digest(ck, api_token))
                         or (bool(qt) and file_token is not None and secrets.compare_digest(qt, file_token))
-                        or (bool(qt) and secrets.compare_digest(qt, api_token))
                     )
                 if not ok:
                     return JSONResponse(status_code=401, content={"detail": "Missing or invalid PhytoFlow session token"})
@@ -123,11 +122,12 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
     )
     chart_manager = BioChartManager(data_dir=resolved_data)
 
-    # Store managers on app.state for tests
+    # Store managers & derived read-only file token on app.state for tests
     app.state.profile_store = profile_store
     app.state.plugin_registry = plugin_registry
     app.state.job_manager = job_manager
     app.state.chart_manager = chart_manager
+    app.state.file_token = file_token
 
     @app.get("/api/health")
     def health() -> Dict[str, str]:
@@ -489,6 +489,7 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
                 )
                 html_text = html_text.replace("</head>", meta_tag, 1)
             resp = HTMLResponse(html_text)
+            resp.headers["Cache-Control"] = "no-store"
             if api_token:
                 resp.set_cookie(
                     key="phytoflow_token",

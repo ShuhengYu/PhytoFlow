@@ -13,9 +13,14 @@ from typing import Dict, List, Optional
 
 import pandas as pd
 
+from phytoflow import __version__
 from phytoflow.config import ProfileStore, ServerProfile, get_app_data_dir, get_bundle_root
 from phytoflow.core.gf_report_builder import build_gene_family_report
-from phytoflow.core.local_engine import generate_synthetic_brassicaceae_demo, run_local_rnaseq_job
+from phytoflow.core.local_engine import (
+    generate_synthetic_brassicaceae_demo,
+    run_hypergeometric_enrichment,
+    run_local_rnaseq_job,
+)
 from phytoflow.core.local_gf_engine import run_local_gene_family_job
 from phytoflow.core.models import (
     JobConfig,
@@ -189,11 +194,33 @@ class JobManager:
                 rdir = Path(linked.local_work_dir) / "results"
                 if (rdir / "tpm_matrix.tsv").exists():
                     tpm_p = rdir / "tpm_matrix.tsv"
+                elif (rdir / "cpm_matrix.tsv").exists():
+                    tpm_p = rdir / "cpm_matrix.tsv"
                 if (rdir / "deg_results.tsv").exists():
                     deg_p = rdir / "deg_results.tsv"
                 if (rdir / "sample_groups.json").exists():
                     groups = json.loads((rdir / "sample_groups.json").read_text(encoding="utf-8"))
         return tpm_p, deg_p, groups
+
+    def _validate_execution_plan(self, config: JobConfig) -> None:
+        """Fail early on unsupported (plugin, execution_mode, input_type, aligner, de_method) combinations."""
+        if not self.plugin_registry.get(config.plugin_id):
+            raise RuntimeError(f"Unregistered plugin_id '{config.plugin_id}'.")
+        if config.execution_mode == "remote_ssh":
+            if config.plugin_id == "plant-rnaseq":
+                if config.input_type in ("fastq", "demo") and config.aligner not in ("salmon", "hisat2_featurecounts"):
+                    raise RuntimeError(
+                        f"Remote SSH RNA-seq supports 'salmon' or 'hisat2_featurecounts', not '{config.aligner}'."
+                    )
+                if config.de_method not in ("deseq2", "edger"):
+                    raise RuntimeError(
+                        f"Remote SSH R differential expression supports 'deseq2' or 'edger', not '{config.de_method}'."
+                    )
+            elif config.plugin_id == "plant-gene-family":
+                if config.tree_method not in ("fasttree", "iqtree"):
+                    raise RuntimeError(
+                        f"Remote SSH Gene Family supports 'fasttree' or 'iqtree', not '{config.tree_method}'."
+                    )
 
     def _run_job(self, job_id: str) -> None:
         with self._lock:
@@ -206,6 +233,7 @@ class JobManager:
             local_dir = Path(state.local_work_dir)
 
         try:
+            self._validate_execution_plan(config)
             if config.execution_mode == "local":
                 if config.plugin_id == "plant-gene-family":
                     tpm_p, deg_p, sgroups = self._resolve_linked_rnaseq(config)
@@ -339,6 +367,7 @@ class JobManager:
         remote_cfg = {
             "job_id": job_id,
             "job_name": config.job_name,
+            "app_version": __version__,
             "work_dir": remote_job_dir,
             "conda_base": profile.conda_base,
             "rna_env": profile.rna_env,
@@ -525,6 +554,8 @@ class JobManager:
         enrich_path = local_results_dir / "enrichment_results.tsv"
         enrich_df = pd.read_csv(enrich_path, sep="\t") if enrich_path.exists() else pd.DataFrame()
 
+        expr_key = "tpm_matrix" if (local_results_dir / "tpm_matrix.tsv").exists() else "cpm_matrix"
+        expr_path = local_results_dir / (f"{expr_key}.tsv")
         self._update_step(job_id, "report", "completed", 100, "Remote analysis synced and interactive HTML report ready")
         with self._lock:
             state = self._jobs[job_id]
@@ -532,7 +563,7 @@ class JobManager:
             state.progress_pct = 100
             state.outputs = {
                 "counts_matrix": str(local_results_dir / "counts_matrix.tsv"),
-                "tpm_matrix": str(local_results_dir / "tpm_matrix.tsv"),
+                expr_key: str(expr_path),
                 "deg_results": str(local_results_dir / "deg_results.tsv"),
                 "enrichment_results": str(enrich_path),
                 "report_html": report_info["report_html"],
@@ -596,6 +627,7 @@ class JobManager:
         remote_cfg = {
             "job_id": job_id,
             "job_name": config.job_name,
+            "app_version": __version__,
             "work_dir": remote_job_dir,
             "conda_base": profile.conda_base,
             "gf_env": profile.gf_env,
@@ -603,6 +635,7 @@ class JobManager:
             "evalue": config.evalue,
             "promoter_bp": config.promoter_bp,
             "tree_method": config.tree_method,
+            "offline_cis_scan": config.offline_cis_scan,
             "threads": safe_threads,
             **remote_inputs,
         }
@@ -628,6 +661,34 @@ class JobManager:
         repro_path = results_dir / "reproducibility_bundle.json"
         repro_bundle = json.loads(repro_path.read_text(encoding="utf-8")) if repro_path.exists() else {}
 
+        # If statistical thresholds changed, synchronize GO/KEGG enrichment when local annotation table is available
+        thresh_changed = (
+            abs(req.log2fc_threshold - state.config.log2fc_threshold) > 1e-9
+            or abs(req.padj_threshold - state.config.padj_threshold) > 1e-9
+        )
+        annot_str = (
+            (repro_bundle.get("parameters") or {}).get("annotation_table_resolved")
+            or state.config.annotation_table
+            or ""
+        )
+        if thresh_changed and annot_str and Path(annot_str).exists() and (results_dir / "deg_results.tsv").exists():
+            deg_df = pd.read_csv(results_dir / "deg_results.tsv", sep="\t")
+            deg_df["padj"] = pd.to_numeric(deg_df["padj"], errors="coerce")
+            deg_df["log2FoldChange"] = pd.to_numeric(deg_df["log2FoldChange"], errors="coerce")
+            valid = deg_df["padj"].notna() & deg_df["log2FoldChange"].notna()
+            sig_mask = valid & (deg_df["padj"] < req.padj_threshold) & (
+                (deg_df["log2FoldChange"].abs() > 0.0)
+                if req.log2fc_threshold == 0.0
+                else (deg_df["log2FoldChange"].abs() >= req.log2fc_threshold)
+            )
+            sig_genes = deg_df.loc[sig_mask, "gene_id"].astype(str).tolist()
+            new_enrich = run_hypergeometric_enrichment(
+                deg_genes=sig_genes,
+                background_genes=deg_df["gene_id"].astype(str).tolist(),
+                annotation_table=Path(annot_str),
+            )
+            new_enrich.to_csv(results_dir / "enrichment_results.tsv", sep="\t", index=False)
+
         info = build_all_plots_and_report(
             results_dir=results_dir,
             job_name=state.config.job_name,
@@ -643,8 +704,13 @@ class JobManager:
             top_n_enrich=req.top_n_enrich,
             repro_bundle=repro_bundle,
         )
+        enrich_path = results_dir / "enrichment_results.tsv"
+        enrich_df = pd.read_csv(enrich_path, sep="\t") if enrich_path.exists() else pd.DataFrame()
         with self._lock:
             state.summary_metrics["up_genes"] = int(info["counts"]["up"])
             state.summary_metrics["down_genes"] = int(info["counts"]["down"])
+            state.summary_metrics["enriched_terms_fdr05"] = (
+                int((pd.to_numeric(enrich_df["padj"], errors="coerce") < 0.05).sum()) if not enrich_df.empty else 0
+            )
             self._save_state(state)
         return info

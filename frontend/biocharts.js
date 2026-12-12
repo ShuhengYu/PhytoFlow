@@ -20,8 +20,30 @@
     jobArtifacts: [],
     rendering: false,
     renderSeq: 0,
+    rev: 0,
+    renderedRev: -1,
     pendingRender: false,
   };
+
+  function setExportsEnabled(enabled) {
+    ["bc-dl-png", "bc-dl-svg", "bc-dl-pdf", "bc-dl-zip", "bc-btn-zoom"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.style.pointerEvents = enabled ? "" : "none";
+      el.style.opacity = enabled ? "" : "0.42";
+      el.setAttribute("aria-disabled", enabled ? "false" : "true");
+    });
+  }
+
+  function markPreviewStale() {
+    bcState.rev += 1;
+    setExportsEnabled(false);
+    if (bcState.lastRender) {
+      $("bc-canvas-status").textContent = isEn()
+        ? "Preview stale — click Render to update exports"
+        : "参数或数据已变更（预览已过期，请点击重新生成后再导出）";
+    }
+  }
 
   function chartFileUrl(path, extra = {}) {
     const params = new URLSearchParams();
@@ -199,7 +221,10 @@
     bcState.lastUploadPayload = null;
     bcState.lastRender = null;
     bcState.renderSeq += 1;
+    bcState.rev += 1;
+    bcState.renderedRev = -1;
     bcState.pendingRender = false;
+    setExportsEnabled(false);
 
     $("bc-gallery-screen").style.display = "none";
     $("bc-workbench-screen").style.display = "block";
@@ -337,7 +362,9 @@
         }
 
         const val = String(suggested[role.key] || "");
-        const noneOpt = role.required ? "" : `<option value="">-- (${isEn() ? "None" : "不使用"}) --</option>`;
+        const noneOpt = role.required
+          ? (val ? "" : `<option value="" selected>-- (${isEn() ? "Select required column" : "请手动选择列"}) --</option>`)
+          : `<option value="">-- (${isEn() ? "None" : "不使用"}) --</option>`;
         const opts = cols
           .map((c) => {
             const sel = c.name === val ? "selected" : "";
@@ -362,6 +389,7 @@
         box.querySelectorAll(`input[data-map-multi="${key}"]`).forEach((cb) => {
           cb.checked = role?.kind === "multi_any" ? true : numSet.has(cb.value);
         });
+        markPreviewStale();
       };
     });
     box.querySelectorAll("[data-multi-clear]").forEach((btn) => {
@@ -370,7 +398,11 @@
         box.querySelectorAll(`input[data-map-multi="${key}"]`).forEach((cb) => {
           cb.checked = false;
         });
+        markPreviewStale();
       };
+    });
+    box.querySelectorAll("select, input").forEach((el) => {
+      el.addEventListener("change", markPreviewStale);
     });
   }
 
@@ -403,6 +435,12 @@
         return `<div class="form-row"><label>${esc(lbl)}</label><input type="text" data-chart-opt="${esc(o.key)}" value="${esc(curVal)}" /></div>`;
       })
       .join("");
+    box.querySelectorAll("select, input").forEach((el) => {
+      el.addEventListener("change", markPreviewStale);
+      if (el.type === "text" || el.type === "number") {
+        el.addEventListener("input", markPreviewStale);
+      }
+    });
   }
 
   function collectMapping() {
@@ -456,10 +494,12 @@
       return;
     }
     const seq = ++bcState.renderSeq;
+    const revSnap = bcState.rev;
     const chartSnap = bcState.activeChart;
     const dsSnap = bcState.dataset;
     bcState.rendering = true;
     bcState.pendingRender = false;
+    setExportsEnabled(false);
     const btn = $("bc-btn-render");
     btn.disabled = true;
     $("bc-canvas-status").textContent = isEn() ? "Rendering vector figure..." : "正在渲染出版级矢量图...";
@@ -474,9 +514,12 @@
           options: collectOptions(),
         }),
       });
-      // Discard stale response if user switched charts or started a newer request
-      if (seq !== bcState.renderSeq || bcState.activeChart?.id !== chartSnap.id) return;
+      // Discard stale response if user switched charts, reloaded data, or modified options/mapping
+      if (seq !== bcState.renderSeq || revSnap !== bcState.rev || bcState.activeChart?.id !== chartSnap.id) {
+        return;
+      }
       bcState.lastRender = res;
+      bcState.renderedRev = revSnap;
       const ts = Date.now();
       const pngSrc = chartFileUrl(res.files.png, { t: ts });
       const pngDl = chartFileUrl(res.files.png, { download: 1 });
@@ -496,6 +539,7 @@
       $("bc-dl-pdf").href = pdfDl;
       $("bc-dl-zip").href = zipDl;
       $("bc-btn-zoom").onclick = () => openLightbox(chartName(chartSnap), pngSrc, svgDl, pngDl);
+      setExportsEnabled(true);
 
       const statsPairs = Object.entries(res.stats || {})
         .filter(([, v]) => v !== "" && v != null)
@@ -504,7 +548,8 @@
       $("bc-stats-bar").textContent = statsPairs;
       $("bc-canvas-status").textContent = t("bc_canvas_ready");
     } catch (err) {
-      if (seq === bcState.renderSeq) {
+      if (seq === bcState.renderSeq && revSnap === bcState.rev) {
+        setExportsEnabled(false);
         $("bc-canvas-status").textContent = `Error: ${err.message}`;
         toast(`Plot error: ${err.message}`);
       }
@@ -522,12 +567,16 @@
 
   async function loadDemoAndRender() {
     if (!bcState.activeChart) return;
+    const chartSnap = bcState.activeChart;
+    const loadRev = ++bcState.rev;
+    setExportsEnabled(false);
     try {
-      const ds = await api(`/api/charts/demo/${encodeURIComponent(bcState.activeChart.id)}`, { method: "POST" });
+      const ds = await api(`/api/charts/demo/${encodeURIComponent(chartSnap.id)}`, { method: "POST" });
+      if (loadRev !== bcState.rev || bcState.activeChart?.id !== chartSnap.id) return;
       applyDataset(ds);
       await renderCurrentChart();
     } catch (err) {
-      toast(`Demo load error: ${err.message}`);
+      if (loadRev === bcState.rev) toast(`Demo load error: ${err.message}`);
     }
   }
 
@@ -536,6 +585,9 @@
     if (file.size > 15 * 1024 * 1024) {
       return toast("File exceeds 15 MB safety limit.");
     }
+    const chartSnap = bcState.activeChart;
+    const prepRev = ++bcState.rev;
+    setExportsEnabled(false);
     const b64 = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
@@ -546,6 +598,7 @@
       reader.onerror = () => reject(new Error("Failed to read file"));
       reader.readAsDataURL(file);
     });
+    if (prepRev !== bcState.rev || bcState.activeChart?.id !== chartSnap.id) return;
     bcState.lastUploadPayload = { filename: file.name, content_b64: b64 };
     $("bc-sheet-row").style.display = "none";
     $("bc-sheet-select").innerHTML = "";
@@ -554,6 +607,9 @@
 
   async function parseStoredUpload(sheetOverride = null, freshUpload = false) {
     if (!bcState.lastUploadPayload || !bcState.activeChart) return;
+    const chartSnap = bcState.activeChart;
+    const loadRev = ++bcState.rev;
+    setExportsEnabled(false);
     try {
       const sheetName = freshUpload
         ? null
@@ -561,7 +617,7 @@
       const ds = await api("/api/charts/parse", {
         method: "POST",
         body: JSON.stringify({
-          chart_id: bcState.activeChart.id,
+          chart_id: chartSnap.id,
           filename: bcState.lastUploadPayload.filename,
           content_b64: bcState.lastUploadPayload.content_b64,
           encoding: $("bc-encoding").value,
@@ -569,11 +625,12 @@
           source_kind: "upload",
         }),
       });
+      if (loadRev !== bcState.rev || bcState.activeChart?.id !== chartSnap.id) return;
       applyDataset(ds);
       await renderCurrentChart();
       toast(`Loaded ${ds.filename} (${ds.rows} × ${ds.cols})`);
     } catch (err) {
-      toast(`Parse error: ${err.message}`);
+      if (loadRev === bcState.rev) toast(`Parse error: ${err.message}`);
     }
   }
 
@@ -581,22 +638,26 @@
     if (!bcState.activeChart) return;
     const raw = $("bc-paste-area").value || "";
     if (!raw.trim()) return toast("Please paste tabular data first.");
+    const chartSnap = bcState.activeChart;
+    const loadRev = ++bcState.rev;
+    setExportsEnabled(false);
     try {
       const ds = await api("/api/charts/parse", {
         method: "POST",
         body: JSON.stringify({
-          chart_id: bcState.activeChart.id,
+          chart_id: chartSnap.id,
           filename: "clipboard_paste.tsv",
           content_text: raw,
           encoding: "utf-8",
           source_kind: "paste",
         }),
       });
+      if (loadRev !== bcState.rev || bcState.activeChart?.id !== chartSnap.id) return;
       applyDataset(ds);
       await renderCurrentChart();
       toast(`Parsed ${ds.rows} × ${ds.cols} from clipboard`);
     } catch (err) {
-      toast(`Paste error: ${err.message}`);
+      if (loadRev === bcState.rev) toast(`Paste error: ${err.message}`);
     }
   }
 
@@ -640,20 +701,24 @@
     const jobId = jobIdOverride || $("bc-job-select").value;
     const artifact = artifactOverride || $("bc-artifact-select").value;
     if (!jobId || !artifact) return toast(t("bc_no_job_artifacts"));
+    const chartSnap = bcState.activeChart;
+    const loadRev = ++bcState.rev;
+    setExportsEnabled(false);
     try {
       const ds = await api("/api/charts/import-job", {
         method: "POST",
         body: JSON.stringify({
           job_id: jobId,
           artifact_name: artifact,
-          chart_id: bcState.activeChart.id,
+          chart_id: chartSnap.id,
         }),
       });
+      if (loadRev !== bcState.rev || bcState.activeChart?.id !== chartSnap.id) return;
       applyDataset(ds);
       await renderCurrentChart();
       toast(`Imported ${artifact} (${ds.rows} × ${ds.cols})`);
     } catch (err) {
-      toast(`Import error: ${err.message}`);
+      if (loadRev === bcState.rev) toast(`Import error: ${err.message}`);
     }
   }
 
@@ -710,6 +775,12 @@
     $("bc-sheet-select").onchange = () => {
       if (bcState.lastUploadPayload) parseStoredUpload($("bc-sheet-select").value);
     };
+    ["bc-opt-palette", "bc-opt-dpi", "bc-opt-title", "bc-opt-xlabel", "bc-opt-ylabel", "bc-opt-width", "bc-opt-height", "bc-opt-fontsize"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("change", markPreviewStale);
+      if (el.tagName === "INPUT") el.addEventListener("input", markPreviewStale);
+    });
   }
 
   function onLangChange() {

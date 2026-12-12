@@ -28,7 +28,12 @@ from scipy import stats
 
 from phytoflow import __version__
 from phytoflow.core.models import JobConfig, ReproducibilityBundle
-from phytoflow.core.preflight import clean_plant_gff_and_extract_transcripts, discover_fastq_samples, load_sample_sheet
+from phytoflow.core.preflight import (
+    check_pe_library_protocol,
+    clean_plant_gff_and_extract_transcripts,
+    discover_fastq_samples,
+    load_sample_sheet,
+)
 from phytoflow.core.report_builder import build_all_plots_and_report
 
 
@@ -353,17 +358,21 @@ def run_differential_expression_python(
     control_group: str,
     treatment_group: str,
 ) -> pd.DataFrame:
-    """DESeq2-inspired median-of-ratios normalization + log-CPM moderated t-test & BH FDR in pure Python."""
+    """DESeq2-inspired median-of-ratios normalization + log-CPM moderated t-test & BH FDR in pure Python.
+
+    Strict statistical guardrails:
+    - Never silently switches misspelled control/treatment group names to arbitrary other groups.
+    - Never fabricates p-values or FDR when either group has fewer than 2 biological replicates.
+    - Leaves untested all-zero / very-low-count genes as NaN rather than backfilling synthetic values.
+    """
+    avail_groups = sorted(set(sample_groups.values()))
     ctrl_cols = [s for s, g in sample_groups.items() if g == control_group and s in counts_df.columns]
     trt_cols = [s for s, g in sample_groups.items() if g == treatment_group and s in counts_df.columns]
     if not ctrl_cols or not trt_cols:
-        groups = sorted(set(sample_groups.values()))
-        if len(groups) >= 2:
-            control_group, treatment_group = groups[0], groups[1]
-            ctrl_cols = [s for s, g in sample_groups.items() if g == control_group and s in counts_df.columns]
-            trt_cols = [s for s, g in sample_groups.items() if g == treatment_group and s in counts_df.columns]
-    if not ctrl_cols or not trt_cols:
-        raise ValueError(f"Could not match samples for groups '{control_group}' vs '{treatment_group}'.")
+        raise ValueError(
+            f"Requested contrast '{treatment_group}' vs '{control_group}' could not be matched in sample sheet / count matrix. "
+            f"Available groups: {avail_groups} (control matched={len(ctrl_cols)}, treatment matched={len(trt_cols)})."
+        )
 
     used_cols = ctrl_cols + trt_cols
     mat = counts_df[used_cols].astype(float).to_numpy()
@@ -389,34 +398,57 @@ def run_differential_expression_python(
 
     norm_mat = mat / size_factors[None, :]
     n_c = len(ctrl_cols)
+    n_t = len(trt_cols)
     c_mat = norm_mat[:, :n_c]
     t_mat = norm_mat[:, n_c:]
 
-    # Empirical-Bayes moderated variance on log2(norm + 1)
-    log_c = np.log2(c_mat + 1.0)
-    log_t = np.log2(t_mat + 1.0)
     mean_c = c_mat.mean(axis=1)
     mean_t = t_mat.mean(axis=1)
     base_mean = norm_mat.mean(axis=1)
     log2fc = np.log2((mean_t + 0.5) / (mean_c + 0.5))
 
-    df_resid = max(1, len(used_cols) - 2)
-    if n_c >= 2 and len(trt_cols) >= 2:
-        var_c = log_c.var(axis=1, ddof=1)
-        var_t = log_t.var(axis=1, ddof=1)
-        pooled_var = ((n_c - 1) * var_c + (len(trt_cols) - 1) * var_t) / df_resid
-    else:
-        pooled_var = np.full(len(genes), 0.25)
+    # Without >= 2 biological replicates in BOTH groups, within-group variance is unidentifiable:
+    # report descriptive fold-change only and leave stat/pvalue/padj strictly NaN!
+    if n_c < 2 or n_t < 2:
+        de_status = np.where(base_mean == 0.0, "all_zero", "no_replicates")
+        res = pd.DataFrame(
+            {
+                "gene_id": genes,
+                "baseMean": np.round(base_mean, 3),
+                "control_mean": np.round(mean_c, 3),
+                "treatment_mean": np.round(mean_t, 3),
+                "log2FoldChange": np.round(log2fc, 4),
+                "stat": np.full(len(genes), np.nan),
+                "pvalue": np.full(len(genes), np.nan),
+                "padj": np.full(len(genes), np.nan),
+                "de_status": de_status,
+            }
+        )
+        return res.sort_values("log2FoldChange", key=lambda s: s.abs(), ascending=False).reset_index(drop=True)
+
+    # Empirical-Bayes moderated variance on log2(norm + 1)
+    log_c = np.log2(c_mat + 1.0)
+    log_t = np.log2(t_mat + 1.0)
+    df_resid = n_c + n_t - 2
+    var_c = log_c.var(axis=1, ddof=1)
+    var_t = log_t.var(axis=1, ddof=1)
+    pooled_var = ((n_c - 1) * var_c + (n_t - 1) * var_t) / df_resid
 
     # Prior variance shrinkage (limma-style empirical Bayes stabilization)
     d0 = 4.0
     s0_sq = float(np.median(pooled_var[pooled_var > 0])) if np.any(pooled_var > 0) else 0.1
     mod_var = (d0 * s0_sq + df_resid * pooled_var) / (d0 + df_resid)
-    se = np.sqrt(np.maximum(mod_var, 1e-8) * (1.0 / n_c + 1.0 / len(trt_cols)))
+    se = np.sqrt(np.maximum(mod_var, 1e-8) * (1.0 / n_c + 1.0 / n_t))
     t_stat = (log_t.mean(axis=1) - log_c.mean(axis=1)) / se
-    pvals = 2.0 * stats.t.sf(np.abs(t_stat), df=df_resid + d0)
-    pvals = np.where(base_mean < 1.0, 1.0, pvals)
-    padj = _bh_adjust(pvals)
+    raw_pvals = 2.0 * stats.t.sf(np.abs(t_stat), df=df_resid + d0)
+
+    tested = base_mean >= 1.0
+    pvals = np.where(tested, raw_pvals, np.nan)
+    stat_out = np.where(tested, np.round(t_stat, 4), np.nan)
+    padj = np.full(len(genes), np.nan, dtype=float)
+    if np.any(tested):
+        padj[tested] = _bh_adjust(pvals[tested])
+    de_status = np.where(base_mean == 0.0, "all_zero", np.where(tested, "ok", "low_count_untested"))
 
     res = pd.DataFrame(
         {
@@ -425,12 +457,13 @@ def run_differential_expression_python(
             "control_mean": np.round(mean_c, 3),
             "treatment_mean": np.round(mean_t, 3),
             "log2FoldChange": np.round(log2fc, 4),
-            "stat": np.round(t_stat, 4),
+            "stat": stat_out,
             "pvalue": pvals,
             "padj": padj,
+            "de_status": de_status,
         }
     )
-    return res.sort_values(["padj", "pvalue"], ascending=[True, True]).reset_index(drop=True)
+    return res.sort_values(["padj", "pvalue"], ascending=[True, True], na_position="last").reset_index(drop=True)
 
 
 def run_hypergeometric_enrichment(
@@ -438,8 +471,12 @@ def run_hypergeometric_enrichment(
     background_genes: List[str],
     annotation_table: Optional[Path],
 ) -> pd.DataFrame:
-    """Exact hypergeometric GO/KEGG enrichment (identical statistical test to clusterProfiler::enricher)."""
-    cols = ["ontology", "term_id", "term_name", "count", "bg_count", "rich_factor", "pvalue", "padj", "genes"]
+    """Exact hypergeometric GO/KEGG enrichment with full-universe BH FDR (including k=0 eligible terms in m)."""
+    cols = [
+        "ontology", "term_id", "term_name", "count", "bg_count",
+        "M", "N", "expected", "fold_enrichment", "rich_factor",
+        "eligible_terms_tested", "pvalue", "padj", "genes",
+    ]
     if not annotation_table or not annotation_table.exists() or not deg_genes:
         return pd.DataFrame(columns=cols)
 
@@ -448,6 +485,7 @@ def run_hypergeometric_enrichment(
     if not deg_set:
         return pd.DataFrame(columns=cols)
 
+    root_terms = {"GO:0008150", "GO:0003674", "GO:0005575"}
     term_genes: Dict[Tuple[str, str, str], set] = defaultdict(set)
     with annotation_table.open("r", encoding="utf-8-sig", errors="replace") as fh:
         header = fh.readline().strip()
@@ -457,40 +495,57 @@ def run_hypergeometric_enrichment(
             if len(parts) < 3:
                 continue
             gid, tid, tname = parts[0], parts[1], parts[2]
+            if tid in root_terms:
+                continue
             ont = parts[3] if len(parts) >= 4 else ("KEGG" if tid.lower().startswith(("ko", "map")) else "GO")
             if gid in bg_set:
                 term_genes[(ont, tid, tname)].add(gid)
 
     M = len(bg_set)
     N = len(deg_set)
-    rows = []
+    min_bg = 5 if M >= 5000 else 1
+    max_bg = 1500 if M >= 5000 else M
+
+    # Evaluate ALL eligible terms (including k == 0 with p = 1.0) so BH denominator m is unbiased!
+    all_rows: List[Dict[str, object]] = []
     for (ont, tid, tname), gset in term_genes.items():
         K = len(gset)
+        if K < min_bg or K > max_bg:
+            continue
         hits = sorted(deg_set & gset)
         k = len(hits)
-        if k == 0:
-            continue
-        pval = float(stats.hypergeom.sf(k - 1, M, K, N))
-        rows.append(
+        pval = float(stats.hypergeom.sf(k - 1, M, K, N)) if k > 0 else 1.0
+        exp = (N * K) / max(1, M)
+        fe = (k / exp) if exp > 0 else 0.0
+        all_rows.append(
             {
                 "ontology": ont,
                 "term_id": tid,
                 "term_name": tname,
                 "count": k,
                 "bg_count": K,
+                "M": M,
+                "N": N,
+                "expected": round(exp, 4),
+                "fold_enrichment": round(fe, 4),
                 "rich_factor": round(k / max(1, K), 4),
+                "eligible_terms_tested": 0,
                 "pvalue": pval,
                 "padj": 1.0,
-                "genes": ";".join(hits[:25]),
+                "genes": ";".join(hits),
             }
         )
 
-    if not rows:
+    if not all_rows:
         return pd.DataFrame(columns=cols)
 
-    df = pd.DataFrame(rows)
-    df["padj"] = _bh_adjust(df["pvalue"].to_numpy())
-    return df.sort_values(["padj", "pvalue", "count"], ascending=[True, True, False]).reset_index(drop=True)
+    df_all = pd.DataFrame(all_rows, columns=cols)
+    df_all["eligible_terms_tested"] = len(df_all)
+    df_all["padj"] = _bh_adjust(df_all["pvalue"].to_numpy(dtype=float))
+    df_hit = df_all[df_all["count"] > 0].copy()
+    if df_hit.empty:
+        return pd.DataFrame(columns=cols)
+    return df_hit.sort_values(["padj", "pvalue", "count"], ascending=[True, True, False]).reset_index(drop=True)
 
 
 def run_local_rnaseq_job(
@@ -553,6 +608,7 @@ def run_local_rnaseq_job(
     on_step("preflight", "completed", 20, "Pre-flight & plant GFF3 cleanup completed")
 
     # Step 2 & 3: QC + Quantification
+    expression_unit = "TPM"
     if config.input_type == "matrix":
         on_step("qc", "skipped", 35, "Skipped FASTQ QC (count matrix input)")
         on_step("quant", "running", 45, "Loading and validating expression matrix")
@@ -560,18 +616,30 @@ def run_local_rnaseq_job(
             raise RuntimeError(f"Count matrix not found: {counts_path}")
         delim = "\t" if "\t" in counts_path.read_text(encoding="utf-8-sig").splitlines()[0] else ","
         counts_df = pd.read_csv(counts_path, sep=delim)
-        counts_df.rename(columns={counts_df.columns[0]: "gene_id"}, inplace=True)
-        tpm_df = compute_tpm_from_counts(counts_df)
+        counts_df = counts_df.rename(columns={counts_df.columns[0]: "gene_id"})
+        # Without gene lengths, normalized values are CPM (never mislabeled as length-normalized TPM!)
+        tpm_df = compute_tpm_from_counts(counts_df, gene_lengths=None)
+        expression_unit = "CPM"
         checksums[counts_path.name] = _sha256_short(counts_path)
-        on_step("quant", "completed", 55, f"Loaded {len(counts_df)} genes across {len(counts_df.columns) - 1} samples")
+        on_step("quant", "completed", 55, f"Loaded {len(counts_df)} genes across {len(counts_df.columns) - 1} samples (CPM)")
     else:
-        on_step("qc", "running", 30, "Running FASTQ quality inspection")
+        on_step("qc", "running", 30, "Running FASTQ quality & library protocol inspection")
         fq_samples = [(s.sample, Path(s.fastq_1), Path(s.fastq_2) if s.fastq_2 else None) for s in samples if s.fastq_1]
         if not fq_samples and fastq_dir:
             discovered, _ = discover_fastq_samples(fastq_dir)
             fq_samples = [
                 (d.sample, Path(d.fastq_1), Path(d.fastq_2) if d.fastq_2 else None) for d in discovered
             ]
+        if not fq_samples:
+            raise RuntimeError("No FASTQ files found for FASTQ quantification.")
+        for s_name, fq1, fq2 in fq_samples[:3]:
+            if fq2 and fq1.exists() and fq2.exists():
+                proto = check_pe_library_protocol(fq1, fq2)
+                if proto["suspicious_3prime"]:
+                    raise RuntimeError(
+                        f"PROTOCOL_3PRIME_MISMATCH on sample '{s_name}': {proto['reason']}. "
+                        "Standard PE alignment is invalid for 3'-tag/UMI/BRB-seq libraries; import UMI-deduplicated counts via Matrix mode."
+                    )
         on_step("qc", "completed", 40, f"Validated {len(fq_samples)} FASTQ sample pairs")
 
         on_step("quant", "running", 48, "Quantifying plant transcripts to gene-level Counts & TPM")
@@ -605,8 +673,8 @@ def run_local_rnaseq_job(
             counts_df = pd.DataFrame(counts_acc).fillna(0).astype(int).reset_index().rename(columns={"index": "gene_id"})
             tpm_df = pd.DataFrame(tpm_acc).fillna(0.0).reset_index().rename(columns={"index": "gene_id"})
             tool_versions["quantifier"] = "kallisto (native)"
-        else:
-            log("[quant] Using built-in exact k-mer demo quantifier (local zero-dependency mode)...")
+        elif config.input_type == "demo":
+            log("[quant] Using built-in exact k-mer demo quantifier (demo mode only)...")
             counts_df, tpm_df, qc_summary = _kmer_quantify_small_fastq(
                 Path(cleaned_meta["transcripts_fa"]),
                 Path(cleaned_meta["tx2gene"]),
@@ -614,15 +682,23 @@ def run_local_rnaseq_job(
             )
             tool_versions["quantifier"] = "phytoflow-kmer-demo"
             commands.append("phytoflow.core.local_engine._kmer_quantify_small_fastq(k=25)")
+        else:
+            raise RuntimeError(
+                f"Local real FASTQ mode requires native '{config.aligner}' on PATH (currently only native 'kallisto' is wired locally). "
+                "Switch to Remote SSH Mode for Salmon / HISAT2+featureCounts, or install kallisto locally; "
+                "PhytoFlow will not silently fall back to the demo k-mer quantifier on real sequencing data."
+            )
         on_step("quant", "completed", 60, f"Quantified {len(counts_df)} genes across {len(fq_samples)} samples")
 
     counts_out = results_dir / "counts_matrix.tsv"
-    tpm_out = results_dir / "tpm_matrix.tsv"
+    expr_filename = "cpm_matrix.tsv" if expression_unit == "CPM" else "tpm_matrix.tsv"
+    tpm_out = results_dir / expr_filename
     counts_df.to_csv(counts_out, sep="\t", index=False)
     tpm_df.to_csv(tpm_out, sep="\t", index=False)
 
     # Step 4: Differential Expression
-    on_step("de", "running", 70, "Running differential expression analysis")
+    on_step("de", "running", 70, "Running Python Empirical-Bayes moderated t-test differential expression")
+    tool_versions["de_engine_executed"] = "python_eb_moderated_t"
     deg_df = run_differential_expression_python(
         counts_df,
         sample_groups=sample_groups,
@@ -631,29 +707,40 @@ def run_local_rnaseq_job(
     )
     deg_out = results_dir / "deg_results.tsv"
     deg_df.to_csv(deg_out, sep="\t", index=False)
-    sig_up = deg_df[(deg_df["padj"] < config.padj_threshold) & (deg_df["log2FoldChange"] >= config.log2fc_threshold)]
-    sig_down = deg_df[(deg_df["padj"] < config.padj_threshold) & (deg_df["log2FoldChange"] <= -config.log2fc_threshold)]
+    valid_de = deg_df["padj"].notna() & deg_df["log2FoldChange"].notna()
+    sig_up = deg_df[valid_de & (deg_df["padj"] < config.padj_threshold) & (deg_df["log2FoldChange"] >= config.log2fc_threshold)]
+    sig_down = deg_df[valid_de & (deg_df["padj"] < config.padj_threshold) & (deg_df["log2FoldChange"] <= -config.log2fc_threshold)]
     sig_genes = pd.concat([sig_up, sig_down])["gene_id"].astype(str).tolist()
-    log(f"[de] Identified {len(sig_up)} upregulated and {len(sig_down)} downregulated genes.")
-    on_step("de", "completed", 80, f"DEGs: {len(sig_up)} Up / {len(sig_down)} Down")
+    if deg_df["padj"].isna().all():
+        log("[de] Insufficient biological replicates (<2 per group): computed descriptive log2FoldChange only; significance testing disabled.")
+        on_step("de", "completed", 80, "Descriptive log2FC only (no biological replicates; significance disabled)")
+    else:
+        log(f"[de] Identified {len(sig_up)} upregulated and {len(sig_down)} downregulated genes.")
+        on_step("de", "completed", 80, f"DEGs: {len(sig_up)} Up / {len(sig_down)} Down")
 
     # Step 5: Functional Enrichment (Non-model plant GO/KEGG)
-    on_step("enrich", "running", 86, "Running non-model plant GO/KEGG hypergeometric enrichment")
-    enrich_df = run_hypergeometric_enrichment(
-        deg_genes=sig_genes,
-        background_genes=counts_df["gene_id"].astype(str).tolist(),
-        annotation_table=annot_table,
-    )
     enrich_out = results_dir / "enrichment_results.tsv"
-    enrich_df.to_csv(enrich_out, sep="\t", index=False)
-    if annot_table and annot_table.exists():
-        checksums[annot_table.name] = _sha256_short(annot_table)
-    log(f"[enrich] Found {len(enrich_df)} enriched GO/KEGG terms ({int((enrich_df['padj'] < 0.05).sum()) if len(enrich_df) else 0} FDR < 0.05).")
-    on_step("enrich", "completed", 92, f"Enriched terms: {len(enrich_df)}")
+    if deg_df["padj"].isna().all():
+        enrich_df = run_hypergeometric_enrichment([], [], None)
+        enrich_df.to_csv(enrich_out, sep="\t", index=False)
+        on_step("enrich", "skipped", 92, "Skipped GO/KEGG enrichment (no statistical significance without replicates)")
+    else:
+        on_step("enrich", "running", 86, "Running non-model plant GO/KEGG hypergeometric enrichment (full-universe BH)")
+        enrich_df = run_hypergeometric_enrichment(
+            deg_genes=sig_genes,
+            background_genes=counts_df["gene_id"].astype(str).tolist(),
+            annotation_table=annot_table,
+        )
+        enrich_df.to_csv(enrich_out, sep="\t", index=False)
+        if annot_table and annot_table.exists():
+            checksums[annot_table.name] = _sha256_short(annot_table)
+        log(f"[enrich] Found {len(enrich_df)} hit GO/KEGG terms ({int((enrich_df['padj'] < 0.05).sum()) if len(enrich_df) else 0} FDR < 0.05).")
+        on_step("enrich", "completed", 92, f"Enriched terms: {len(enrich_df)}")
 
     # Step 6: Publication Plots, Bilingual HTML Report & Reproducibility Bundle
     on_step("report", "running", 95, "Rendering publication-grade SVG/PNG plots and bilingual HTML report")
     bundle = ReproducibilityBundle(
+        app_version=__version__,
         job_id=job_id,
         execution_mode=config.execution_mode,
         platform_info={
@@ -663,10 +750,10 @@ def run_local_rnaseq_job(
         },
         tool_versions=tool_versions,
         input_checksums=checksums,
-        parameters=config.model_dump(),
+        parameters={**config.model_dump(), "expression_unit": expression_unit, "annotation_table_resolved": str(annot_table) if annot_table else ""},
         commands=commands,
         citations=[
-            "PhytoFlow v0.1.0 (MIT License) — Cross-platform plant multi-omics desktop workbench",
+            f"PhytoFlow v{__version__} (MIT License) — Cross-platform plant multi-omics desktop workbench",
             "Love et al. (2014) Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. Genome Biology.",
             "Bray et al. (2016) Near-optimal probabilistic RNA-seq quantification (Kallisto). Nature Biotechnology.",
             "Patro et al. (2017) Salmon provides fast and bias-aware quantification of transcript expression. Nature Methods.",
@@ -699,10 +786,11 @@ def run_local_rnaseq_job(
     )
     on_step("report", "completed", 100, "Interactive HTML report and vector figures ready")
 
+    expr_key = "cpm_matrix" if expression_unit == "CPM" else "tpm_matrix"
     return {
         "outputs": {
             "counts_matrix": str(counts_out),
-            "tpm_matrix": str(tpm_out),
+            expr_key: str(tpm_out),
             "deg_results": str(deg_out),
             "enrichment_results": str(enrich_out),
             "report_html": report_info["report_html"],
@@ -715,5 +803,6 @@ def run_local_rnaseq_job(
             "up_genes": int(len(sig_up)),
             "down_genes": int(len(sig_down)),
             "enriched_terms_fdr05": int((enrich_df["padj"] < 0.05).sum()) if len(enrich_df) else 0,
+            "expression_unit": expression_unit,
         },
     }

@@ -88,6 +88,12 @@ PLANT_CIS_LIBRARY: List[Tuple[str, str, str, str]] = [
     ("CAT-box", "Development", "Meristem expression", r"GCCACT"),
 ]
 
+# Reverse-complement motif pairs that map to the same physical DNA locus on opposite strands
+CIS_CANONICAL_MAP: Dict[str, str] = {
+    "CGTCA-motif": "MeJA_CGTCA_TGACG",
+    "TGACG-motif": "MeJA_CGTCA_TGACG",
+}
+
 
 def translate_cds(cds_seq: str) -> str:
     """Translate a DNA CDS string into protein sequence (stops at terminal stop codon)."""
@@ -209,6 +215,7 @@ def extract_plant_proteome_and_structures(
     tx_cds: Dict[str, List[Tuple[str, int, int, str, int]]] = defaultdict(list)
     tx_exons: Dict[str, List[Tuple[int, int]]] = defaultdict(list)
     gene_coords: Dict[str, Tuple[str, int, int, str]] = {}
+    gene_symbols: Dict[str, str] = {}
 
     with _open_maybe_gz(gff_path) as fh:
         for raw in fh:
@@ -235,6 +242,9 @@ def extract_plant_proteome_and_structures(
                 if raw_gid:
                     gid = _normalize_plant_gene_id(raw_gid, attrs)
                     gene_coords[gid] = (chrom, start, end, strand)
+                    sym = (attrs.get("gene") or attrs.get("Name") or "").strip()
+                    if sym and sym != gid and not sym.startswith("gene-") and not sym.startswith("gene:"):
+                        gene_symbols[gid] = sym
             elif ftype in ("mrna", "transcript", "lnc_rna", "ncrna", "primary_transcript"):
                 tid = attrs.get("ID") or attrs.get("transcript_id")
                 raw_gid = attrs.get("Parent") or attrs.get("gene_id") or attrs.get("locus_tag") or tid
@@ -242,6 +252,9 @@ def extract_plant_proteome_and_structures(
                     gid = _normalize_plant_gene_id(raw_gid, attrs)
                     tx_to_gene[tid] = gid
                     gene_coords.setdefault(gid, (chrom, start, end, strand))
+                    sym = (attrs.get("gene") or "").strip()
+                    if sym and sym != gid and gid not in gene_symbols:
+                        gene_symbols[gid] = sym
             elif ftype == "exon":
                 parent = attrs.get("Parent") or attrs.get("transcript_id")
                 if parent:
@@ -285,6 +298,7 @@ def extract_plant_proteome_and_structures(
             exon_intervals = sorted(tx_exons.get(tid, cds_intervals))
             best_by_gene[gid] = {
                 "gene_id": gid,
+                "official_symbol": gene_symbols.get(gid, ""),
                 "tx_id": tid,
                 "chrom": g_chrom,
                 "start": g_start,
@@ -331,7 +345,7 @@ def extract_plant_proteome_and_structures(
 
 
 def scan_plant_cis_elements(promoters: Dict[str, str]) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Scan upstream plant promoter sequences offline against curated 20-element PLANT_CIS_LIBRARY."""
+    """Scan upstream plant promoter sequences offline against curated 20-element PLANT_CIS_LIBRARY (in silico predicted)."""
     compiled = [(name, cat, role, re.compile(pat, re.IGNORECASE)) for name, cat, role, pat in PLANT_CIS_LIBRARY]
     hits_rows: List[Dict[str, Any]] = []
     matrix_rows: List[Dict[str, Any]] = []
@@ -340,8 +354,9 @@ def scan_plant_cis_elements(promoters: Dict[str, str]) -> Tuple[pd.DataFrame, pd
         seq_u = seq.upper()
         rc_u = _revcomp(seq_u)
         L = len(seq_u)
-        counts: Dict[str, Any] = {"gene_id": gid}
+        counts: Dict[str, Any] = {"gene_id": gid, "scanned_bp": L}
         for name, cat, role, rx in compiled:
+            canon = CIS_CANONICAL_MAP.get(name, name)
             seen_pos = set()
             for strand, s_txt in (("+", seq_u), ("-", rc_u)):
                 for m in rx.finditer(s_txt):
@@ -353,19 +368,58 @@ def scan_plant_cis_elements(promoters: Dict[str, str]) -> Tuple[pd.DataFrame, pd
                             {
                                 "gene_id": gid,
                                 "element": name,
+                                "canonical_motif": canon,
                                 "category": cat,
                                 "role": role,
                                 "position_bp": pos - L,
                                 "strand": strand,
                                 "matched_seq": m.group(0),
+                                "scanned_bp": L,
+                                "evidence_type": "in_silico_predicted_motif",
                             }
                         )
             counts[name] = len(seen_pos)
         matrix_rows.append(counts)
 
-    hits_df = pd.DataFrame(hits_rows)
-    summary_df = pd.DataFrame(matrix_rows)
+    hit_cols = [
+        "gene_id", "element", "canonical_motif", "category", "role",
+        "position_bp", "strand", "matched_seq", "scanned_bp", "evidence_type",
+    ]
+    sum_cols = ["gene_id", "scanned_bp"] + [name for name, _, _, _ in PLANT_CIS_LIBRARY]
+    hits_df = pd.DataFrame(hits_rows, columns=hit_cols) if hits_rows else pd.DataFrame(columns=hit_cols)
+    summary_df = pd.DataFrame(matrix_rows, columns=sum_cols) if matrix_rows else pd.DataFrame(columns=sum_cols)
     return summary_df, hits_df
+
+
+def deduplicate_cis_canonical_sites(hits_df: pd.DataFrame) -> pd.DataFrame:
+    """Collapse reverse-complement motif label pairs (e.g. CGTCA-motif / TGACG-motif) sharing one physical locus."""
+    cols = [
+        "gene_id", "canonical_motif", "category", "role", "position_bp",
+        "matched_elements", "strands", "matched_seqs", "scanned_bp", "evidence_type",
+    ]
+    if hits_df.empty:
+        return pd.DataFrame(columns=cols)
+    df = hits_df.copy()
+    if "canonical_motif" not in df.columns:
+        df["canonical_motif"] = df["element"].map(lambda x: CIS_CANONICAL_MAP.get(str(x), str(x)))
+    if "scanned_bp" not in df.columns:
+        df["scanned_bp"] = 0
+    if "evidence_type" not in df.columns:
+        df["evidence_type"] = "in_silico_predicted_motif"
+
+    grouped = (
+        df.groupby(["gene_id", "canonical_motif", "position_bp"], as_index=False, sort=True)
+        .agg(
+            category=("category", "first"),
+            role=("role", "first"),
+            matched_elements=("element", lambda s: ";".join(sorted(set(map(str, s))))),
+            strands=("strand", lambda s: ";".join(sorted(set(map(str, s))))),
+            matched_seqs=("matched_seq", lambda s: ";".join(sorted(set(map(str, s))))),
+            scanned_bp=("scanned_bp", "first"),
+            evidence_type=("evidence_type", "first"),
+        )
+    )
+    return grouped[cols]
 
 
 def discover_conserved_motifs(
@@ -476,6 +530,8 @@ def discover_conserved_motifs(
 
 
 # Precompute Nei-Gojobori (1986) synonymous site counts & pathway differences for all 61 sense codons
+# Stop-codon point mutations are excluded from each codon position's denominator per Nei & Gojobori (1986) Eq. 1
+# and KaKs_Calculator 2.0 (-m NG), eliminating systematic downward Ka/Ks bias on Tyr/Cys/Arg/Leu-rich sequences.
 def _precompute_ng86() -> Tuple[Dict[str, float], Dict[Tuple[str, str], Tuple[float, float]]]:
     sense = [c for c, a in CODON_TABLE.items() if a != "*"]
     s_sites: Dict[str, float] = {}
@@ -483,12 +539,21 @@ def _precompute_ng86() -> Tuple[Dict[str, float], Dict[Tuple[str, str], Tuple[fl
         syn = 0.0
         aa = CODON_TABLE[c]
         for pos in range(3):
+            syn_c = 0
+            non_c = 0
             for b in "ACGT":
                 if b == c[pos]:
                     continue
-                mut = c[:pos] + b + c[pos + 1 :]
-                if CODON_TABLE[mut] == aa:
-                    syn += 1.0 / 3.0
+                mut_aa = CODON_TABLE[c[:pos] + b + c[pos + 1 :]]
+                if mut_aa == "*":
+                    continue
+                if mut_aa == aa:
+                    syn_c += 1
+                else:
+                    non_c += 1
+            denom = syn_c + non_c
+            if denom > 0:
+                syn += syn_c / denom
         s_sites[c] = syn
 
     pair_diff: Dict[Tuple[str, str], Tuple[float, float]] = {}
@@ -537,16 +602,17 @@ def _precompute_ng86() -> Tuple[Dict[str, float], Dict[Tuple[str, str], Tuple[fl
 _NG_S_SITES, _NG_PAIR_DIFF = _precompute_ng86()
 
 
-def compute_nei_gojobori_kaks(
-    aligned_prot1: str, aligned_prot2: str, cds1: str, cds2: str
-) -> Tuple[Optional[float], Optional[float], Optional[float]]:
-    """Exact Nei-Gojobori (1986) Ka, Ks, Ka/Ks from protein alignment back-translated to codons.
-
-    Returns None (NaN in tables) whenever aligned codon sites are insufficient (S < 5 or N < 10),
-    Jukes-Cantor distance saturates (p >= 0.74), or Ks <= 1e-4, avoiding spurious Ka/Ks = 0 artifacts.
-    """
+def compute_nei_gojobori_kaks_detailed(
+    aligned_prot1: str,
+    aligned_prot2: str,
+    cds1: str,
+    cds2: str,
+    max_reliable_ks: float = 2.0,
+) -> Dict[str, Any]:
+    """Exact Nei-Gojobori (1986) Ka, Ks, Ka/Ks with full-precision intermediates & explicit status diagnostics."""
     i1 = i2 = 0
     S = N = Sd = Nd = 0.0
+    valid_codons = 0
     for a1, a2 in zip(aligned_prot1, aligned_prot2):
         c1 = cds1[i1 * 3 : (i1 + 1) * 3].upper() if a1 != "-" else "---"
         c2 = cds2[i2 * 3 : (i2 + 1) * 3].upper() if a2 != "-" else "---"
@@ -555,6 +621,7 @@ def compute_nei_gojobori_kaks(
         if a2 != "-":
             i2 += 1
         if c1 in _NG_S_SITES and c2 in _NG_S_SITES:
+            valid_codons += 1
             s_avg = 0.5 * (_NG_S_SITES[c1] + _NG_S_SITES[c2])
             S += s_avg
             N += 3.0 - s_avg
@@ -562,15 +629,57 @@ def compute_nei_gojobori_kaks(
             Sd += sd
             Nd += nd
 
+    base = {
+        "valid_codons": valid_codons,
+        "S": round(S, 4),
+        "N": round(N, 4),
+        "Sd": round(Sd, 4),
+        "Nd": round(Nd, 4),
+        "Ka": None,
+        "Ks": None,
+        "Ka_Ks": None,
+        "status": "ok",
+    }
     if S < 5 or N < 10:
-        return None, None, None
+        base["status"] = "insufficient_sites"
+        return base
+
     raw_ps = Sd / S
     raw_pn = Nd / N
-    ks = round(-0.75 * math.log(1.0 - (4.0 / 3.0) * raw_ps), 4) if raw_ps < 0.74 else None
-    ka = round(-0.75 * math.log(1.0 - (4.0 / 3.0) * raw_pn), 4) if raw_pn < 0.74 else None
-    if ka is None or ks is None or ks <= 1e-4:
-        return ka, ks, None
-    return ka, ks, round(ka / ks, 4)
+    raw_ks = (-0.75 * math.log(1.0 - (4.0 / 3.0) * raw_ps)) if raw_ps < 0.74 else None
+    raw_ka = (-0.75 * math.log(1.0 - (4.0 / 3.0) * raw_pn)) if raw_pn < 0.74 else None
+    base["Ka"] = round(raw_ka, 6) if raw_ka is not None else None
+    base["Ks"] = round(raw_ks, 6) if raw_ks is not None else None
+
+    if raw_ks is None:
+        base["status"] = "jc_saturated_ks"
+        return base
+    if raw_ka is None:
+        base["status"] = "jc_saturated_ka"
+        return base
+    if raw_ks <= 1e-4:
+        base["status"] = "ks_near_zero"
+        return base
+    if raw_ks > max_reliable_ks:
+        base["status"] = "saturated_ks_gt2"
+        return base
+
+    # Compute ratio using full-precision unrounded Ka & Ks
+    base["Ka_Ks"] = round(raw_ka / raw_ks, 6)
+    base["status"] = "ok"
+    return base
+
+
+def compute_nei_gojobori_kaks(
+    aligned_prot1: str, aligned_prot2: str, cds1: str, cds2: str
+) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+    """Exact Nei-Gojobori (1986) Ka, Ks, Ka/Ks from protein alignment back-translated to codons.
+
+    Returns None whenever aligned codon sites are insufficient (S < 5 or N < 10),
+    Jukes-Cantor distance saturates (p >= 0.74), Ks > 2.0, or Ks <= 1e-4.
+    """
+    res = compute_nei_gojobori_kaks_detailed(aligned_prot1, aligned_prot2, cds1, cds2)
+    return res["Ka"], res["Ks"], res["Ka_Ks"]
 
 
 def classify_duplication_mode(
@@ -595,7 +704,8 @@ def analyze_duplications_and_kaks(
     """Identify paralogous pairs (nearest neighbors in MSA), classify distance mode, and compute Nei-Gojobori Ka/Ks."""
     cols = [
         "gene_1", "name_1", "gene_2", "name_2", "identity_pct",
-        "duplication_type", "Ka", "Ks", "Ka_Ks", "selection",
+        "duplication_type", "valid_codons", "S", "N", "Sd", "Nd",
+        "Ka", "Ks", "Ka_Ks", "status", "ratio_note",
     ]
     ids = [g for g in members_df["gene_id"].tolist() if g in aligned_proteins and g in cds_seqs]
     if len(ids) < 2:
@@ -635,29 +745,37 @@ def analyze_duplications_and_kaks(
             dup_type = classify_duplication_mode(
                 str(m1["chrom"]), int(m1["start"]), str(m2["chrom"]), int(m2["start"]), tandem_max_bp=tandem_max_bp
             )
-            ka, ks, ratio = compute_nei_gojobori_kaks(
+            det = compute_nei_gojobori_kaks_detailed(
                 aligned_proteins[g1], aligned_proteins[g2], cds_seqs[g1], cds_seqs[g2]
             )
+            ratio = det["Ka_Ks"]
+            status = det["status"]
             if ratio is None:
-                sel = "Undetermined (Ks=0 / saturated / insufficient sites)"
+                note = f"Undetermined ({status})"
             elif ratio < 1.0:
-                sel = "Purifying (Ka/Ks < 1)"
+                note = "Ka/Ks < 1 (descriptive point estimate; no statistical selection test)"
             elif ratio > 1.0:
-                sel = "Positive (Ka/Ks > 1)"
+                note = "Ka/Ks > 1 (descriptive point estimate; no statistical selection test)"
             else:
-                sel = "Neutral (Ka/Ks = 1)"
+                note = "Ka/Ks = 1 (descriptive point estimate)"
             rows.append(
                 {
                     "gene_1": g1,
-                    "name_1": m1.get("family_name", g1),
+                    "name_1": m1.get("project_id") or m1.get("family_name", g1),
                     "gene_2": g2,
-                    "name_2": m2.get("family_name", g2),
+                    "name_2": m2.get("project_id") or m2.get("family_name", g2),
                     "identity_pct": round(best_ident, 2),
                     "duplication_type": dup_type,
-                    "Ka": ka,
-                    "Ks": ks,
+                    "valid_codons": det["valid_codons"],
+                    "S": det["S"],
+                    "N": det["N"],
+                    "Sd": det["Sd"],
+                    "Nd": det["Nd"],
+                    "Ka": det["Ka"],
+                    "Ks": det["Ks"],
                     "Ka_Ks": ratio,
-                    "selection": sel,
+                    "status": status,
+                    "ratio_note": note,
                 }
             )
 

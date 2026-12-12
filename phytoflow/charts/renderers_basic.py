@@ -155,11 +155,23 @@ def render_stacked_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
     work = pd.DataFrame({"x": df[x_col].astype(str), "s": df[s_col].astype(str), "y": numeric_series(df, y_col)}).dropna(subset=["y"])
     if work.empty:
         raise ValueError("No valid numeric values for stacked bar plot.")
+    if normalize and bool((work["y"] < 0).any()):
+        raise ValueError("100% normalized stacked bar requires non-negative values.")
     piv = work.pivot_table(index="x", columns="s", values="y", aggfunc="sum", fill_value=0.0)
-    # Preserve input order of categories
+    # Preserve input order of categories; collapse subgroups beyond 12 into 'Other' BEFORE 100% normalization!
     x_order = [c for c in dict.fromkeys(work["x"].tolist()) if c in piv.index][:25]
-    s_order = [c for c in dict.fromkeys(work["s"].tolist()) if c in piv.columns][:12]
-    piv = piv.loc[x_order, s_order]
+    all_subs = [c for c in dict.fromkeys(work["s"].tolist()) if c in piv.columns]
+    piv = piv.loc[x_order, all_subs]
+    if len(all_subs) > 12:
+        top_subs = all_subs[:12]
+        rest_subs = all_subs[12:]
+        other_name = "Other" if "Other" not in top_subs else "Other_grouped"
+        piv_out = piv[top_subs].copy()
+        piv_out[other_name] = piv[rest_subs].sum(axis=1)
+        piv = piv_out
+        s_order = top_subs + [other_name]
+    else:
+        s_order = all_subs
     if normalize:
         row_sums = piv.sum(axis=1).replace(0, np.nan)
         piv = piv.div(row_sums, axis=0).fillna(0.0) * 100.0
@@ -303,17 +315,18 @@ def render_hist_kde(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str
     if work.empty:
         raise ValueError("No valid numeric observations for histogram.")
 
-    grps = list(dict.fromkeys(work["g"].tolist()))[:8]
+    grps = list(dict.fromkeys(work["g"].tolist()))
     colors = get_palette(str(opts.get("palette", "nature")), len(grps))
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.2)), float(opts.get("height", 4.6))))
     lo, hi = float(work["v"].min()), float(work["v"].max())
     xs = np.linspace(lo, hi, 260) if hi > lo else np.array([lo])
+    bin_edges = np.linspace(lo, hi, bins + 1) if hi > lo else np.array([lo - 0.5, lo + 0.5])
 
     for gi, grp in enumerate(grps):
         vals = work[work["g"] == grp]["v"].to_numpy(dtype=float)
         if len(vals) == 0:
             continue
-        ax.hist(vals, bins=bins, density=show_kde, alpha=0.40, color=colors[gi], edgecolor="white", lw=0.6, label=f"{grp} (n={len(vals)})")
+        ax.hist(vals, bins=bin_edges, density=show_kde, alpha=0.40, color=colors[gi], edgecolor="white", lw=0.6, label=f"{grp} (n={len(vals)})")
         if show_kde and len(vals) >= 3 and np.std(vals) > 1e-9:
             kde = stats.gaussian_kde(vals)
             ax.plot(xs, kde(xs), color=colors[gi], lw=2.0)
@@ -505,7 +518,7 @@ def render_scatter_reg(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
     if len(work) < 2:
         raise ValueError("Scatter plot requires at least 2 valid numeric (X, Y) pairs.")
 
-    grps = list(dict.fromkeys(work["g"].tolist()))[:10]
+    grps = list(dict.fromkeys(work["g"].tolist()))
     colors = get_palette(str(opts.get("palette", "nature")), len(grps))
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.0)), float(opts.get("height", 5.0))))
 
@@ -515,10 +528,15 @@ def render_scatter_reg(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
 
     xv = work["x"].to_numpy(dtype=float)
     yv = work["y"].to_numpy(dtype=float)
-    r_val, p_val = stats.pearsonr(xv, yv)
-    rho_val, _ = stats.spearmanr(xv, yv)
+    has_var = np.std(xv) > 1e-12 and np.std(yv) > 1e-12
+    if has_var:
+        r_val, p_pearson = stats.pearsonr(xv, yv)
+        rho_val, p_spearman = stats.spearmanr(xv, yv)
+    else:
+        r_val, p_pearson = float("nan"), float("nan")
+        rho_val, p_spearman = float("nan"), float("nan")
 
-    if bool(opts.get("show_reg", True)) and np.std(xv) > 1e-9:
+    if bool(opts.get("show_reg", True)) and has_var:
         res = stats.linregress(xv, yv)
         x_line = np.linspace(float(np.min(xv)), float(np.max(xv)), 160)
         y_line = res.intercept + res.slope * x_line
@@ -537,9 +555,18 @@ def render_scatter_reg(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         hi = max(float(np.max(xv)), float(np.max(yv)))
         ax.plot([lo, hi], [lo, hi], ls="--", color="#64748B", lw=1.0)
 
+    if has_var:
+        stat_txt = (
+            f"n = {len(work)}\n"
+            f"Pearson r = {r_val:.4f} (R² = {r_val**2:.4f}, P = {p_pearson:.2e})\n"
+            f"Spearman ρ = {rho_val:.4f} (P = {p_spearman:.2e})"
+        )
+    else:
+        stat_txt = f"n = {len(work)}\nConstant variable: correlation undefined"
+
     ax.text(
         0.04, 0.95,
-        f"n = {len(work)}\nPearson r = {r_val:.4f} (R² = {r_val**2:.4f})\nSpearman ρ = {rho_val:.4f}, P = {p_val:.2e}",
+        stat_txt,
         transform=ax.transAxes, va="top", ha="left", fontsize=8.3,
         bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#CBD5E1", alpha=0.92),
     )
@@ -555,7 +582,14 @@ def render_scatter_reg(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         ax.legend(title=g_col, loc="lower right")
     style_axes(ax, "both")
     fig.tight_layout()
-    return fig, {"n": len(work), "pearson_r": round(float(r_val), 5), "p_value": float(p_val)}
+    return fig, {
+        "n": len(work),
+        "pearson_r": round(float(r_val), 5) if np.isfinite(r_val) else None,
+        "pearson_p": float(p_pearson) if np.isfinite(p_pearson) else None,
+        "spearman_rho": round(float(rho_val), 5) if np.isfinite(rho_val) else None,
+        "spearman_p": float(p_spearman) if np.isfinite(p_spearman) else None,
+        "p_value": float(p_pearson) if np.isfinite(p_pearson) else None,
+    }
 
 
 def render_line_area(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
@@ -610,7 +644,9 @@ def render_line_area(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     return fig, {"n_series": len(grps), "n_points": len(x_order)}
 
 
-def _extract_ordination_matrix(df: pd.DataFrame, mapping: Dict[str, object]) -> Tuple[List[str], List[str], np.ndarray]:
+def _extract_ordination_matrix(
+    df: pd.DataFrame, mapping: Dict[str, object], max_rows: int = 50_000
+) -> Tuple[List[str], List[str], np.ndarray, int]:
     s_col = str(mapping["sample"])
     g_col = str(mapping.get("group") or "")
     feat_cols = _as_list(mapping.get("features"))
@@ -618,17 +654,25 @@ def _extract_ordination_matrix(df: pd.DataFrame, mapping: Dict[str, object]) -> 
         feat_cols = [c for c in df.columns if c not in (s_col, g_col) and numeric_series(df, c).notna().mean() >= 0.8]
     if len(feat_cols) < 2:
         raise ValueError("Ordination requires at least 2 numeric feature columns.")
-    sub = df.head(500).copy()
-    X = np.column_stack([numeric_series(sub, c).fillna(0.0).to_numpy(dtype=float) for c in feat_cols])
-    samples = sub[s_col].astype(str).tolist()
-    groups = sub[g_col].astype(str).tolist() if (g_col and g_col in sub.columns) else ["All"] * len(samples)
-    if X.shape[0] < 3:
-        raise ValueError("Ordination requires at least 3 samples (rows).")
-    return samples, groups, X
+    n_input = int(len(df))
+    if n_input > max_rows:
+        raise ValueError(
+            f"Ordination input has {n_input:,} rows exceeding the {max_rows:,}-row memory guardrail. "
+            "Pre-filter or subsample explicitly before plotting."
+        )
+    num_df = pd.DataFrame({c: numeric_series(df, c) for c in feat_cols})
+    valid_mask = num_df.notna().all(axis=1)
+    if int(valid_mask.sum()) < 3:
+        raise ValueError("Ordination requires at least 3 complete numeric samples (rows without missing values).")
+    sub_df = df.loc[valid_mask]
+    X = num_df.loc[valid_mask].to_numpy(dtype=float)
+    samples = sub_df[s_col].astype(str).tolist()
+    groups = sub_df[g_col].astype(str).tolist() if (g_col and g_col in sub_df.columns) else ["All"] * len(samples)
+    return samples, groups, X, n_input
 
 
 def render_pca_score(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
-    samples, groups, X = _extract_ordination_matrix(df, mapping)
+    samples, groups, X, n_input = _extract_ordination_matrix(df, mapping)
     X_c = X - np.mean(X, axis=0, keepdims=True)
     if bool(opts.get("scale", True)):
         sd = np.std(X_c, axis=0, ddof=0, keepdims=True)
@@ -639,19 +683,23 @@ def render_pca_score(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     var = (S**2) / max(1e-12, float(np.sum(S**2))) * 100.0
     pc1_v, pc2_v = float(var[0]), float(var[1]) if len(var) > 1 else 0.0
 
-    grps = list(dict.fromkeys(groups))[:10]
+    # Render ALL groups so plotted point count ALWAYS equals fitted sample count
+    grps = list(dict.fromkeys(groups))
     colors = get_palette(str(opts.get("palette", "nature")), len(grps))
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.0)), float(opts.get("height", 5.2))))
     ax.axhline(0, color="#CBD5E1", ls="--", lw=0.9)
     ax.axvline(0, color="#CBD5E1", ls="--", lw=0.9)
 
     label_pts = []
+    n_visible = 0
+    ellipse_r = float(np.sqrt(stats.chi2.ppf(0.95, df=2)))
     for gi, grp in enumerate(grps):
         mask = np.array([g == grp for g in groups])
         px, py = scores[mask, 0], scores[mask, 1]
-        ax.scatter(px, py, s=54, color=colors[gi], edgecolors="white", lw=0.8, alpha=0.92, label=f"{grp} (n={int(mask.sum())})", zorder=4)
+        n_visible += int(mask.sum())
+        ax.scatter(px, py, s=54 if len(samples) <= 200 else 28, color=colors[gi], edgecolors="white", lw=0.7, alpha=0.90, label=f"{grp} (n={int(mask.sum())})", zorder=4)
         if bool(opts.get("ellipse", True)) and mask.sum() >= 3:
-            draw_confidence_ellipse(ax, px, py, colors[gi], n_std=2.0)
+            draw_confidence_ellipse(ax, px, py, colors[gi], confidence=0.95)
         for s_name, x1, y1 in zip([samples[i] for i in np.where(mask)[0]], px, py):
             label_pts.append((float(x1), float(y1), s_name, colors[gi]))
 
@@ -662,19 +710,35 @@ def render_pca_score(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     ax.set_ylabel(str(opts.get("ylabel") or f"PC2 ({pc2_v:.1f}%)"))
     ax.set_title(str(opts.get("title") or "Principal Component Analysis (PCA)"), pad=12)
     if len(grps) > 1:
-        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0))
+        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=7.8 if len(grps) > 10 else 8.5)
     style_axes(ax, "both")
     fig.tight_layout()
-    return fig, {"n_samples": len(samples), "pc1_pct": round(pc1_v, 2), "pc2_pct": round(pc2_v, 2)}
+    return fig, {
+        "n_input": n_input,
+        "n_samples": len(samples),
+        "n_visible": n_visible,
+        "n_groups": len(grps),
+        "pc1_pct": round(pc1_v, 2),
+        "pc2_pct": round(pc2_v, 2),
+        "ellipse_radius_95": round(ellipse_r, 4),
+    }
 
 
 def render_pcoa_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
-    samples, groups, X = _extract_ordination_matrix(df, mapping)
+    samples, groups, X, n_input = _extract_ordination_matrix(df, mapping, max_rows=3_000)
     metric = str(opts.get("metric", "braycurtis"))
     if metric == "braycurtis" and np.any(X < 0):
-        X = X - np.min(X) + 1e-6
-    dist_mat = squareform(pdist(X, metric=metric))
-    dist_mat = np.nan_to_num(dist_mat, nan=0.0, posinf=0.0, neginf=0.0)
+        raise ValueError(
+            "Bray-Curtis distance requires non-negative values (detected negative entries). "
+            "Select Euclidean or Correlation distance instead of silently shifting data."
+        )
+    dist_vec = pdist(X, metric=metric)
+    if not np.all(np.isfinite(dist_vec)):
+        raise ValueError(
+            f"Undefined (NaN/Inf) pairwise '{metric}' distances detected (e.g., all-zero samples for Bray-Curtis or constant samples for Correlation). "
+            "Remove empty/constant rows or select Euclidean distance."
+        )
+    dist_mat = squareform(dist_vec)
 
     # Classical Multidimensional Scaling (PCoA) via double-centering
     n = dist_mat.shape[0]
@@ -685,23 +749,28 @@ def render_pcoa_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     order = np.argsort(eigvals)[::-1]
     eigvals, eigvecs = eigvals[order], eigvecs[:, order]
     pos_vals = np.maximum(eigvals, 0.0)
-    tot = max(1e-12, float(np.sum(pos_vals)))
+    neg_sum = float(np.sum(np.abs(eigvals[eigvals < 0.0])))
+    pos_sum = float(np.sum(pos_vals))
+    neg_eig_fraction = round(neg_sum / max(1e-12, pos_sum + neg_sum), 4)
+    tot = max(1e-12, pos_sum)
     coords = eigvecs[:, :2] * np.sqrt(np.maximum(eigvals[:2], 1e-12))
     v1, v2 = float(pos_vals[0] / tot * 100.0), float(pos_vals[1] / tot * 100.0)
 
-    grps = list(dict.fromkeys(groups))[:10]
+    grps = list(dict.fromkeys(groups))
     colors = get_palette(str(opts.get("palette", "nature")), len(grps))
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.0)), float(opts.get("height", 5.2))))
     ax.axhline(0, color="#CBD5E1", ls="--", lw=0.9)
     ax.axvline(0, color="#CBD5E1", ls="--", lw=0.9)
 
     label_pts = []
+    n_visible = 0
     for gi, grp in enumerate(grps):
         mask = np.array([g == grp for g in groups])
         px, py = coords[mask, 0], coords[mask, 1]
-        ax.scatter(px, py, s=54, color=colors[gi], edgecolors="white", lw=0.8, alpha=0.92, label=f"{grp} (n={int(mask.sum())})", zorder=4)
+        n_visible += int(mask.sum())
+        ax.scatter(px, py, s=54 if len(samples) <= 200 else 28, color=colors[gi], edgecolors="white", lw=0.7, alpha=0.90, label=f"{grp} (n={int(mask.sum())})", zorder=4)
         if bool(opts.get("ellipse", True)) and mask.sum() >= 3:
-            draw_confidence_ellipse(ax, px, py, colors[gi], n_std=2.0)
+            draw_confidence_ellipse(ax, px, py, colors[gi], confidence=0.95)
         for s_name, x1, y1 in zip([samples[i] for i in np.where(mask)[0]], px, py):
             label_pts.append((float(x1), float(y1), s_name, colors[gi]))
 
@@ -712,10 +781,18 @@ def render_pcoa_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     ax.set_ylabel(str(opts.get("ylabel") or f"PCoA2 ({v2:.1f}%)"))
     ax.set_title(str(opts.get("title") or f"PCoA Ordination ({metric})"), pad=12)
     if len(grps) > 1:
-        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0))
+        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=7.8 if len(grps) > 10 else 8.5)
     style_axes(ax, "both")
     fig.tight_layout()
-    return fig, {"n_samples": len(samples), "pcoa1_pct": round(v1, 2), "pcoa2_pct": round(v2, 2)}
+    return fig, {
+        "n_input": n_input,
+        "n_samples": len(samples),
+        "n_visible": n_visible,
+        "n_groups": len(grps),
+        "pcoa1_pct": round(v1, 2),
+        "pcoa2_pct": round(v2, 2),
+        "neg_eig_fraction": neg_eig_fraction,
+    }
 
 
 BASIC_RENDERERS = {

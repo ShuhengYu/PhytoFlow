@@ -50,12 +50,16 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     k = len(cols)
     r_mat = np.ones((k, k), dtype=float)
     p_mat = np.zeros((k, k), dtype=float)
+    const_flags = [bool(np.std(mat_df.iloc[:, idx].to_numpy(dtype=float)) < 1e-12) for idx in range(k)]
     for i in range(k):
+        if const_flags[i]:
+            r_mat[i, i] = np.nan
+            p_mat[i, i] = np.nan
         for j in range(i + 1, k):
             a = mat_df.iloc[:, i].to_numpy(dtype=float)
             b = mat_df.iloc[:, j].to_numpy(dtype=float)
-            if np.std(a) < 1e-12 or np.std(b) < 1e-12:
-                rv, pv = 0.0, 1.0
+            if const_flags[i] or const_flags[j]:
+                rv, pv = np.nan, np.nan
             elif method == "spearman":
                 rv, pv = stats.spearmanr(a, b)
             else:
@@ -71,10 +75,15 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
         mask = np.tril(np.ones((k, k), dtype=bool), k=-1)
     plot_mat[mask] = np.nan
 
-    cmap = plt.get_cmap(get_cmap(str(opts.get("palette", "nature")), diverging=True)).with_extremes(bad="white")
+    # Undefined (constant-variance) cells show neutral light gray; masked triangle cells are painted white
+    cmap = plt.get_cmap(get_cmap(str(opts.get("palette", "nature")), diverging=True)).with_extremes(bad="#E2E8F0")
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.2)), float(opts.get("height", 6.2))))
     im = ax.imshow(plot_mat, cmap=cmap, vmin=-1.0, vmax=1.0, aspect="equal")
+    for i in range(k):
+        for j in range(k):
+            if mask[i, j]:
+                ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1.0, 1.0, facecolor="white", edgecolor="none", zorder=2))
     ax.set_xticks(np.arange(k))
     ax.set_yticks(np.arange(k))
     ax.set_xticklabels(cols, rotation=38, ha="right", fontsize=max(7.0, 9.2 - k * 0.08))
@@ -93,11 +102,14 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
                 if mask[i, j]:
                     continue
                 rv = r_mat[i, j]
+                if not np.isfinite(rv):
+                    ax.text(j, i, "NA", ha="center", va="center", fontsize=fs, color="#64748B")
+                    continue
                 txt_col = "white" if abs(rv) > 0.58 else "#0F172A"
                 if i == j:
                     lbl = "1.00" if show_values else ""
                 else:
-                    st = pval_to_stars(p_mat[i, j]) if show_stars else ""
+                    st = pval_to_stars(p_mat[i, j]) if (show_stars and np.isfinite(p_mat[i, j])) else ""
                     st = "" if st == "ns" else st
                     lbl = f"{rv:.2f}\n{st}".strip() if show_values else st
                 if lbl:
@@ -131,33 +143,37 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
         note = f"Top {MAX_CLUSTER_ROWS} high-variance rows displayed"
 
     preset = str(opts.get("preset", "row_zscore"))
+    # Keep unclipped `cluster_mat` for dendrogram linkage so visual color-scale clipping NEVER alters clustering!
     if preset == "log2_zscore":
-        mat = np.log2(np.maximum(raw_mat, 0.0) + 1.0)
-        sd = np.std(mat, axis=1, keepdims=True)
+        base = np.log2(np.maximum(raw_mat, 0.0) + 1.0)
+        sd = np.std(base, axis=1, keepdims=True)
         sd[sd < 1e-9] = 1.0
-        mat = np.clip((mat - np.mean(mat, axis=1, keepdims=True)) / sd, -2.5, 2.5)
+        cluster_mat = (base - np.mean(base, axis=1, keepdims=True)) / sd
+        display_mat = np.clip(cluster_mat, -2.5, 2.5)
         cbar_lbl, diverging, vmin, vmax = "Row Z-score (log2)", True, -2.5, 2.5
     elif preset == "raw_counts":
-        mat = raw_mat.copy()
+        cluster_mat = raw_mat.copy()
+        display_mat = raw_mat.copy()
         cbar_lbl, diverging = "Value / Count", False
-        vmin, vmax = float(np.min(mat)), float(np.max(mat))
+        vmin, vmax = float(np.min(display_mat)), float(np.max(display_mat))
         if vmax <= vmin:
             vmax = vmin + 1.0
     else:
         sd = np.std(raw_mat, axis=1, keepdims=True)
         sd[sd < 1e-9] = 1.0
-        mat = np.clip((raw_mat - np.mean(raw_mat, axis=1, keepdims=True)) / sd, -2.5, 2.5)
+        cluster_mat = (raw_mat - np.mean(raw_mat, axis=1, keepdims=True)) / sd
+        display_mat = np.clip(cluster_mat, -2.5, 2.5)
         cbar_lbl, diverging, vmin, vmax = "Row Z-score", True, -2.5, 2.5
 
-    cluster_rows = bool(opts.get("cluster_rows", True)) and mat.shape[0] >= 3
-    cluster_cols = bool(opts.get("cluster_cols", True)) and mat.shape[1] >= 3
+    cluster_rows = bool(opts.get("cluster_rows", True)) and cluster_mat.shape[0] >= 3
+    cluster_cols = bool(opts.get("cluster_cols", True)) and cluster_mat.shape[1] >= 3
 
-    row_Z = linkage(mat, method="average", metric="euclidean") if cluster_rows else None
-    col_Z = linkage(mat.T, method="average", metric="euclidean") if cluster_cols else None
-    row_order = leaves_list(row_Z) if row_Z is not None else np.arange(mat.shape[0])
-    col_order = leaves_list(col_Z) if col_Z is not None else np.arange(mat.shape[1])
+    row_Z = linkage(cluster_mat, method="average", metric="euclidean") if cluster_rows else None
+    col_Z = linkage(cluster_mat.T, method="average", metric="euclidean") if cluster_cols else None
+    row_order = leaves_list(row_Z) if row_Z is not None else np.arange(cluster_mat.shape[0])
+    col_order = leaves_list(col_Z) if col_Z is not None else np.arange(cluster_mat.shape[1])
 
-    mat_ord = mat[np.ix_(row_order, col_order)]
+    mat_ord = display_mat[np.ix_(row_order, col_order)]
     row_labels_ord = [row_labels[i] for i in row_order]
     col_labels_ord = [val_cols[i] for i in col_order]
 
@@ -289,7 +305,7 @@ def render_venn_petal(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
             (0,): (-1.28, 0.35), (1,): (-0.55, 1.02), (2,): (0.55, 1.02), (3,): (1.28, 0.35),
             (0, 1): (-0.82, 0.56), (1, 2): (0.0, 0.68), (2, 3): (0.82, 0.56),
             (0, 2): (-0.58, -0.42), (1, 3): (0.58, -0.42), (0, 3): (0.0, -0.92),
-            (0, 1, 2): (-0.34, 0.26), (1, 2, 3): (0.34, 0.26), (0, 1, 3): (-0.28, -0.48), (0, 2, 3): (0.28, -0.48),
+            (0, 1, 2): (-0.34, 0.26), (1, 2, 3): (0.34, 0.26), (0, 1, 3): (0.28, -0.48), (0, 2, 3): (-0.28, -0.48),
             (0, 1, 2, 3): (0.0, -0.14),
         }
         for key, (tx, ty) in pos4.items():

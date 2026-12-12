@@ -85,19 +85,29 @@ def test_external_browser_report_link_query_token_scoped_to_files_only(tmp_path:
     )
     jm._jobs[st.job_id] = st
 
-    # External browser opening report without cookie MUST succeed with valid ?token=
-    ok_res = client.get("/api/jobs/job_rep_test/file/report_html?token=tok-report-999")
+    # External browser opening report without cookie MUST succeed ONLY with derived read-only file_token
+    ftok = app.state.file_token
+    assert ftok and ftok != "tok-report-999"
+    ok_res = client.get(f"/api/jobs/job_rep_test/file/report_html?token={ftok}")
     assert ok_res.status_code == 200
     assert "PhytoFlow Report OK" in ok_res.text
     assert ok_res.headers.get("referrer-policy") == "no-referrer"
     assert "sandbox" in (ok_res.headers.get("content-security-policy") or "")
 
+    # Master api_token in ?token= query string MUST be rejected (prevents master token leakage in URLs!)
+    assert client.get("/api/jobs/job_rep_test/file/report_html?token=tok-report-999").status_code == 401
+
     # Wrong or missing ?token= is rejected
     assert client.get("/api/jobs/job_rep_test/file/report_html").status_code == 401
     assert client.get("/api/jobs/job_rep_test/file/report_html?token=wrong").status_code == 401
 
-    # Query token MUST NOT bypass header auth on privileged endpoints
+    # Neither master token nor file_token in query string may bypass header auth on privileged endpoints
     assert client.get("/api/jobs?token=tok-report-999").status_code == 401
+    assert client.get(f"/api/jobs?token={ftok}").status_code == 401
+
+    # Root HTML must carry Cache-Control: no-store
+    root_res = client.get("/")
+    assert root_res.headers.get("cache-control") == "no-store"
 
 
 def test_deg_preview_search_sort_pagination_and_open_folder(tmp_path: Path) -> None:

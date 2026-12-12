@@ -132,18 +132,26 @@ def draw_confidence_ellipse(
     x: np.ndarray,
     y: np.ndarray,
     color: str,
-    n_std: float = 2.0,
-) -> None:
+    n_std: Optional[float] = None,
+    confidence: float = 0.95,
+) -> float:
+    """Draw a 2D Gaussian probability ellipse; defaults to exact chi2(df=2) 95% radius (~2.4477)."""
     if len(x) < 3:
-        return
+        return 0.0
     cov = np.cov(x, y)
     if not np.all(np.isfinite(cov)):
-        return
+        return 0.0
+    if n_std is None:
+        from scipy import stats as _scipy_stats
+
+        radius = float(np.sqrt(_scipy_stats.chi2.ppf(confidence, df=2)))
+    else:
+        radius = float(n_std)
     vals, vecs = np.linalg.eigh(cov)
     order = vals.argsort()[::-1]
     vals, vecs = np.maximum(vals[order], 1e-9), vecs[:, order]
     theta = float(np.degrees(np.arctan2(*vecs[:, 0][::-1])))
-    w, h = 2.0 * n_std * np.sqrt(vals)
+    w, h = 2.0 * radius * np.sqrt(vals)
     ell = Ellipse(
         xy=(float(np.mean(x)), float(np.mean(y))),
         width=float(w),
@@ -167,6 +175,7 @@ def draw_confidence_ellipse(
         alpha=0.85,
     )
     ax.add_patch(ell_edge)
+    return radius
 
 
 def place_non_overlapping_labels(
@@ -246,10 +255,12 @@ def save_figure_bundle(
     script_path = out_dir / "reproduce_chart.py"
     zip_path = out_dir / f"{chart_id}_reproducible_bundle.zip"
 
-    fig.savefig(svg_path, format="svg", bbox_inches="tight")
-    fig.savefig(pdf_path, format="pdf", bbox_inches="tight")
-    fig.savefig(png_path, format="png", dpi=max(120, min(int(dpi), 600)), bbox_inches="tight")
-    plt.close(fig)
+    try:
+        fig.savefig(svg_path, format="svg", bbox_inches="tight")
+        fig.savefig(pdf_path, format="pdf", bbox_inches="tight")
+        fig.savefig(png_path, format="png", dpi=max(120, min(int(dpi), 600)), bbox_inches="tight")
+    finally:
+        plt.close(fig)
 
     recipe_path.write_text(json.dumps(recipe, indent=2, ensure_ascii=False), encoding="utf-8")
     data_path.write_text(data_tsv, encoding="utf-8")

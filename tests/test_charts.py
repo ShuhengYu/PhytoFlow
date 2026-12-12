@@ -179,20 +179,22 @@ def test_biochart_job_import_security_csp_and_reproduce(tmp_path: Path) -> None:
     rdata = ren.json()
     assert rdata["stats"]["n_up"] == 2 and rdata["stats"]["n_down"] == 1
 
-    # SVG served via /file/ enforces CSP sandbox + no-referrer + rejects missing token
+    # SVG served via /file/ enforces CSP sandbox + no-referrer + rejects missing or master ?token=
+    ftok = app.state.file_token
     svg_url = rdata["files"]["svg"]
     assert client.get(svg_url).status_code == 401
-    svg_res = client.get(f"{svg_url}?token=tok-biochart-777")
+    assert client.get(f"{svg_url}?token=tok-biochart-777").status_code == 401
+    svg_res = client.get(f"{svg_url}?token={ftok}")
     assert svg_res.status_code == 200
     assert "sandbox" in (svg_res.headers.get("content-security-policy") or "")
     assert svg_res.headers.get("referrer-policy") == "no-referrer"
 
-    # Template download works with ?token=
-    tpl = client.get("/api/charts/file/template/volcano_plot?token=tok-biochart-777")
+    # Template download works with derived read-only ?token=
+    tpl = client.get(f"/api/charts/file/template/volcano_plot?token={ftok}")
     assert tpl.status_code == 200 and b"gene_id" in tpl.content
 
     # Reproducible ZIP bundle actually reproduces the figure cleanly
-    zip_res = client.get(f"{rdata['files']['zip']}?token=tok-biochart-777")
+    zip_res = client.get(f"{rdata['files']['zip']}?token={ftok}")
     assert zip_res.status_code == 200
     repro_dir = tmp_path / "repro_extract"
     with zipfile.ZipFile(io.BytesIO(zip_res.content)) as zf:

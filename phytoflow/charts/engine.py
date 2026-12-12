@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import secrets
 import shutil
 import threading
@@ -21,6 +22,7 @@ from phytoflow.charts.renderers_basic import BASIC_RENDERERS
 from phytoflow.charts.renderers_omics import OMICS_RENDERERS
 from phytoflow.charts.specs import CHART_SPEC_MAP, CHART_SPECS, ChartSpec
 from phytoflow.charts.style import JOURNAL_PALETTES, publication_rc, save_figure_bundle
+from phytoflow.core.mpl_lock import MPL_RENDER_LOCK
 
 RendererFn = Callable[[pd.DataFrame, Dict[str, object], Dict[str, object]], Tuple[plt.Figure, Dict[str, object]]]
 
@@ -91,13 +93,15 @@ def auto_map_columns(spec: ChartSpec, table: ParsedTable) -> Dict[str, object]:
                         break
                 if chosen:
                     break
-        # 2. Fallback to first unused column of matching kind
-        if chosen is None and role.required:
+        # 2. Fallback to first unused column of matching kind — EXCEPT strict semantic roles (e.g. padj/FDR)
+        #    so raw 'pvalue' is NEVER silently masqueraded as FDR-adjusted 'padj'!
+        strict_semantic_roles = {"padj"}
+        if chosen is None and role.required and role.key not in strict_semantic_roles:
             for col in pool:
                 if col not in used:
                     chosen = col
                     break
-        if chosen is None and role.required and all_cols:
+        if chosen is None and role.required and role.key not in strict_semantic_roles and all_cols:
             chosen = all_cols[0]
 
         mapping[role.key] = chosen or ""
@@ -115,7 +119,7 @@ class BioChartManager:
         self.max_datasets = max_datasets
         self.max_renders = max_renders
         self._lock = threading.Lock()
-        self._render_lock = threading.Lock()
+        self._render_lock = MPL_RENDER_LOCK
         self._datasets: OrderedDict[str, ParsedTable] = OrderedDict()
         self._renders: OrderedDict[str, Dict[str, Path]] = OrderedDict()
 
@@ -203,10 +207,21 @@ class BioChartManager:
         file_path: Path,
         chart_id: Optional[str] = None,
     ) -> Dict[str, object]:
+        meta: Dict[str, object] = {"job_id": job_id, "job_name": job_name, "artifact": file_path.name}
+        # Reuse verified chromosome lengths from structure_metadata.json when importing M2 gene-family tables
+        if file_path.name in ("family_members.tsv", "physicochemical_table.tsv"):
+            struct_meta_path = file_path.parent / "structure_metadata.json"
+            if struct_meta_path.exists():
+                try:
+                    sm = json.loads(struct_meta_path.read_text(encoding="utf-8"))
+                    if isinstance(sm.get("chrom_lengths"), dict) and sm["chrom_lengths"]:
+                        meta["chrom_lengths"] = sm["chrom_lengths"]
+                except Exception:
+                    pass
         table = parse_local_file(
             file_path,
             source_kind="job",
-            source_meta={"job_id": job_id, "job_name": job_name, "artifact": file_path.name},
+            source_meta=meta,
         )
         return self.store_dataset(table, chart_id=chart_id)
 
@@ -241,6 +256,8 @@ class BioChartManager:
                 effective_map[role.key] = auto_map.get(role.key, "")
 
         clean_opts = dict(options or {})
+        if isinstance(table.source_meta.get("chrom_lengths"), dict) and "_job_chrom_lengths" not in clean_opts:
+            clean_opts["_job_chrom_lengths"] = table.source_meta["chrom_lengths"]
         dpi = max(120, min(int(clean_opts.get("dpi", 300)), 600))
         font_size = max(7.0, min(float(clean_opts.get("font_size", 10.0)), 18.0))
         clean_opts["width"] = max(4.0, min(float(clean_opts.get("width", 7.6)), 16.0))
@@ -265,13 +282,14 @@ class BioChartManager:
             with publication_rc(font_size=font_size):
                 fig, stats_meta = renderer(table.df, effective_map, clean_opts)
                 try:
+                    # Export COMPLETE input table into reproducible bundle (never truncate at 50,000 rows!)
                     files = save_figure_bundle(
                         fig=fig,
                         out_dir=out_dir,
                         chart_id=chart_id,
                         dpi=dpi,
                         recipe=recipe,
-                        data_tsv=table.to_tsv(max_rows=50_000),
+                        data_tsv=table.to_tsv(max_rows=None),
                     )
                 except Exception:
                     plt.close(fig)
@@ -320,7 +338,12 @@ def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_di
     opts = dict(recipe.get("options") or {})
     dpi = int(recipe.get("dpi", 300))
     font_size = float(recipe.get("font_size", 10.0))
-    with publication_rc(font_size=font_size):
-        fig, _ = renderer(table.df, dict(recipe.get("mapping") or {}), opts)
-        files = save_figure_bundle(fig, out_dir, chart_id, dpi, recipe, table.to_tsv())
+    with MPL_RENDER_LOCK:
+        with publication_rc(font_size=font_size):
+            fig, _ = renderer(table.df, dict(recipe.get("mapping") or {}), opts)
+            try:
+                files = save_figure_bundle(fig, out_dir, chart_id, dpi, recipe, table.to_tsv(max_rows=None))
+            except Exception:
+                plt.close(fig)
+                raise
     return {k: str(v) for k, v in files.items()}

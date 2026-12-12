@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 
 from phytoflow.core.gene_family import PLANT_CIS_LIBRARY
+from phytoflow.core.mpl_lock import MPL_RENDER_LOCK
 
 MOTIF_COLORS = [
     "#E64B35", "#4DBBD5", "#00A087", "#3C5488",
@@ -38,9 +39,11 @@ MOTIF_COLORS = [
 def _save_fig(fig: plt.Figure, out_base: Path) -> Dict[str, str]:
     svg_path = out_base.with_suffix(".svg")
     png_path = out_base.with_suffix(".png")
-    fig.savefig(svg_path, format="svg", bbox_inches="tight")
-    fig.savefig(png_path, format="png", dpi=220, bbox_inches="tight")
-    plt.close(fig)
+    try:
+        fig.savefig(svg_path, format="svg", bbox_inches="tight")
+        fig.savefig(png_path, format="png", dpi=220, bbox_inches="tight")
+    finally:
+        plt.close(fig)
     return {"svg": str(svg_path), "png": str(png_path)}
 
 
@@ -141,6 +144,12 @@ def plot_four_in_one_structure(
     out_base: Path,
 ) -> Tuple[Dict[str, str], List[str]]:
     """Render signature 4-in-1 aligned publication figure (Tree + Domains + Motifs + Gene Exon-Intron)."""
+    if members_df.empty:
+        fig, ax = plt.subplots(figsize=(8.0, 3.6))
+        ax.text(0.5, 0.5, "No gene family members identified (0 hits).", ha="center", va="center", fontsize=11, color="#475569")
+        ax.axis("off")
+        return _save_fig(fig, out_base), []
+
     root = parse_newick(newick_str)
     leaves = _layout_tree(root)
     ordered_ids = [lf.name for lf in leaves if lf.name in set(members_df["gene_id"])]
@@ -430,9 +439,9 @@ def plot_kaks_selection(kaks_df: pd.DataFrame, out_base: Path) -> Dict[str, str]
     valid_ratio = valid_df["Ka_Ks"].astype(float)
     ax2.hist(valid_ratio, bins=min(18, max(5, len(valid_ratio))), color="#0F766E", edgecolor="white", alpha=0.85)
     ax2.axvline(1.0, color="#DC2626", ls="--", lw=1.3, label="Ka/Ks = 1.0")
-    ax2.set_xlabel("Ka / Ks Ratio (< 1: Purifying Selection)", fontsize=9.5, fontweight="bold")
+    ax2.set_xlabel("Ka / Ks Ratio (Descriptive Point Estimate)", fontsize=9.5, fontweight="bold")
     ax2.set_ylabel("Number of Gene Pairs", fontsize=9.5, fontweight="bold")
-    ax2.set_title(f"B. Selection Pressure (Median Ka/Ks = {valid_ratio.median():.3f}, n={len(valid_ratio)})", fontsize=10.5, fontweight="bold")
+    ax2.set_title(f"B. Descriptive Ka/Ks Distribution (Median = {valid_ratio.median():.3f}, n={len(valid_ratio)})", fontsize=10.5, fontweight="bold")
     ax2.legend(frameon=True, facecolor="white", edgecolor="#E2E8F0", fontsize=8.5)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
@@ -497,13 +506,23 @@ def plot_linked_expression_heatmap(
         lfcs = []
         bar_cols = []
         stars = []
+        untested_n = 0
         for g in z.index:
             if g in deg_df.index:
-                lfc = float(deg_df.loc[g, "log2FoldChange"])
-                padj = float(deg_df.loc[g, "padj"])
+                raw_lfc = pd.to_numeric(deg_df.loc[g, "log2FoldChange"], errors="coerce")
+                raw_padj = pd.to_numeric(deg_df.loc[g, "padj"], errors="coerce")
+                has_stat = pd.notna(raw_lfc) and pd.notna(raw_padj)
+                lfc = float(raw_lfc) if pd.notna(raw_lfc) else 0.0
+                padj = float(raw_padj) if pd.notna(raw_padj) else float("nan")
             else:
-                lfc, padj = 0.0, 1.0
+                has_stat = False
+                lfc, padj = 0.0, float("nan")
             lfcs.append(lfc)
+            if not has_stat:
+                untested_n += 1
+                bar_cols.append("#E2E8F0")
+                stars.append("NA")
+                continue
             is_up = padj < 0.05 and lfc >= 1.0
             is_dn = padj < 0.05 and lfc <= -1.0
             if is_up:
@@ -575,21 +594,22 @@ def build_gene_family_report(
     repro_path = results_dir / "reproducibility_bundle.json"
     repro_bundle = json.loads(repro_path.read_text(encoding="utf-8")) if repro_path.exists() else {}
 
-    f1, ordered_ids = plot_four_in_one_structure(
-        newick_str=nwk_str,
-        members_df=members_df,
-        structures=meta_bundle.get("structures", {}),
-        domains=meta_bundle.get("domains", {}),
-        motifs=meta_bundle.get("motifs", {}),
-        motifs_meta=meta_bundle.get("motifs_meta", []),
-        out_base=plots_dir / "four_in_one_structure",
-    )
-    f2 = plot_chromosome_map(members_df, meta_bundle.get("chrom_lengths", {}), kaks_df, plots_dir / "chromosome_map")
-    f3 = plot_cis_elements_heatmap(cis_df, members_df, ordered_ids, plots_dir / "cis_elements_heatmap")
-    f4 = plot_kaks_selection(kaks_df, plots_dir / "kaks_plot")
-    f5, expr_stats = plot_linked_expression_heatmap(
-        linked_tpm_path, linked_deg_path, linked_sample_groups or {}, members_df, ordered_ids, plots_dir / "linked_expression_heatmap"
-    )
+    with MPL_RENDER_LOCK:
+        f1, ordered_ids = plot_four_in_one_structure(
+            newick_str=nwk_str,
+            members_df=members_df,
+            structures=meta_bundle.get("structures", {}),
+            domains=meta_bundle.get("domains", {}),
+            motifs=meta_bundle.get("motifs", {}),
+            motifs_meta=meta_bundle.get("motifs_meta", []),
+            out_base=plots_dir / "four_in_one_structure",
+        )
+        f2 = plot_chromosome_map(members_df, meta_bundle.get("chrom_lengths", {}), kaks_df, plots_dir / "chromosome_map")
+        f3 = plot_cis_elements_heatmap(cis_df, members_df, ordered_ids, plots_dir / "cis_elements_heatmap")
+        f4 = plot_kaks_selection(kaks_df, plots_dir / "kaks_plot")
+        f5, expr_stats = plot_linked_expression_heatmap(
+            linked_tpm_path, linked_deg_path, linked_sample_groups or {}, members_df, ordered_ids, plots_dir / "linked_expression_heatmap"
+        )
 
     tandem_n = int((kaks_df["duplication_type"] == "Tandem").sum()) if not kaks_df.empty else 0
     proximal_n = int((kaks_df["duplication_type"] == "Proximal").sum()) if not kaks_df.empty else 0

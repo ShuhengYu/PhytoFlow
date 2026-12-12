@@ -131,6 +131,68 @@ def validate_fastq_header(path: Path) -> Tuple[bool, str]:
         return False, f"Failed to read {path.name}: {exc}"
 
 
+def check_pe_library_protocol(fq1: Path, fq2: Path, max_reads: int = 2000) -> Dict[str, object]:
+    """Screen paired-end FASTQs for 3'-tag/UMI/BRB-seq mate asymmetry incompatible with standard PE alignment."""
+
+    def _scan_mate(path: Path) -> Tuple[int, float, float]:
+        n = 0
+        poly_t = 0
+        lengths: List[int] = []
+        with _open_maybe_gz(path) as fh:
+            while n < max_reads:
+                h = fh.readline()
+                if not h:
+                    break
+                seq = fh.readline().strip().upper()
+                fh.readline()
+                fh.readline()
+                if not seq:
+                    break
+                n += 1
+                lengths.append(len(seq))
+                if "TTTTTTTTTT" in seq:
+                    poly_t += 1
+        if n == 0:
+            return 0, 0.0, 0.0
+        lengths.sort()
+        med_len = float(lengths[len(lengths) // 2])
+        return n, round(poly_t / n * 100.0, 2), med_len
+
+    n1, pt1, len1 = _scan_mate(fq1)
+    n2, pt2, len2 = _scan_mate(fq2)
+    if n1 == 0 or n2 == 0:
+        return {
+            "ok": True,
+            "suspicious_3prime": False,
+            "reads_checked": min(n1, n2),
+            "r1_poly_t_pct": pt1,
+            "r2_poly_t_pct": pt2,
+            "r1_median_len": len1,
+            "r2_median_len": len2,
+            "reason": "",
+        }
+
+    asym_poly_t = (pt1 >= 25.0 and pt2 < 10.0) or (pt2 >= 25.0 and pt1 < 10.0)
+    asym_len = (len1 <= 32.0 and len2 >= 50.0) or (len2 <= 32.0 and len1 >= 50.0)
+    suspicious = asym_poly_t or asym_len
+    reasons: List[str] = []
+    if asym_poly_t:
+        reasons.append(f"strong mate poly(T)10 asymmetry (R1={pt1:.1f}% vs R2={pt2:.1f}%)")
+    if asym_len:
+        reasons.append(f"strong mate length asymmetry (R1 median={len1:.0f} bp vs R2 median={len2:.0f} bp)")
+
+    return {
+        "ok": not suspicious,
+        "suspicious_3prime": suspicious,
+        "reads_checked": min(n1, n2),
+        "r1_poly_t_pct": pt1,
+        "r2_poly_t_pct": pt2,
+        "r1_median_len": len1,
+        "r2_median_len": len2,
+        "reason": "; ".join(reasons),
+    }
+
+
 def inspect_genome_fasta(fasta_path: Path) -> Dict[str, object]:
     """Summarize plant reference FASTA (chromosomes, total size, GC%)."""
     chrom_lengths: Dict[str, int] = {}
@@ -161,7 +223,7 @@ def inspect_genome_fasta(fasta_path: Path) -> Dict[str, object]:
     }
 
 
-def _normalize_plant_gene_id(raw_id: str, attrs: Dict[str, str]) -> str:
+def normalize_plant_gene_id(raw_id: str, attrs: Dict[str, str]) -> str:
     """Normalize NCBI RefSeq/Ensembl/Phytozome plant gene IDs (e.g., 'gene-AT1G01010' / 'gene:BjuA001' -> clean ID)."""
     gid = raw_id.split(",")[0].strip()
     if gid.startswith("gene-") or gid.startswith("gene:"):
@@ -171,6 +233,9 @@ def _normalize_plant_gene_id(raw_id: str, attrs: Dict[str, str]) -> str:
     if locus and (gid.startswith("LOC") or gid.isdigit() or gid == locus):
         return locus
     return gid
+
+
+_normalize_plant_gene_id = normalize_plant_gene_id
 
 
 def _parse_gff_attrs(attr_str: str) -> Dict[str, str]:
@@ -608,6 +673,38 @@ def run_preflight(req: PreflightRequest) -> PreflightReport:
                         detail=f"Detected {len(fq_samples)} samples ({fq_samples[0].layout}). {hdr_msg}",
                     )
                 )
+                # Screen PE samples for 3'-tag/UMI/BRB-seq protocol incompatibility
+                pe_samples = [s for s in fq_samples if s.layout == "PE" and s.fastq_1 and s.fastq_2]
+                flagged_3p: List[str] = []
+                for s in pe_samples[:3]:
+                    proto = check_pe_library_protocol(Path(s.fastq_1), Path(s.fastq_2))
+                    if proto["suspicious_3prime"]:
+                        flagged_3p.append(f"{s.sample} ({proto['reason']})")
+                if flagged_3p:
+                    checks.append(
+                        CheckItem(
+                            code="PROTOCOL_3PRIME_MISMATCH",
+                            severity="error",
+                            title="Paired-end reads look like 3'-tag/UMI/BRB-seq (incompatible with standard PE alignment)",
+                            title_zh="检测到疑似 3' 端标签/UMI/BRB-seq 文库（与常规双端比对不兼容）",
+                            detail="; ".join(flagged_3p),
+                            suggestion=(
+                                "Standard paired-end Salmon/HISAT2 treats R1 and R2 as symmetric cDNA mates. "
+                                "For 3'-tag/UMI libraries (e.g. BRB-seq, 10x/CEL-seq), import the UMI-deduplicated raw count matrix "
+                                "via Matrix mode or preprocess barcodes/UMIs with a dedicated UMI pipeline first."
+                            ),
+                        )
+                    )
+                elif pe_samples:
+                    checks.append(
+                        CheckItem(
+                            code="PROTOCOL_PE_OK",
+                            severity="pass",
+                            title="Paired-end library symmetry check passed",
+                            title_zh="双端文库读段对称性检查通过",
+                            detail=f"Screened {min(3, len(pe_samples))} PE sample(s); no 3'-UMI poly(T) mate asymmetry detected.",
+                        )
+                    )
                 if not detected_samples:
                     detected_samples = fq_samples
 

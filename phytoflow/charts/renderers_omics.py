@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Dict, List, Tuple
 
 import matplotlib.pyplot as plt
@@ -14,25 +15,62 @@ from phytoflow.charts.io_parser import numeric_series
 from phytoflow.charts.style import get_palette, place_non_overlapping_labels, style_axes
 
 
+def _natural_chrom_key(name: str) -> Tuple[object, ...]:
+    parts = re.split(r"(\d+)", str(name))
+    return tuple((0, int(p)) if p.isdigit() else (1, p.lower()) for p in parts if p != "")
+
+
+def _validate_sig_column(df: pd.DataFrame, p_col: str, p_scale: str) -> pd.Series:
+    if not p_col or p_col not in df.columns:
+        raise ValueError(
+            "No significance (padj/FDR) column mapped. Select an adjusted P-value (padj/FDR) column, "
+            "or explicitly switch Significance Scale to 'Raw P-value' and map your raw P column."
+        )
+    s = numeric_series(df, p_col)
+    valid = s.dropna()
+    if valid.empty:
+        raise ValueError(f"Significance column '{p_col}' contains no valid numeric values.")
+    if bool((valid < 0.0).any()) or bool((valid > 1.0).any()):
+        raise ValueError(
+            f"Significance column '{p_col}' contains out-of-range values outside [0, 1] "
+            f"(min={float(valid.min()):.4g}, max={float(valid.max()):.4g})."
+        )
+    return s
+
+
 def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
-    g_col, lfc_col, p_col = str(mapping["gene"]), str(mapping["lfc"]), str(mapping["padj"])
+    g_col, lfc_col, p_col = str(mapping.get("gene") or ""), str(mapping.get("lfc") or ""), str(mapping.get("padj") or "")
+    p_scale = str(opts.get("p_scale", "padj"))
+    p_label = "Raw P-value" if p_scale == "raw_p" else "Adjusted P-value"
     lfc_cut = float(opts.get("lfc_cut", 1.0))
     padj_cut = float(opts.get("padj_cut", 0.05))
     top_n = max(0, min(int(opts.get("top_n", 10)), 30))
     pin_raw = str(opts.get("pin_genes", "") or "")
     pin_set = {x.strip().upper() for x in pin_raw.split(",") if x.strip()}
 
+    p_ser = _validate_sig_column(df, p_col, p_scale)
     work = pd.DataFrame({
         "gene": df[g_col].astype(str),
         "lfc": numeric_series(df, lfc_col),
-        "padj": numeric_series(df, p_col),
-    }).dropna(subset=["lfc", "padj"])
+        "padj": p_ser,
+    })
+    n_na_dropped = int(work[["lfc", "padj"]].isna().any(axis=1).sum())
+    work = work.dropna(subset=["lfc", "padj"]).copy()
     if work.empty:
-        raise ValueError("Volcano plot requires valid numeric log2FC and padj columns.")
-    work["neglog10p"] = -np.log10(np.clip(work["padj"].to_numpy(dtype=float), 1e-300, 1.0))
+        raise ValueError("Volcano plot requires valid numeric log2FC and significance columns.")
 
-    up = work[(work["padj"] < padj_cut) & (work["lfc"] >= lfc_cut)]
-    down = work[(work["padj"] < padj_cut) & (work["lfc"] <= -lfc_cut)]
+    p_arr = work["padj"].to_numpy(dtype=float)
+    n_underflow_p0 = int(np.sum(p_arr == 0.0))
+    pos_p = p_arr[p_arr > 0.0]
+    floor_p = max(1e-300, float(pos_p.min()) * 0.1) if len(pos_p) > 0 else 1e-300
+    work["neglog10p"] = -np.log10(np.clip(p_arr, floor_p, 1.0))
+
+    if lfc_cut == 0.0:
+        up = work[(work["padj"] < padj_cut) & (work["lfc"] > 0.0)]
+        down = work[(work["padj"] < padj_cut) & (work["lfc"] < 0.0)]
+    else:
+        up = work[(work["padj"] < padj_cut) & (work["lfc"] >= lfc_cut)]
+        down = work[(work["padj"] < padj_cut) & (work["lfc"] <= -lfc_cut)]
     ns = work[~work.index.isin(up.index) & ~work.index.isin(down.index)]
 
     pal = get_palette(str(opts.get("palette", "nature")), 4)
@@ -44,10 +82,10 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     ax.scatter(up["lfc"], up["neglog10p"], s=20, color=col_up, alpha=0.80, linewidths=0, label=f"Up ({len(up):,})", rasterized=True)
 
     ax.axvline(lfc_cut, color="#475569", ls="--", lw=1.0)
-    ax.axvline(-lfc_cut, color="#475569", ls="--", lw=1.0)
+    if lfc_cut > 0.0:
+        ax.axvline(-lfc_cut, color="#475569", ls="--", lw=1.0)
     ax.axhline(-np.log10(max(padj_cut, 1e-300)), color="#475569", ls="--", lw=1.0)
 
-    # Pinned genes first, then top significant Up + Down genes
     label_pts: List[Tuple[float, float, str, str]] = []
     seen_genes = set()
     if pin_set:
@@ -69,33 +107,49 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     place_non_overlapping_labels(ax, label_pts, fontsize=7.8, max_labels=min(24, len(label_pts)))
 
     ax.set_xlabel(str(opts.get("xlabel") or "log2(Fold Change)"))
-    ax.set_ylabel(str(opts.get("ylabel") or "-log10(Adjusted P-value)"))
-    ax.set_ylim(top=float(work["neglog10p"].max()) * 1.13)
+    ax.set_ylabel(str(opts.get("ylabel") or f"-log10({p_label})"))
+    ymax = max(1.0, float(work["neglog10p"].max()))
+    ax.set_ylim(top=ymax * 1.13)
+    if n_underflow_p0 > 0:
+        ax.text(0.98, 0.97, f"{n_underflow_p0} gene(s) with P=0 capped at floor", transform=ax.transAxes, ha="right", va="top", fontsize=7.4, color="#64748B")
     ax.set_title(str(opts.get("title") or f"Differential Expression Volcano (Up: {len(up):,} | Down: {len(down):,})"), pad=26)
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.09), ncol=3, frameon=False, fontsize=8.4)
     style_axes(ax, "both")
     fig.tight_layout()
-    return fig, {"n_genes": len(work), "n_up": len(up), "n_down": len(down)}
+    return fig, {
+        "n_genes": len(work),
+        "n_na_excluded": n_na_dropped,
+        "n_up": len(up),
+        "n_down": len(down),
+        "p_scale": p_scale,
+        "n_underflow_p0": n_underflow_p0,
+    }
 
 
 def render_ma_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
-    g_col, m_col, lfc_col, p_col = str(mapping["gene"]), str(mapping["mean_expr"]), str(mapping["lfc"]), str(mapping["padj"])
+    g_col, m_col, lfc_col, p_col = str(mapping.get("gene") or ""), str(mapping.get("mean_expr") or ""), str(mapping.get("lfc") or ""), str(mapping.get("padj") or "")
+    p_scale = str(opts.get("p_scale", "padj"))
     lfc_cut = float(opts.get("lfc_cut", 1.0))
     padj_cut = float(opts.get("padj_cut", 0.05))
     top_n = max(0, min(int(opts.get("top_n", 8)), 25))
 
+    p_ser = _validate_sig_column(df, p_col, p_scale)
     work = pd.DataFrame({
         "gene": df[g_col].astype(str),
         "mean": numeric_series(df, m_col),
         "lfc": numeric_series(df, lfc_col),
-        "padj": numeric_series(df, p_col),
+        "padj": p_ser,
     }).dropna(subset=["mean", "lfc", "padj"])
     if work.empty:
-        raise ValueError("MA plot requires valid numeric mean expression, log2FC, and padj columns.")
+        raise ValueError("MA plot requires valid numeric mean expression, log2FC, and significance columns.")
     work["x"] = np.log10(np.maximum(work["mean"].to_numpy(dtype=float), 0.0) + 1.0)
 
-    up = work[(work["padj"] < padj_cut) & (work["lfc"] >= lfc_cut)]
-    down = work[(work["padj"] < padj_cut) & (work["lfc"] <= -lfc_cut)]
+    if lfc_cut == 0.0:
+        up = work[(work["padj"] < padj_cut) & (work["lfc"] > 0.0)]
+        down = work[(work["padj"] < padj_cut) & (work["lfc"] < 0.0)]
+    else:
+        up = work[(work["padj"] < padj_cut) & (work["lfc"] >= lfc_cut)]
+        down = work[(work["padj"] < padj_cut) & (work["lfc"] <= -lfc_cut)]
     ns = work[~work.index.isin(up.index) & ~work.index.isin(down.index)]
 
     pal = get_palette(str(opts.get("palette", "nature")), 4)
@@ -107,8 +161,9 @@ def render_ma_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str,
     ax.scatter(up["x"], up["lfc"], s=20, color=col_up, alpha=0.80, linewidths=0, label=f"Up ({len(up):,})", rasterized=True)
 
     ax.axhline(0, color="#0F172A", lw=1.0)
-    ax.axhline(lfc_cut, color="#64748B", ls="--", lw=0.9)
-    ax.axhline(-lfc_cut, color="#64748B", ls="--", lw=0.9)
+    if lfc_cut > 0.0:
+        ax.axhline(lfc_cut, color="#64748B", ls="--", lw=0.9)
+        ax.axhline(-lfc_cut, color="#64748B", ls="--", lw=0.9)
 
     y_lo, y_hi = float(work["lfc"].min()), float(work["lfc"].max())
     y_pad = max(0.8, (y_hi - y_lo) * 0.14)
@@ -120,29 +175,33 @@ def render_ma_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str,
 
     ax.set_xlabel(str(opts.get("xlabel") or f"log10({m_col} + 1)"))
     ax.set_ylabel(str(opts.get("ylabel") or "log2(Fold Change)"))
-    ax.set_title(str(opts.get("title") or "MA Plot (Mean Expression vs. Fold Change)"), pad=26)
+    ax.set_title(str(opts.get("title") or f"MA Plot ({'Raw P' if p_scale == 'raw_p' else 'FDR'} < {padj_cut})"), pad=26)
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.09), ncol=3, frameon=False, fontsize=8.4)
     style_axes(ax, "both")
     fig.tight_layout()
-    return fig, {"n_genes": len(work), "n_up": len(up), "n_down": len(down)}
+    return fig, {"n_genes": len(work), "n_up": len(up), "n_down": len(down), "p_scale": p_scale}
 
 
 def render_enrich_bubble(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
-    t_col, r_col, c_col, p_col = str(mapping["term"]), str(mapping["ratio"]), str(mapping["count"]), str(mapping["padj"])
+    t_col, r_col, c_col, p_col = str(mapping.get("term") or ""), str(mapping.get("ratio") or ""), str(mapping.get("count") or ""), str(mapping.get("padj") or "")
     ont_col = str(mapping.get("ontology") or "")
+    p_scale = str(opts.get("p_scale", "padj"))
+    p_label = "Raw P-value" if p_scale == "raw_p" else "Adjusted P-value"
+    p_short = "raw P" if p_scale == "raw_p" else "padj"
     style = str(opts.get("style", "bubble"))
     top_n = max(3, min(int(opts.get("top_n", 15)), 40))
 
+    p_ser = _validate_sig_column(df, p_col, p_scale)
     work = pd.DataFrame({
         "term": df[t_col].astype(str),
         "ratio": numeric_series(df, r_col),
         "count": numeric_series(df, c_col),
-        "padj": numeric_series(df, p_col),
+        "padj": p_ser,
     })
     work["ont"] = df[ont_col].astype(str) if (ont_col and ont_col in df.columns) else ""
     work = work.dropna(subset=["ratio", "count", "padj"]).sort_values("padj", ascending=True).head(top_n).copy()
     if work.empty:
-        raise ValueError("Enrichment plot requires valid numeric ratio, count, and padj columns.")
+        raise ValueError("Enrichment plot requires valid numeric ratio, count, and significance columns.")
 
     work["neglog10p"] = -np.log10(np.clip(work["padj"].to_numpy(dtype=float), 1e-300, 1.0))
     work["short_term"] = work.apply(
@@ -163,7 +222,7 @@ def render_enrich_bubble(df: pd.DataFrame, mapping: Dict[str, object], opts: Dic
         for y, v, cnt in zip(ys, work["neglog10p"], work["count"]):
             ax.text(v + float(work["neglog10p"].max()) * 0.015, y, f"n={int(round(cnt))}", va="center", ha="left", fontsize=7.8, color="#334155")
         ax.set_xlim(0, float(work["neglog10p"].max()) * 1.18)
-        ax.set_xlabel(str(opts.get("xlabel") or "-log10(Adjusted P-value)"))
+        ax.set_xlabel(str(opts.get("xlabel") or f"-log10({p_label})"))
     else:
         c_min, c_max = float(work["count"].min()), float(work["count"].max())
         sizes = 55.0 + 260.0 * (work["count"].to_numpy(dtype=float) - c_min) / max(1e-9, c_max - c_min)
@@ -179,8 +238,7 @@ def render_enrich_bubble(df: pd.DataFrame, mapping: Dict[str, object], opts: Dic
             zorder=4,
         )
         cbar = fig.colorbar(sc, ax=ax, fraction=0.04, pad=0.03)
-        cbar.set_label("-log10(padj)", fontweight="bold")
-        # Crisp bubble size legend
+        cbar.set_label(f"-log10({p_short})", fontweight="bold")
         for sample_cnt in sorted({int(round(c_min)), int(round(0.5 * (c_min + c_max))), int(round(c_max))}):
             sz = 55.0 + 260.0 * (sample_cnt - c_min) / max(1e-9, c_max - c_min)
             ax.scatter([], [], s=sz, color="#94A3B8", edgecolors="#334155", lw=0.6, label=f"Count = {sample_cnt}")
@@ -192,7 +250,7 @@ def render_enrich_bubble(df: pd.DataFrame, mapping: Dict[str, object], opts: Dic
     ax.set_title(str(opts.get("title") or "GO / KEGG Functional Enrichment"), pad=12)
     style_axes(ax, "both")
     fig.tight_layout()
-    return fig, {"n_terms": len(work)}
+    return fig, {"n_terms": len(work), "p_scale": p_scale}
 
 
 def render_chrom_map(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
@@ -212,19 +270,39 @@ def render_chrom_map(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     if work.empty:
         raise ValueError("Chromosome map requires valid numeric start positions.")
 
-    chroms = list(dict.fromkeys(work["chrom"].tolist()))[:max_chroms]
+    # Natural chromosome ordering (ChrA01..ChrA10, ChrC01..ChrC09, Chr1..Chr10)
+    chroms = sorted(work["chrom"].unique().tolist(), key=_natural_chrom_key)[:max_chroms]
     work = work[work["chrom"].isin(chroms)]
-    chrom_lengths = {}
+    job_chrom_lengths = opts.get("_job_chrom_lengths") if isinstance(opts.get("_job_chrom_lengths"), dict) else {}
+
+    chrom_lengths: Dict[str, float] = {}
+    length_source = "column"
     for ch in chroms:
         sub = work[work["chrom"] == ch]
+        max_start = float(sub["start"].max())
         explicit = sub["clen"].dropna()
-        chrom_lengths[ch] = float(explicit.max()) if len(explicit) else float(sub["start"].max()) * 1.08
+        if len(explicit) > 0:
+            ex_max = float(explicit.max())
+            if ex_max < max_start:
+                raise ValueError(
+                    f"Mapped chrom_len column '{len_col}' has max={ex_max:g} < max gene start={max_start:g} on '{ch}'. "
+                    "Verify that chrom_len contains chromosome lengths in bp (not protein length_aa)."
+                )
+            chrom_lengths[ch] = ex_max
+        elif ch in job_chrom_lengths and float(job_chrom_lengths[ch]) >= max_start:
+            chrom_lengths[ch] = float(job_chrom_lengths[ch])
+            length_source = "structure_metadata"
+        else:
+            chrom_lengths[ch] = max_start
+            length_source = "relative_max_start"
+
     max_len = max(chrom_lengths.values())
     scale_mb = max_len > 50_000
     div = 1e6 if scale_mb else 1e3
     unit = "Mb" if scale_mb else "kb"
 
-    grps = list(dict.fromkeys(work["grp"].tolist()))[:8]
+    # Map ALL unique groups cleanly (prevents KeyError on >= 9 groups!)
+    grps = list(dict.fromkeys(work["grp"].tolist()))
     pal = get_palette(str(opts.get("palette", "plant_green")), len(grps))
     grp_col_map = {g: pal[i] for i, g in enumerate(grps)}
 
@@ -253,16 +331,17 @@ def render_chrom_map(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     ax.set_xlim(-0.55, (len(chroms) - 1) * x_step + 1.35)
     ax.set_ylim(max_len / div * 1.08, -max_len / div * 0.10)
     ax.set_xticks([])
-    ax.set_ylabel(f"Physical Position ({unit})", fontweight="bold")
+    ylab = f"Relative Span ({unit}; chrom_len not provided)" if length_source == "relative_max_start" else f"Physical Position ({unit})"
+    ax.set_ylabel(ylab, fontweight="bold")
     ax.set_title(str(opts.get("title") or "Chromosomal Gene Physical Map"), pad=14)
     if len(grps) > 1:
         handles = [plt.Line2D([0], [0], color=grp_col_map[g], lw=3, label=g) for g in grps]
-        ax.legend(handles=handles, title=grp_col, loc="lower right")
+        ax.legend(handles=handles, title=grp_col, loc="lower right", fontsize=7.6 if len(grps) > 8 else 8.4)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["bottom"].set_visible(False)
     fig.tight_layout()
-    return fig, {"n_chroms": len(chroms), "n_genes": len(work)}
+    return fig, {"n_chroms": len(chroms), "n_genes": len(work), "n_groups": len(grps), "length_source": length_source}
 
 
 def render_gene_structure_track(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:

@@ -15,6 +15,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from phytoflow.core.mpl_lock import MPL_RENDER_LOCK
+
 PALETTES: Dict[str, Dict[str, str]] = {
     "nature": {"up": "#E64B35", "down": "#3C5488", "ns": "#B8C2CC", "accent": "#00A087", "cmap": "RdBu_r"},
     "plant_green": {"up": "#D95F02", "down": "#1B9E77", "ns": "#CBD5E1", "accent": "#2E7D32", "cmap": "PRGn"},
@@ -26,13 +28,21 @@ PALETTES: Dict[str, Dict[str, str]] = {
 def _save_fig(fig: plt.Figure, out_base: Path) -> Dict[str, str]:
     svg_path = out_base.with_suffix(".svg")
     png_path = out_base.with_suffix(".png")
-    fig.savefig(svg_path, format="svg", bbox_inches="tight")
-    fig.savefig(png_path, format="png", dpi=220, bbox_inches="tight")
-    plt.close(fig)
+    try:
+        fig.savefig(svg_path, format="svg", bbox_inches="tight")
+        fig.savefig(png_path, format="png", dpi=220, bbox_inches="tight")
+    finally:
+        plt.close(fig)
     return {"svg": str(svg_path), "png": str(png_path)}
 
 
-def plot_pca(tpm_df: pd.DataFrame, sample_groups: Dict[str, str], out_base: Path, palette_name: str = "nature") -> Dict[str, str]:
+def plot_pca(
+    tpm_df: pd.DataFrame,
+    sample_groups: Dict[str, str],
+    out_base: Path,
+    palette_name: str = "nature",
+    expr_unit: str = "TPM",
+) -> Dict[str, str]:
     pal = PALETTES.get(palette_name, PALETTES["nature"])
     sample_cols = [c for c in tpm_df.columns if c != "gene_id"]
     mat = np.log2(tpm_df[sample_cols].astype(float).to_numpy().T + 1.0)
@@ -87,7 +97,7 @@ def plot_pca(tpm_df: pd.DataFrame, sample_groups: Dict[str, str], out_base: Path
     ax.axvline(0, color="#E2E8F0", lw=0.8, ls="--")
     ax.set_xlabel(f"PC1 ({pc1_pct}% variance)", fontsize=10, fontweight="bold")
     ax.set_ylabel(f"PC2 ({pc2_pct}% variance)", fontsize=10, fontweight="bold")
-    ax.set_title("Sample PCA (log2 TPM + 1)", fontsize=11.5, fontweight="bold", pad=10)
+    ax.set_title(f"Sample PCA (log2 {expr_unit} + 1)", fontsize=11.5, fontweight="bold", pad=10)
     ax.legend(frameon=True, facecolor="white", edgecolor="#E2E8F0")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -104,13 +114,26 @@ def plot_volcano(
 ) -> Dict[str, str]:
     pal = PALETTES.get(palette_name, PALETTES["nature"])
     df = deg_df.copy()
+    df["padj"] = pd.to_numeric(df["padj"], errors="coerce")
+    df["log2FoldChange"] = pd.to_numeric(df["log2FoldChange"], errors="coerce")
+    tested_df = df.dropna(subset=["padj", "log2FoldChange"]).copy()
+    if tested_df.empty:
+        fig, ax = plt.subplots(figsize=(6.8, 5.2))
+        ax.text(0.5, 0.5, "No finite padj/log2FC values available\n(e.g., insufficient biological replicates).", ha="center", va="center", color="#475569")
+        ax.axis("off")
+        return _save_fig(fig, out_base)
+    df = tested_df
     padj_num = df["padj"].astype(float)
     pos_padj = padj_num[padj_num > 0]
     floor_p = max(1e-100, float(pos_padj.min()) * 0.1) if len(pos_padj) > 0 else 1e-100
     df["neg_log10_padj"] = -np.log10(np.clip(padj_num, floor_p, 1.0))
 
-    up = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] >= log2fc_threshold)]
-    down = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] <= -log2fc_threshold)]
+    if log2fc_threshold == 0.0:
+        up = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] > 0.0)]
+        down = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] < 0.0)]
+    else:
+        up = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] >= log2fc_threshold)]
+        down = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] <= -log2fc_threshold)]
     ns = df.drop(up.index).drop(down.index)
 
     is_large = len(df) > 2000
@@ -296,37 +319,62 @@ def build_all_plots_and_report(
     plots_dir = results_dir / "plots"
     plots_dir.mkdir(parents=True, exist_ok=True)
 
-    tpm_df = pd.read_csv(results_dir / "tpm_matrix.tsv", sep="\t")
+    tpm_path = results_dir / "tpm_matrix.tsv"
+    cpm_path = results_dir / "cpm_matrix.tsv"
+    if tpm_path.exists():
+        tpm_df = pd.read_csv(tpm_path, sep="\t")
+        expr_unit = "TPM"
+    elif cpm_path.exists():
+        tpm_df = pd.read_csv(cpm_path, sep="\t")
+        expr_unit = "CPM"
+    else:
+        tpm_df = pd.read_csv(results_dir / "counts_matrix.tsv", sep="\t")
+        expr_unit = "Counts"
     deg_df = pd.read_csv(results_dir / "deg_results.tsv", sep="\t")
+    deg_df["padj"] = pd.to_numeric(deg_df["padj"], errors="coerce")
+    deg_df["log2FoldChange"] = pd.to_numeric(deg_df["log2FoldChange"], errors="coerce")
     enrich_path = results_dir / "enrichment_results.tsv"
     enrich_df = pd.read_csv(enrich_path, sep="\t") if enrich_path.exists() else pd.DataFrame()
 
-    pca_files = plot_pca(tpm_df, sample_groups, plots_dir / "pca_plot", palette)
-    volcano_files = plot_volcano(deg_df, plots_dir / "volcano_plot", log2fc_threshold, padj_threshold, palette, highlight_genes)
-    heatmap_files = plot_deg_heatmap(tpm_df, deg_df, sample_groups, plots_dir / "deg_heatmap", top_n_heatmap, palette)
-    enrich_files = plot_enrichment_bubble(enrich_df, plots_dir / "enrichment_bubble", top_n_enrich, palette)
+    with MPL_RENDER_LOCK:
+        pca_files = plot_pca(tpm_df, sample_groups, plots_dir / "pca_plot", palette, expr_unit=expr_unit)
+        volcano_files = plot_volcano(deg_df, plots_dir / "volcano_plot", log2fc_threshold, padj_threshold, palette, highlight_genes)
+        heatmap_files = plot_deg_heatmap(tpm_df, deg_df, sample_groups, plots_dir / "deg_heatmap", top_n_heatmap, palette)
+        enrich_files = plot_enrichment_bubble(enrich_df, plots_dir / "enrichment_bubble", top_n_enrich, palette)
 
-    up_df = deg_df[(deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] >= log2fc_threshold)]
-    down_df = deg_df[(deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] <= -log2fc_threshold)]
+    valid_de = deg_df["padj"].notna() & deg_df["log2FoldChange"].notna()
+    if log2fc_threshold == 0.0:
+        up_df = deg_df[valid_de & (deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] > 0.0)]
+        down_df = deg_df[valid_de & (deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] < 0.0)]
+    else:
+        up_df = deg_df[valid_de & (deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] >= log2fc_threshold)]
+        down_df = deg_df[valid_de & (deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] <= -log2fc_threshold)]
     top_deg_rows = deg_df.head(20).to_dict(orient="records")
     top_enrich_rows = enrich_df.head(15).to_dict(orient="records") if not enrich_df.empty else []
 
     def _deg_table_html() -> str:
         trs = []
         for r in top_deg_rows:
-            lfc = float(r.get("log2FoldChange", 0.0))
-            padj = float(r.get("padj", 1.0))
-            badge = (
-                "<span class='tag up'>UP</span>"
-                if (padj < padj_threshold and lfc >= log2fc_threshold)
-                else ("<span class='tag down'>DOWN</span>" if (padj < padj_threshold and lfc <= -log2fc_threshold) else "<span class='tag ns'>NS</span>")
-            )
+            lfc = pd.to_numeric(r.get("log2FoldChange"), errors="coerce")
+            padj = pd.to_numeric(r.get("padj"), errors="coerce")
+            pval = pd.to_numeric(r.get("pvalue"), errors="coerce")
+            if pd.isna(padj) or pd.isna(lfc):
+                badge = "<span class='tag ns'>NA</span>"
+            elif padj < padj_threshold and (lfc > 0 if log2fc_threshold == 0 else lfc >= log2fc_threshold):
+                badge = "<span class='tag up'>UP</span>"
+            elif padj < padj_threshold and (lfc < 0 if log2fc_threshold == 0 else lfc <= -log2fc_threshold):
+                badge = "<span class='tag down'>DOWN</span>"
+            else:
+                badge = "<span class='tag ns'>NS</span>"
+            lfc_s = f"{float(lfc):.3f}" if pd.notna(lfc) else "NA"
+            p_s = f"{float(pval):.2e}" if pd.notna(pval) else "NA"
+            q_s = f"{float(padj):.2e}" if pd.notna(padj) else "NA"
             trs.append(
                 f"<tr><td><code>{html.escape(str(r.get('gene_id')))}</code></td>"
                 f"<td>{float(r.get('baseMean', 0)):.2f}</td>"
-                f"<td>{lfc:.3f}</td>"
-                f"<td>{float(r.get('pvalue', 1)):.2e}</td>"
-                f"<td>{padj:.2e}</td><td>{badge}</td></tr>"
+                f"<td>{lfc_s}</td>"
+                f"<td>{p_s}</td>"
+                f"<td>{q_s}</td><td>{badge}</td></tr>"
             )
         return "\n".join(trs)
 
