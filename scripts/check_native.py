@@ -85,23 +85,29 @@ def exercise():
         receipt['native']=str(webview.renderer)
         receipt['window']=list(w.get_size()) if hasattr(w,'get_size') else [w.width,w.height]
         save()
-        for view,button in [('rnaseq','btn-run-job'),('genefamily','btn-run-gf')]:
-            js("document.querySelector('[data-view=\""+view+"\"]').click()")
-            time.sleep(.4)
-            prior=js("document.querySelectorAll('.job-item .status-pill.completed').length")
-            js("document.getElementById('"+button+"').click()")
-            wait(lambda:js("document.querySelectorAll('.job-item .status-pill.completed').length")>prior,100)
-            receipt[view]=True
-            save()
         for method in ('pick_file','pick_directory'):
             js("window.testReturn=null;window.pywebview.api."+method+"().then(v=>window.testReturn=v);true")
             wait(close_panel,20)
             wait(lambda:js("window.testReturn===''"),10)
             receipt[method+'_cancelled']=True
             save()
+        wait(lambda:js("document.getElementById('health-pill').dataset.online==='yes'"))
+        for view,button in [('rnaseq','btn-run-job'),('genefamily','btn-run-gf')]:
+            js("document.querySelector('[data-view=\""+view+"\"]').click()")
+            time.sleep(.5)
+            prior=js("document.querySelectorAll('.job-item .status-pill.completed').length")
+            js("document.getElementById('"+button+"').click()")
+            time.sleep(2)
+            print(js("document.body.innerText.slice(-500)"),flush=True)
+            wait(lambda:js("document.querySelectorAll('.job-item .status-pill.completed').length")>prior,70)
+            receipt[view]=True
+            save()
         receipt['passed']=True
     except Exception as e:
         traceback.print_exc()
+        for p in Path(os.environ['PHYTOFLOW_DATA_DIR']).glob('jobs/*/job_state.json'):
+            state=json.loads(p.read_text(encoding='utf8'))
+            print(state['status'],state.get('error',''),flush=True)
         receipt['failure']=str(e)
     finally:
         save()
