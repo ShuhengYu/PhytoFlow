@@ -1,0 +1,18 @@
+{
+  "idempotent_launch": true,
+  "unconfirmed_missing_pid_stays_running": true,
+  "cancel_confirmed_worker_stopped": true,
+  "upload_interrupted_by_timeout": true,
+  "repeat_upload_verified": true,
+  "interrupted_scp_preserved_previous": true,
+  "redownload_verified": true,
+  "disconnected_while_remote_started": true,
+  "reattached_same_job_id_pid_html": true,
+  "metrics": {
+    "total_genes": 80,
+    "num_samples": 6,
+    "up_genes": 16,
+    "down_genes": 15,
+    "enriched_terms_fdr05": 5
+  }
+}

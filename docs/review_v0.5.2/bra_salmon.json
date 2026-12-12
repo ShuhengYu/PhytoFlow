@@ -1,0 +1,30 @@
+{
+  "key": "7c7a66",
+  "resume": false,
+  "threads": 8,
+  "fq_checked": 12,
+  "same_inputs": true,
+  "counts_sha256": "951b4a4abeb06b34d4abdc81ec1e282f50fc5e5addfc74afdf902720c3b9ad60",
+  "same_counts": true,
+  "elapsed_seconds": 147.3,
+  "deseq2": {
+    "key": "7c7a66",
+    "old": 257,
+    "new": 257,
+    "lost": 0,
+    "gained": 0,
+    "reversed": 0,
+    "same_table": true,
+    "sha256": "871fd35af7cb059a8077c8c93cfe418afa55de61e5e1a024f8291d66de39d9b6"
+  },
+  "edger": {
+    "key": "ed41a2",
+    "old": 121,
+    "new": 121,
+    "lost": 0,
+    "gained": 0,
+    "reversed": 0,
+    "same_table": true,
+    "sha256": "80274ace2b8ce47363986ffb871b7b327d2a4c7515b4bd023ffccca5b07ac1d9"
+  }
+}

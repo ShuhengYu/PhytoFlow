@@ -1,0 +1,29 @@
+{
+  "platform": "Linux-4.4.0-19041-Microsoft-x86_64-with-glibc2.35",
+  "arch": "x86_64",
+  "version": "0.5.2",
+  "frozen": false,
+  "pywebview": "6.2.1",
+  "native": "gtkwebkit2",
+  "storage": "absent",
+  "window": [
+    1360,
+    860
+  ],
+  "pick_file_cancelled": true,
+  "pick_directory_cancelled": true,
+  "rnaseq": true,
+  "genefamily": true,
+  "pick_directory_selected": true,
+  "pick_file_selected": true,
+  "chart_preview": true,
+  "save_cancelled": true,
+  "save_dialog": true,
+  "chart_files": true,
+  "native_download": true,
+  "passed": true,
+  "replay": true,
+  "same_pixels": true,
+  "revision": "6a9f016",
+  "archive_sha256": "f9b14899dac0c4c0389c3e40333b4a266412a39d60f67cbf6e1fdefb63202c4b"
+}

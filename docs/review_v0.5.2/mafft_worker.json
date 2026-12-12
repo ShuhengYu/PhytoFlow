@@ -1,0 +1,16 @@
+{
+  "complete": "completed",
+  "mafft": "v7.526 (2024/Apr/26)",
+  "flags": [
+    "--auto",
+    "--thread",
+    "4",
+    "--threadit",
+    "0"
+  ],
+  "proteins_sha256": "676c483f756bb576ceb6c94fd875737829e085e0f696e210db321baa03115d58",
+  "alignment_sha256": "bd158b907317ecb06bcd5576da0b2e965d16e8e09fbbb9b82e243aa7040af3a4",
+  "pairs": 52,
+  "valid": 30,
+  "median": 0.3105115
+}

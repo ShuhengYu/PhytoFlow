@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from xml.etree import ElementTree as ET
 
 import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,9 +42,26 @@ def metrics(mat, effects, threshold):
             sum(x>=threshold for x in ok.values()), sum(x<=-threshold for x in ok.values())]
 
 
-def run(tb, out):
+def check_bars(path, ids, effects, cutoff):
+    """Read exported bars in plotting order. Expect one bar per input member."""
+    axis = ET.parse(path).find(".//*[@id='axes_2']")
+    colors = ('e64b35', '3c5488', 'cbd5e1', 'e2e8f0')
+    actual = [c for shape in axis.iter() for c in colors if 'fill: #'+c in shape.get('style','').lower()]
+    expected = []
+    for gene in ids:
+        row = effects[gene]
+        if row[7]!='ok':
+            expected.append(colors[3])
+        elif float(row[6])>=.05 or abs(float(row[3]))<cutoff:
+            expected.append(colors[2])
+        else:
+            expected.append(colors[int(float(row[3])<0)])
+    assert actual==expected, (path.name,len(actual),len(expected))
+
+
+def run(tb, out, overlap_refits=None):
     snap = json.loads((ROOT/'docs/review_v0.5.1/validation.json').read_text())
-    ref = ROOT/'case_studies/v051_refit1'
+    ref = overlap_refits or ROOT/'case_studies/v051_refit1'
     jobs = {p.parent.name[-6:]:p for p in (ROOT/'case_studies/sprint_b_revalidation').glob('jobs_store*/jobs/*/results')}
     jar = next(tb.glob('TBtools*.jar'))
     jre = tb/'jre/bin'
@@ -56,7 +74,8 @@ def run(tb, out):
     def invoke(folder, *params):
         with (folder/'log.txt').open('wb') as log:
             subprocess.run([*command,str(folder),*params],stdout=log,stderr=subprocess.STDOUT,check=True,timeout=120)
-    for family,key in zip(snap['family'], ('4cf09a','7c7a66','e75a3e','e75a3e'),strict=True):
+    families = zip(snap['family'], ('4cf09a','7c7a66','e75a3e','e75a3e'),strict=True)
+    for family,key in (() if overlap_refits else families):
         d = out/family['name']
         d.mkdir()
         source = jobs[family['id']]/'family_members.tsv'
@@ -80,15 +99,18 @@ def run(tb, out):
         groups=json.loads((jobs[key]/'sample_groups.json').read_text())
         for i,cutoff in enumerate((1,2,1)):
             (d/'reproducibility_bundle.json').write_text(json.dumps({'parameters':{'log2fc_threshold':cutoff,'padj_threshold':.05}}))
-            _,pf = plot_linked_expression_heatmap(counts,deg,groups,members,ids,d/f'pass_{i}')
+            files,pf = plot_linked_expression_heatmap(counts,deg,groups,members,ids,d/f'pass_{i}')
+            check_bars(files['svg'],ids,effects,cutoff)
             observed=[pf[k] for k in ('matched_genes','all_zero_genes','untested_genes','family_deg_up','family_deg_down')]
             oracle = metrics(mat,effects,cutoff)
             assert observed==oracle,(observed,oracle)
             trials.append(observed)
         assert trials[0]==trials[2]==[family[k] for k in ('matched','zero','untested','up','down')]
+        assert (d/'pass_0.png').read_bytes()==(d/'pass_2.png').read_bytes()
         assert sha(deg)==meta['de_sha256'] and sha(counts)==meta['counts_sha256']
         receipt['families'].append(dict(name=family['name'],refit=key,table_rows_equal=True,
-                                          tb_rows=len(mat),pf_and_external_summary=trials))
+                                          tb_rows=len(mat),pf_and_external_summary=trials,
+                                          restored_png=True,checked_bars=3*len(ids)))
         print(family['name'],trials,flush=True)
     for i,pair in enumerate(snap['compare']):
         d=out/f'pair{i}'
@@ -120,10 +142,11 @@ if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('installation',type=Path)
     ap.add_argument('report',type=Path)
+    ap.add_argument('--overlap-refits',type=Path,help='Repeat only Table 2 overlaps using replay_v051.py output')
     args=ap.parse_args()
     if not __debug__:
         raise SystemExit('Run with assertions enabled')
     with tempfile.TemporaryDirectory() as tmp:
-        result=run(args.installation.resolve(),Path(tmp))
+        result=run(args.installation.resolve(),Path(tmp),args.overlap_refits)
     args.report.parent.mkdir(exist_ok=True,parents=True)
     args.report.write_text(json.dumps(result,indent=2)+'\n',encoding='utf8')

@@ -32,7 +32,9 @@
           65,
           8
         ]
-      ]
+      ],
+      "restored_png": true,
+      "checked_bars": 873
     },
     {
       "name": "BraWRKY",
@@ -61,7 +63,9 @@
           0,
           0
         ]
-      ]
+      ],
+      "restored_png": true,
+      "checked_bars": 450
     },
     {
       "name": "AtWRKY",
@@ -90,7 +94,9 @@
           37,
           1
         ]
-      ]
+      ],
+      "restored_png": true,
+      "checked_bars": 216
     },
     {
       "name": "AtNAC",
@@ -119,7 +125,9 @@
           44,
           9
         ]
-      ]
+      ],
+      "restored_png": true,
+      "checked_bars": 342
     }
   ],
   "overlaps": [

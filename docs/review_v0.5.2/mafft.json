@@ -1,0 +1,144 @@
+{
+  "input_sha256": "676c483f756bb576ceb6c94fd875737829e085e0f696e210db321baa03115d58",
+  "n": 72,
+  "version": "v7.526 (2024/Apr/26)",
+  "runs": [
+    {
+      "group": "archive",
+      "index": 1,
+      "sha256": "b3ae0d6b96c0e4a60ed086de97ba587a509dfa5db5544eac4f664a29b034265e",
+      "columns": 2772,
+      "pairs": 51,
+      "shared_with_first": 51,
+      "pair_digest": "d644cbd4de9d4ee2380c6c75f357848a28d05cd7c74ee930d4700db0526a09d7",
+      "valid": 25,
+      "median": 0.317449
+    },
+    {
+      "group": "archive",
+      "index": 2,
+      "sha256": "c3057879a30eff0c9a0c31339e802675693f81c67bf4e6c7d368c63952410b96",
+      "columns": 2793,
+      "pairs": 50,
+      "shared_with_first": 44,
+      "pair_digest": "8ea1d856342591d2e57cdf74d291877bd7da5ac769b8c3e799c9730a46939433",
+      "valid": 27,
+      "median": 0.30265
+    },
+    {
+      "group": "one",
+      "index": 1,
+      "sha256": "ab6c545c8b6e7ec8407a9ae1fbaa14fe94ea78b78ad211b07a8b5d4a3cd103b4",
+      "columns": 2859,
+      "pairs": 50,
+      "shared_with_first": 44,
+      "pair_digest": "af39a1191b17f5eb0dc318f6eef965191dd71e861398b7f62b93186bacbc99d5",
+      "valid": 27,
+      "median": 0.290132
+    },
+    {
+      "group": "four",
+      "index": 1,
+      "sha256": "c5ac6b216513a6d2636a3a5d847b529da72aafc334e96a829fdcaff15a9c6a5f",
+      "columns": 2771,
+      "pairs": 52,
+      "shared_with_first": 46,
+      "pair_digest": "d88034e0f90dd0ceb8e8870e8feee7fc676c9a012ec67994ba3be379e617e728",
+      "valid": 30,
+      "median": 0.33625499999999997
+    },
+    {
+      "group": "four_serial_refinement",
+      "index": 1,
+      "sha256": "bd158b907317ecb06bcd5576da0b2e965d16e8e09fbbb9b82e243aa7040af3a4",
+      "columns": 2767,
+      "pairs": 52,
+      "shared_with_first": 40,
+      "pair_digest": "adcf694fdf4455a48a42df44f9925e8cec4f11f42d64801bd19b1c3ae2750174",
+      "valid": 30,
+      "median": 0.3105115
+    },
+    {
+      "group": "one",
+      "index": 2,
+      "sha256": "ab6c545c8b6e7ec8407a9ae1fbaa14fe94ea78b78ad211b07a8b5d4a3cd103b4",
+      "columns": 2859,
+      "pairs": 50,
+      "shared_with_first": 44,
+      "pair_digest": "af39a1191b17f5eb0dc318f6eef965191dd71e861398b7f62b93186bacbc99d5",
+      "valid": 27,
+      "median": 0.290132
+    },
+    {
+      "group": "four",
+      "index": 2,
+      "sha256": "4de677ed0c1adfffa559a9f3e6319f34b2be323588649b5e37ca9ccbe3e86d83",
+      "columns": 2815,
+      "pairs": 48,
+      "shared_with_first": 42,
+      "pair_digest": "fffa96b15a5c228e051a6e8127f23b0b43a04c44695c337f5eae58c4bc64bb96",
+      "valid": 27,
+      "median": 0.317449
+    },
+    {
+      "group": "four_serial_refinement",
+      "index": 2,
+      "sha256": "bd158b907317ecb06bcd5576da0b2e965d16e8e09fbbb9b82e243aa7040af3a4",
+      "columns": 2767,
+      "pairs": 52,
+      "shared_with_first": 40,
+      "pair_digest": "adcf694fdf4455a48a42df44f9925e8cec4f11f42d64801bd19b1c3ae2750174",
+      "valid": 30,
+      "median": 0.3105115
+    },
+    {
+      "group": "one",
+      "index": 3,
+      "sha256": "ab6c545c8b6e7ec8407a9ae1fbaa14fe94ea78b78ad211b07a8b5d4a3cd103b4",
+      "columns": 2859,
+      "pairs": 50,
+      "shared_with_first": 44,
+      "pair_digest": "af39a1191b17f5eb0dc318f6eef965191dd71e861398b7f62b93186bacbc99d5",
+      "valid": 27,
+      "median": 0.290132
+    },
+    {
+      "group": "four",
+      "index": 3,
+      "sha256": "76251bf3512334b0455d1b094a7ca283932ed1f4b15815bfd0a74fb690384ef1",
+      "columns": 2762,
+      "pairs": 50,
+      "shared_with_first": 43,
+      "pair_digest": "d066f3758a95c55f161a1f2f4db7e79504afc86c9ad0996153488b7c6bc07ff0",
+      "valid": 27,
+      "median": 0.308919
+    },
+    {
+      "group": "four_serial_refinement",
+      "index": 3,
+      "sha256": "bd158b907317ecb06bcd5576da0b2e965d16e8e09fbbb9b82e243aa7040af3a4",
+      "columns": 2767,
+      "pairs": 52,
+      "shared_with_first": 40,
+      "pair_digest": "adcf694fdf4455a48a42df44f9925e8cec4f11f42d64801bd19b1c3ae2750174",
+      "valid": 30,
+      "median": 0.3105115
+    }
+  ],
+  "flags": {
+    "one": [
+      "--thread",
+      "1"
+    ],
+    "four": [
+      "--thread",
+      "4"
+    ],
+    "four_serial_refinement": [
+      "--thread",
+      "4",
+      "--threadit",
+      "0"
+    ]
+  }
+}
