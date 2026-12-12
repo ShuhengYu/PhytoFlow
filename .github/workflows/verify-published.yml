@@ -1,0 +1,40 @@
+name: Verify published PhytoFlow v0.5.2 archives
+on:
+  push:
+    branches: [codex/verify-v0.5.2]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    name: Verify downloads, architectures and checksums
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Get published files and compare with the release commit and build logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp scripts/verify_v052_release.py "$RUNNER_TEMP/verify_release.py"
+          git checkout --detach v0.5.2
+          mkdir -p dist/v0.5.2 build/release052
+          gh release download v0.5.2 -D dist/v0.5.2
+          gh run view 48982219343 --log > build/release052/48982219343.log
+          (cd dist/v0.5.2 && sha256sum --check SHA256SUMS.txt)
+          python -u "$RUNNER_TEMP/verify_release.py" 48982219343 48983061562
+          cat dist/v0.5.2/verification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhytoFlow-v0.5.2-verification
+          path: |
+            dist/v0.5.2/verification.json
+            dist/v0.5.2/SHA256SUMS.txt
+          if-no-files-found: error
