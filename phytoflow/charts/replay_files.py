@@ -34,8 +34,8 @@ except ModuleNotFoundError as exc:
 
 if __name__ == "__main__":
     recipe = json.loads((here / "recipe.json").read_text(encoding="utf-8"))
-    output = reproduce_from_bundle(here / "input_data.tsv", recipe, here / "reproduced")
-    print("Reproduced:", output)
+    reproduce_from_bundle(here / "input_data.tsv", recipe, here / "reproduced")
+    print("Reproduced in the reproduced/ folder next to this script.")
 '''
 
 GUIDE = """PhytoFlow BioChart   {version}   /   {chart}

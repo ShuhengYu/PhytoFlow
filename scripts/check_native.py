@@ -74,16 +74,22 @@ def close_panel(target=None):
             if target is None:
                 panel.performSelectorOnMainThread_withObject_waitUntilDone_('cancel:',None,False)
             else:
-                # The open panel has no editable save-as field. The fixture is
-                # its only file. Send events within this process to this panel.
-                for char,code in ([('\uf701',125)] if target.is_file() else [])+[('\r',36)]:
-                    if app.modalWindow()!=panel:
-                        break
-                    for kind in (AppKit.NSKeyDown,AppKit.NSKeyUp):
-                        event=AppKit.NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_(
-                            kind,(0.,0.),0,time.monotonic(),panel.windowNumber(),None,char,char,False,code)
-                        panel.performSelectorOnMainThread_withObject_waitUntilDone_('sendEvent:',event,False)
-                    time.sleep(.55)
+                # The macOS picker is hosted by a system service. Exercise it
+                # only on a disposable GUI runner with our modal in front.
+                if os.getenv('GITHUB_ACTIONS')!='true':
+                    raise RuntimeError('macOS file selection requires a dedicated CI runner')
+                import Quartz
+                print('active, key, permitted',app.isActive(),panel.isKeyWindow(),
+                      Quartz.CGPreflightPostEventAccess(), flush=True)
+                for code in ([125,36] if target.is_file() else [36]):
+                    if app.modalWindow()!=panel or not app.isActive() or not panel.isKeyWindow():
+                        return False
+                    if not Quartz.CGPreflightPostEventAccess():
+                        raise RuntimeError('Runner does not grant UI event permission')
+                    for down in (True,False):
+                        event=Quartz.CGEventCreateKeyboardEvent(None,code,down)
+                        Quartz.CGEventPost(Quartz.kCGHIDEventTap,event)
+                    time.sleep(.75)
             return True
         return False
     from gi.repository import Gtk, GLib
@@ -179,6 +185,7 @@ def exercise():
             save()
         receipt['passed']=all(receipt.get(key) for key in ('pick_directory_selected','pick_file_selected'))
     except Exception as e:
+        close_panel()
         traceback.print_exc()
         for p in Path(os.environ['PHYTOFLOW_DATA_DIR']).glob('jobs/*/job_state.json'):
             state=json.loads(p.read_text(encoding='utf8'))
