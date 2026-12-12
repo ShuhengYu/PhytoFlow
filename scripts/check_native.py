@@ -83,6 +83,7 @@ def exercise():
     try:
         wait(lambda:js("!!(document.querySelector('#btn-run-job') && window.pywebview && window.pywebview.api.pick_file)"))
         receipt['native']=str(webview.renderer)
+        receipt['storage']=js("(()=>{try{return window.localStorage?'available':'absent'}catch{return 'blocked'}})()")
         receipt['window']=list(w.get_size()) if hasattr(w,'get_size') else [w.width,w.height]
         save()
         for method in ('pick_file','pick_directory'):

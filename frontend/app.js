@@ -485,10 +485,20 @@ const I18N = {
   },
 };
 
+// WebKitGTK can disable storage entirely for private WebViews. Preferences are optional.
+const preferences = {
+  get(key) {
+    try { return window.localStorage?.getItem(key); } catch { return null; }
+  },
+  set(key, value) {
+    try { window.localStorage?.setItem(key, value); } catch { /* Keep in-memory state. */ }
+  }
+};
+
 const state = {
-  lang: localStorage.getItem("phytoflow_lang") || "zh",
-  theme: localStorage.getItem("phytoflow_theme") || "light",
-  railCollapsed: localStorage.getItem("phytoflow_rail") === "1",
+  lang: preferences.get("phytoflow_lang") || "zh",
+  theme: preferences.get("phytoflow_theme") || "light",
+  railCollapsed: preferences.get("phytoflow_rail") === "1",
   profiles: [],
   jobs: [],
   selectedJobId: null,
@@ -561,7 +571,7 @@ async function api(url, opts = {}) {
 function applyTheme(theme) {
   state.theme = theme === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", state.theme);
-  localStorage.setItem("phytoflow_theme", state.theme);
+  preferences.set("phytoflow_theme", state.theme);
   $("icon-sun").style.display = state.theme === "dark" ? "block" : "none";
   $("icon-moon").style.display = state.theme === "dark" ? "none" : "block";
 }
@@ -570,13 +580,13 @@ function applyRail(collapsed) {
   state.railCollapsed = Boolean(collapsed);
   $("btn-toggle-rail").setAttribute("aria-expanded", String(!state.railCollapsed));
   $("app-shell").classList.toggle("sidebar-collapsed", state.railCollapsed);
-  localStorage.setItem("phytoflow_rail", state.railCollapsed ? "1" : "0");
+  preferences.set("phytoflow_rail", state.railCollapsed ? "1" : "0");
 }
 
 function applyLang(lang) {
   state.lang = lang === "en" ? "en" : "zh";
   document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
-  localStorage.setItem("phytoflow_lang", state.lang);
+  preferences.set("phytoflow_lang", state.lang);
 
   document.querySelectorAll(".lang-opt").forEach((b) => {
     b.classList.toggle("active", b.dataset.lang === state.lang);
