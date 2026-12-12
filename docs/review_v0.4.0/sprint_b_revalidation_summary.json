@@ -220,6 +220,79 @@
         "jc_saturated_ks": 13
       },
       "kaks_has_purifying_label": false
+    },
+    "linked_nac_m2": {
+      "job_id": "pf_20261212_170334_a3e152",
+      "elapsed_sec": 66.0,
+      "summary_metrics": {
+        "family_members": 114,
+        "chromosomes": 5,
+        "tandem_pairs": 13,
+        "proximal_pairs": 4,
+        "dispersed_wgd_candidate_pairs": 58,
+        "valid_kaks_pairs": 46,
+        "undetermined_kaks_pairs": 29,
+        "median_kaks": 0.3011,
+        "family_deg_up": 44,
+        "family_deg_down": 9
+      },
+      "members": 114,
+      "kaks_total_pairs": 75,
+      "kaks_status_counts": {
+        "ok": 46,
+        "jc_saturated_ks": 20,
+        "saturated_ks_gt2": 9
+      },
+      "cis_raw_rows": 2186,
+      "cis_canonical_rows": 1965,
+      "ORE1_record": {
+        "project_id": "PF_AtNAC_101",
+        "family_name": "PF_AtNAC_101",
+        "gene_id": "AT5G39610",
+        "official_symbol": "NAC6",
+        "tx_id": "rna-NM_123323.3",
+        "chrom": "NC_003076.8",
+        "start": 15858398,
+        "end": 15859911,
+        "strand": "-",
+        "domain_count": 1,
+        "length_aa": 285
+      },
+      "NAP_record": {
+        "project_id": "PF_AtNAC_035",
+        "family_name": "PF_AtNAC_035",
+        "gene_id": "AT1G69490",
+        "official_symbol": "NAP",
+        "tx_id": "rna-NM_105616.4",
+        "chrom": "NC_003070.9",
+        "start": 26122080,
+        "end": 26123514,
+        "strand": "+",
+        "domain_count": 1,
+        "length_aa": 268
+      }
+    },
+    "three_way_bioconductor_and_exact_go_audit": {
+      "tested_genes": 14818,
+      "deseq2_degs": 7423,
+      "edger_degs": 7485,
+      "limma_degs": 7450,
+      "shared_deseq2_edger": 7198,
+      "shared_deseq2_limma": 7177,
+      "shared_all_three": 7118,
+      "overlap_pct_deseq2_edger": 96.97,
+      "overlap_pct_deseq2_limma": 96.69,
+      "jaccard_deseq2_edger": 0.9336,
+      "jaccard_deseq2_limma": 0.9326,
+      "lfc_pearson_deseq2_edger": 0.999275,
+      "lfc_spearman_deseq2_edger": 0.999975,
+      "lfc_pearson_deseq2_limma": 0.992099,
+      "lfc_spearman_deseq2_limma": 0.998429,
+      "lfc_pearson_edger_limma": 0.990243,
+      "go_eligible_universe": 2607,
+      "go_fisher_checked_terms": 615,
+      "go_fisher_max_neglog10p_diff": 4.26325641e-14,
+      "go_bh_max_neglog10padj_diff": 5.68434189e-14
     }
   },
   "part2_5species_production_m2_worker": [

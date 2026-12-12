@@ -10,7 +10,7 @@
 \usepackage{tabularx}
 \usepackage[colorlinks=true,urlcolor=blue]{hyperref}
 
-\title{\textbf{Supplementary Information --- PhytoFlow}}
+\title{\textbf{Supplementary Information --- PhytoFlow (v0.5.0)}}
 \author{Shuheng Yu$^{1}$ and Xiaoming Song$^{1,*}$\\
 \small $^{1}$College of Life Sciences, North China University of Science and Technology, Tangshan 063210, Hebei, China}
 \date{}
@@ -18,61 +18,48 @@
 \begin{document}
 \maketitle
 
-\section*{Supplementary Table S1. Public \textit{A. thaliana} RNA-seq Runs (\texttt{PRJNA1222333})}
-\begin{table}[h!]
-\centering\footnotesize
-\begin{tabular}{llll}
-\toprule
-\textbf{Sample ID} & \textbf{Group} & \textbf{SRA Run} & \textbf{Biological Context} \\
-\midrule
-\texttt{WT\_25d\_1..3} & Control (\texttt{WT\_25d}) & \texttt{SRR32309727--SRR32309729} & Col-0 mature green leaves (25 d, PE) \\
-\texttt{WT\_45d\_1..3} & Treatment (\texttt{WT\_45d}) & \texttt{SRR32309730--SRR32309732} & Col-0 naturally senescing leaves (45 d, PE) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section*{Supplementary Table S2. Cross-Engine Concordance on \texttt{PRJNA1222333}}
-\begin{table}[h!]
-\centering\footnotesize
-\begin{tabularx}{\textwidth}{l c c X}
-\toprule
-\textbf{Metric / Marker} & \textbf{Salmon + DESeq2} & \textbf{HISAT2 + fC + DESeq2} & \textbf{Notes} \\
-\midrule
-Runtime (4 threads) & 1,045.1~s (17.4~min) & 810.1~s (13.5~min) & Includes indexing + R + plots \\
-Quantified / DEGs & 38,295 / 6,730 & 38,295 / 6,661 & 6,223 shared (93.42\%; Jaccard 0.8682) \\
-GO Terms (FDR $< 0.05$) & 577 & 576 & Same top 10 (ranks 6 \& 7 swapped) \\
-\texttt{SAG12} (\texttt{AT5G45890}) & $+14.384$ ($4.31\times10^{-28}$) & $+14.414$ ($1.71\times10^{-22}$) & Senescence activator (UP) \\
-\texttt{WRKY75} (\texttt{AT5G13080}) & $+7.867$ ($5.11\times10^{-14}$) & $+7.907$ ($9.79\times10^{-15}$) & Senescence WRKY TF (UP) \\
-\texttt{ORE1} (\texttt{AT5G39610}) & $+5.666$ ($7.35\times10^{-23}$) & $+5.676$ ($6.96\times10^{-24}$) & Master senescence NAC TF (UP) \\
-\texttt{NAP} (\texttt{AT1G69490}) & $+2.875$ ($1.15\times10^{-11}$) & $+2.912$ ($2.96\times10^{-13}$) & Senescence NAC TF (UP) \\
-\texttt{RBCS1A} (\texttt{AT1G67090}) & $-4.945$ ($5.56\times10^{-24}$) & $-4.958$ ($9.82\times10^{-27}$) & Rubisco marker (DOWN) \\
-\texttt{CAB1} (\texttt{AT1G29930}) & $-5.280$ ($3.25\times10^{-7}$) & $-5.485$ ($6.73\times10^{-8}$) & Light-harvesting complex (DOWN) \\
-\texttt{WRKY53} / \texttt{WRKY6} & NS ($p_{\text{adj}} > 0.13$) & NS ($p_{\text{adj}} > 0.10$) & Early-senescence TFs (NS at 45 d) \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\section*{Supplementary Table S6. Independent Third-Party Gold-Standard Accuracy Validation}
+\section*{Supplementary Table S1. Verified Public Brassicaceae Cohorts}
 \begin{table}[h!]
 \centering\footnotesize
 \begin{tabularx}{\textwidth}{l l l X}
 \toprule
-\textbf{ID} & \textbf{Module} & \textbf{Gold-Standard Tool} & \textbf{Real Plant Dataset \& Quantitative Concordance} \\
+\textbf{BioProject / GEO} & \textbf{Species \& Reference} & \textbf{Samples} & \textbf{Accessions \& Verification} \\
 \midrule
-B1 & ProtParam Table~1 & BioPython \texttt{ProtParam} & 186 real \textit{A. thaliana} proteins (72 WRKY + 114 NAC): MW $r=1.000000$ (MAE 0.0026~kDa), GRAVY $r=0.999999$ (MAE 0.0003), pI $r=0.999796$ (MAE 0.0184). \\
-B2 & Nei--Gojobori $K_a/K_s$ & \texttt{KaKs\_Calculator 2.0} (\texttt{-m NG}, \texttt{-m YN}) & 127 paralogous pairs (73 estimable, 54 saturated): vs.\ NG $K_a$ $r=0.999996$, $K_s$ $r=0.99022$, $K_a/K_s$ $r=0.99724$ ($\rho=0.9909$, MAE 0.0306); 54/54 (100\%) saturated confirmed \texttt{NA}/$K_s>2$; vs.\ YN ($n=72$) $r=0.9145$ (100\% $<1$). \\
-B3 & RNA-seq \texttt{DESeq2} \& GO & Bioconductor \texttt{edgeR} QLF, \texttt{limma-voom}, \texttt{fisher.test} & \texttt{PRJNA1222333} (14,578 expressed genes; 576 sig.\ GO terms): vs.\ \texttt{edgeR} $\log_2\text{FC}$ $r=0.9984$ (98.37\% overlap); vs.\ \texttt{limma-voom} $r=0.9890$ (97.50\%); 5,983 (97.24\%) 3-way DEGs; GO vs.\ \texttt{fisher.test} $\max|\Delta\log_{10}p|=4.26\times10^{-14}$. \\
-B4 & Offline Motifs \& Cis & \texttt{HMMER3} Pfam \& BioPython \texttt{Bio.Seq} & 186 proteins \& 3,720 promoter cis cells: WRKY motifs 100.0\% precision / 100.0\% recall; NAC motifs 99.7\% precision / 73.7\% recall; Cis-scanner 3,720/3,720 (100.00\%) exact match (3,630 hits). \\
+\texttt{PRJNA682529} & \textit{B. napus} Darmor-bzh v10 (4n, Gmove) & 6 PE (19.39~GB) & \texttt{SRR13197314/13/04} (\texttt{T\_0h}) vs.\ \texttt{SRR13197300/299/298} (\texttt{T\_24h}); 12/12 MD5 verified \\
+\texttt{PRJDB14827} & \textit{B. rapa} Chiifu v4.1 (2n, BRAD) & 6 PE (1.05~GB) & \texttt{DRR420813--15} (\texttt{BL3F3\_CC}) vs.\ \texttt{DRR420816--18} (\texttt{BL3F3\_KK}); 12/12 MD5 verified \\
+\texttt{GSE289280} & \textit{A. thaliana} TAIR10.1 (2n, RefSeq) & 10 WT UMI matrices & \texttt{GSM8788316--20} (\texttt{WT\_25d}) vs.\ \texttt{GSM8788321--25} (\texttt{WT\_45d}); 10/10 SHA-256 verified \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Supplementary Table S6. Refreshed v0.5.0 Independent Third-Party Validation}
+\begin{table}[h!]
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{ID} & \textbf{Module} & \textbf{Reference} & \textbf{Real Plant Dataset \& Concordance} \\
+\midrule
+B1 & ProtParam Table~1 & BioPython \texttt{ProtParam} & 186 \textit{A. thaliana} proteins: MW $r=1.000000$, GRAVY $r=0.999999$, pI $r=0.999796$. \\
+B2 & Fixed NG86 Eq.~1 & \texttt{KaKs\_Calculator 2.0 -m NG} & 127 pairs: 127/127 exact \texttt{Sd}/\texttt{Nd}; 68 reliable ($K_s\le2$) pairs $K_a$ $r=0.999972$, $K_a/K_s$ $r=0.998949$ ($\rho=0.998053$, mean diff $+0.0102$). \\
+B3 & 10-WT DE \& GO & \texttt{edgeR}, \texttt{limma-voom}, \texttt{fisher.test} & \texttt{GSE289280} (14,818 genes; 2,607 eligible GO, 615 FDR $<0.05$): vs.\ \texttt{edgeR} $r=0.9993$, \texttt{limma} $r=0.9921$, 7,118 (95.89\%) 3-way DEGs; exact Fisher $\max|\Delta\log_{10}p|=4.26\times10^{-14}$, full BH $5.68\times10^{-14}$. \\
+B4 & Motifs \& Cis & \texttt{HMMER3} \& BioPython \texttt{Bio.Seq} & WRKY 100\% precision/recall; NAC 99.7\% precision / 73.7\% recall; Cis 3,720/3,720 (100\%) exact + MeJA physical dedup (280 $\rightarrow$ 140). \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \begin{figure}[h!]
 \centering
-\includegraphics[width=0.98\textwidth]{figures/FigS1_External_GoldStandard_Validation.png}
-\caption*{\textbf{Supplementary Figure S1.} Independent third-party gold-standard accuracy validation of PhytoFlow against (A) BioPython \texttt{ProtParam}, (B) official \texttt{KaKs\_Calculator 2.0} (\texttt{-m NG} and \texttt{-m YN}), (C) independent Bioconductor \texttt{edgeR} GLM-QLF, \texttt{limma-voom}, and exact \texttt{stats::fisher.test} across 576 GO terms, and (D) independent \texttt{HMMER3} Pfam envelopes and BioPython \texttt{Bio.Seq} promoter scanning.}
+\includegraphics[width=0.96\textwidth]{figures/FigS1_External_GoldStandard_Validation.png}
+\caption*{\textbf{Supplementary Figure S1.} Independent third-party gold-standard validation of PhytoFlow v0.5.0.}
 \end{figure}
 
-\section*{Supplementary Protocol \& Repository}
-Source code, complete Supplementary Tables S3--S6, unsigned OS launch guidance, and automated reproduction scripts (including \texttt{scripts/run\_external\_accuracy\_benchmarks.py}) are available at \url{https://github.com/ShuhengYu/PhytoFlow}.
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/FigS2A_Bnapus_WRKY_KaKs.png}\\[4pt]
+\includegraphics[width=0.88\textwidth]{figures/FigS2B_Bnapus_WRKY_ChromMap.png}
+\caption*{\textbf{Supplementary Figure S2.} Allotetraploid \textit{B. napus} Darmor-bzh v10 \texttt{BnaWRKY} $K_a/K_s$ (median 0.2651) and A/C subgenome chromosomal map (291 members).}
+\end{figure}
+
+\section*{Repository \& Reproduction}
+Complete Supplementary Tables S1--S6, unsigned OS launch notes, and all Sprint~B reproduction scripts are available at \url{https://github.com/ShuhengYu/PhytoFlow}.
 \end{document}

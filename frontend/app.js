@@ -10,7 +10,7 @@
 
 const I18N = {
   zh: {
-    brand_sub: "植物多组学工作台 v0.4",
+    brand_sub: "植物多组学工作台 v0.5",
     nav_rnaseq: "转录组一键分析",
     nav_rnaseq_sub: "RNA-seq 全流程",
     nav_gf: "基因家族一键分析",
@@ -193,7 +193,7 @@ const I18N = {
     toast_added_hl: "已加入画板高亮基因列表：",
   },
   en: {
-    brand_sub: "Plant Multi-Omics v0.4",
+    brand_sub: "Plant Multi-Omics v0.5",
     nav_rnaseq: "One-Click RNA-seq",
     nav_rnaseq_sub: "Transcriptome Pipeline",
     nav_gf: "Gene Family Analysis",
