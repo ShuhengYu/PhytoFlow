@@ -33,7 +33,8 @@ jobs:
           INTEL_ONLY: ${{ inputs.macos_intel_only }}
         run: |
           set -euo pipefail
-          targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-latest","name":"Linux-x64","arch":"x86_64"},{"os":"macos-latest","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
+          # Keep the Linux bundle and Playwright browser on the same Ubuntu LTS baseline.
+          targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-24.04","name":"Linux-x64","arch":"x86_64"},{"os":"macos-latest","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
           if [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
             targets=$(jq -c '[.[] | select(.os=="macos-15-intel")]' <<< "$targets")
           fi
