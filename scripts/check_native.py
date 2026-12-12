@@ -44,6 +44,9 @@ def close_panel(target=None):
                 if name.value == '#32770':
                     if target is None:
                         user.PostMessageW(wt.HWND(hwnd), 0x10, 0, 0)
+                    elif target.is_dir():
+                        # The dialog was opened at the fixture folder.
+                        user.PostMessageW(wt.HWND(hwnd),0x111,1,0)
                     else:
                         edits=[]
                         @ctypes.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
@@ -69,12 +72,9 @@ def close_panel(target=None):
             if target is None:
                 panel.performSelectorOnMainThread_withObject_waitUntilDone_('cancel:',None,False)
             else:
-                directory=target if target.is_dir() else target.parent
-                url=AppKit.NSURL.fileURLWithPath_(str(directory))
-                panel.performSelectorOnMainThread_withObject_waitUntilDone_('setDirectoryURL:',url,True)
-                time.sleep(1)
                 if target.is_file():
-                    panel.performSelectorOnMainThread_withObject_waitUntilDone_('setNameFieldStringValue:',target.name,True)
+                    panel.performSelectorOnMainThread_withObject_waitUntilDone_('setNameFieldStringValue:',target.name,False)
+                    time.sleep(.5)
                 panel.performSelectorOnMainThread_withObject_waitUntilDone_('ok:',None,False)
             return True
         return False
@@ -89,7 +89,7 @@ def close_panel(target=None):
                     panel.response(Gtk.ResponseType.CANCEL)
                 else:
                     panel.set_filename(str(target))
-                    GLib.timeout_add(600,lambda:panel.response(Gtk.ResponseType.OK))
+                    GLib.timeout_add(600,lambda current=panel:current.response(Gtk.ResponseType.OK))
         done.set()
         return False
     GLib.idle_add(cancel)
@@ -147,6 +147,9 @@ def exercise():
         directory.mkdir()
         fixture=directory/'sample 01.tsv'
         fixture.write_text('id\tvalue\nA\t12\n',encoding='utf-8')
+        # Start at the fixture folder, leaving the panel and its return value native.
+        original_dialog=w.create_file_dialog
+        w.create_file_dialog=lambda kind:original_dialog(kind,directory=str(directory))
         for method,path in [('pick_directory',directory),('pick_file',fixture)]:
             js("window.testReturn=null;window.pywebview.api."+method+"().then(v=>window.testReturn=v);true")
             time.sleep(.75)
@@ -154,13 +157,14 @@ def exercise():
                 wait(lambda:close_panel(path),10)
                 wait(lambda:js("window.testReturn!==null"),7)
                 selected=js("window.testReturn")
+                print(method,ascii(selected),flush=True)
                 receipt[method+'_selected']=bool(selected and Path(selected).resolve()==path)
             except TimeoutError:
                 close_panel()
                 wait(lambda:js("window.testReturn!==null"),7)
                 receipt[method+'_selected']=False
             save()
-        receipt['passed']=True
+        receipt['passed']=all(receipt.get(key) for key in ('pick_directory_selected','pick_file_selected'))
     except Exception as e:
         traceback.print_exc()
         for p in Path(os.environ['PHYTOFLOW_DATA_DIR']).glob('jobs/*/job_state.json'):

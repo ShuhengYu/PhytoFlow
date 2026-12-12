@@ -44,6 +44,7 @@ jobs:
           PY
           python -m PyInstaller --noconfirm diagnostic.spec
       - name: Native WebView and file/folder dialog checks
+        timeout-minutes: 5
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
