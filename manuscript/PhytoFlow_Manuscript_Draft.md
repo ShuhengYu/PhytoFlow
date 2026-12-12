@@ -142,6 +142,12 @@ We compared protein properties against Biopython [4] for 186 Arabidopsis candida
 
 Two four-thread MAFFT runs with the same 72 ungapped WRKY proteins produced alignments of 2,772 and 2,793 columns. The resulting 51 and 50 candidate pairs shared 44 pairs. Median reportable Ka/Ks values were 0.3174 and 0.3026, respectively. On 127 fixed codon alignments, both printed substitution counts agreed with KaKs_Calculator to within 0.001 for every pair and within 0.0001 for 65 pairs. The maximum absolute difference was 0.0003. This check holds pairing and alignment fixed.
 
+### Direct comparison with TBtools-II
+
+We used the same archived inputs to compare PhytoFlow 0.5.2 with two TBtools-II [2] Java components (Table S7). Across the five contrasts in Table 2, the two programs agreed on all 15 exclusive and shared region counts. For the four families in Table 3, TBtools-II selected 627 member records from each of the count and differential expression tables in aggregate. The selected rows matched the source values. An external summary of these rows agreed with the linked PhytoFlow reports on matching, zero profiles, unavailable tests and both directions of change. Increasing the absolute log2 fold change cutoff from 1 to 2 reduced the B. napus WRKY calls from 73 to 41. Restoring the cutoff recovered the original totals in all four families.
+
+The comparison identifies where the workflow integrates separate operations. The TBtools-II adapter selected rows from each table and a separate script classified their test status. The PhytoFlow report took the family, matrix and fitted statistics together and returned these counts with the heatmap. We evaluated these components only. Neither interaction time nor the full range of functions in the TBtools-II interface was assessed.
+
 ## Discussion
 
 The main practical finding was the gap between effect correlation and agreement on a thresholded list. In B. rapa, changing how Salmon quantities entered the model had a larger effect on the number of edgeR calls than switching the alignment route under DESeq2. Both the count definition and the model should therefore accompany a reported DEG total. The two engines also handle low counts differently. Our common test set conditions the correlation on the availability of adjusted P values and excludes some low-information genes.

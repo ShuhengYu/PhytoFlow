@@ -172,6 +172,22 @@ All rows & 37,336 & 8,870 & 2,607 & 117 & 615 \\
 
 In the tested population 76.4\% of genes had a non-root annotation. Of the 117 significant terms with this background, 114 were also significant with all rows as the population. The change in the background alters term membership and the null distribution.
 
+\subsection*{Table S7. Comparison of family reporting with TBtools-II row selection and independent summarization}
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-28pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.13698\linewidth}>{\raggedright\arraybackslash}p{0.15655\linewidth}>{\raggedright\arraybackslash}p{0.15655\linewidth}>{\raggedright\arraybackslash}p{0.15655\linewidth}>{\raggedright\arraybackslash}p{0.11741\linewidth}>{\raggedright\arraybackslash}p{0.11741\linewidth}>{\raggedright\arraybackslash}p{0.15655\linewidth}}\toprule
+\textbf{Family} & \textbf{Selected} & \textbf{All zero} & \textbf{Untested} & \textbf{At 1} & \textbf{At 2} & \textbf{Restored} \\
+\midrule
+BnaWRKY & 291 & 46 & 92 & 65/8 & 38/3 & 65/8 \\
+BraWRKY & 150 & 46 & 93 & 0/0 & 0/0 & 0/0 \\
+AtWRKY & 72 & 9 & 13 & 37/1 & 28/0 & 37/1 \\
+AtNAC & 114 & 31 & 47 & 44/9 & 33/8 & 44/9 \\
+\bottomrule\end{tabular}\par}
+
+Entries at each absolute log2 fold change cutoff give higher/lower counts at adjusted P below 0.05. Zero profiles are included in untested. These are repeated summaries of fixed fits. The 627 records are family memberships across datasets. We supplied gene counts for the zero-profile check and did not compare heatmap intensities.
+
+For each set we ran the installed TBtools-II TableRowManipulator twice with exact identifiers, once per table. An independent Python summary of its output supplied the comparison values. The PhytoFlow 0.5.2 linked report was rendered three times per family. For the five pairs in Table 2, we supplied identical gene sets to TBtools-II GetOverlapSets and the PhytoFlow Venn renderer. We verified TBtools-II memberships against set arithmetic and read the three displayed counts from each PhytoFlow plot. Left-only, right-only and shared counts in table order were 2007/3411/13482, 501/1518/14988, 88/162/169, 141/5/116 and 55/389/8815. The Java adapter and driver are in scripts/compare. The installed binary is identified by its SHA-256 digest in docs/review\_\allowbreak{}v0.5.2/comparison.json.
+
 \subsection*{Reproduction and scope}
 The numerical snapshot is in docs/review\_\allowbreak{}v0.5.1/validation.json. The accompanying reference\_\allowbreak{}files.json records SHA-256 digests of the reference inputs used in the archive. The worker\_\allowbreak{}checks.json file records a new B. rapa Salmon run from FASTQ, a featureCounts run from cached B. rapa alignments and an independent B. napus family extraction. The two B. rapa workers reproduced the count and DE tables from the refits. The B. napus worker reproduced the same membership table. Seven WRKY models disagreed with at least one source metadata field.
 
