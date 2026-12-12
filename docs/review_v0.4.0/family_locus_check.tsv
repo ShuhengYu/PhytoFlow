@@ -1,0 +1,188 @@
+family	locus_id	in_phytoflow	in_planttfdb	planttfdb_tf_ids_at_locus	status	project_label_NOT_symbol	representative_tx	length_aa	n_pfam_domains	n_pwm_hits	pwm_id_order	planttfdb_family_page
+WRKY	AT1G13960	1	1	2	both	AtWRKY1	rna-NM_101262.3	514	2	5	M1,M2,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G18860	1	1	1	both	AtWRKY2	rna-NM_001332376.1	528	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G29280	1	1	1	both	AtWRKY3	rna-NM_102668.4	259	1	3	M1,M4,M5	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G29860	1	1	1	both	AtWRKY4	rna-NM_102726.3	282	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G30650	1	1	1	both	AtWRKY5	rna-NM_102802.2	430	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G55600	1	1	1	both	AtWRKY6	rna-NM_104436.2	485	1	2	M1,M5	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G62300	1	1	1	both	AtWRKY7	rna-NM_104910.3	553	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G64000	1	1	1	both	AtWRKY8	rna-NM_105073.2	195	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G66550	1	1	2	both	AtWRKY9	rna-NM_105326.1	254	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G66560	1	1	1	both	AtWRKY10	rna-NM_105327.2	249	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G66600	1	1	1	both	AtWRKY11	rna-NM_105331.4	241	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G68150	1	1	1	both	AtWRKY12	rna-NM_105485.4	374	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G69310	1	1	2	both	AtWRKY13	rna-NM_001334407.1	287	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G69810	1	1	1	both	AtWRKY14	rna-NM_105649.3	387	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G80590	1	1	1	both	AtWRKY15	rna-NM_106707.2	235	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT1G80840	1	1	1	both	AtWRKY16	rna-NM_106732.4	302	1	1	M1	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G03340	1	1	1	both	AtWRKY17	rna-NM_126385.4	513	2	5	M1,M2,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G04880	1	1	2	both	AtWRKY18	rna-NM_126520.4	487	2	5	M2,M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G21900	1	1	1	both	AtWRKY19	rna-NM_179688.2	202	1	1	M1	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G23320	1	1	2	both	AtWRKY20	rna-NM_127896.3	317	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G24570	1	1	1	both	AtWRKY21	rna-NM_128018.3	321	1	2	M1,M5	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G25000	1	1	1	both	AtWRKY22	rna-NM_128058.4	271	1	2	M1,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G30250	1	1	1	both	AtWRKY23	rna-NM_128578.4	393	2	4	M2,M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G30590	1	1	1	both	AtWRKY24	rna-NM_128611.3	380	1	2	M1,M5	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G34830	1	1	1	both	AtWRKY25	rna-NM_001336530.1	436	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G37260	1	1	2	both	AtWRKY26	rna-NM_129282.4	429	2	5	M1,M2,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G38470	1	1	1	both	AtWRKY27	rna-NM_129404.4	519	2	5	M1,M2,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G40740	1	1	2	both	AtWRKY28	rna-NM_001336861.1	301	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G40750	1	1	1	both	AtWRKY29	rna-NM_129637.3	346	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G44745	1	1	1	both	AtWRKY30	rna-NM_130039.3	218	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G46130	1	1	2	both	AtWRKY31	rna-NM_130175.3	109	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G46400	1	1	1	both	AtWRKY32	rna-NM_130204.3	295	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT2G47260	1	1	1	both	AtWRKY33	rna-NM_130294.4	337	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT3G01080	1	1	1	both	AtWRKY34	rna-NM_001337310.1	461	2	5	M1,M2,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT3G01970	1	1	1	both	AtWRKY35	rna-NM_111063.4	147	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT3G04670	1	1	2	both	AtWRKY36	rna-NM_111339.3	330	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT3G56400	1	1	1	both	AtWRKY37	rna-NM_115498.4	294	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT3G58710	1	1	2	both	AtWRKY38	rna-NM_180689.3	272	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT3G62340	1	1	1	both	AtWRKY39	rna-NM_116099.3	277	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G01250	1	1	1	both	AtWRKY40	rna-NM_116355.3	298	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G01720	1	1	1	both	AtWRKY41	rna-NM_116402.4	489	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G04450	1	1	1	both	AtWRKY42	rna-NM_116683.3	528	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G11070	1	1	2	both	AtWRKY43	rna-NM_117177.3	313	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G12020	1	1	3	both	AtWRKY44	rna-NM_001125496.2	1895	2	3	M2,M4,M1	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G18170	1	1	1	both	AtWRKY45	rna-NM_117927.3	318	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G22070	1	1	1	both	AtWRKY46	rna-NM_001341526.1	538	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G23550	1	1	1	both	AtWRKY47	rna-NM_118486.6	310	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G23810	1	1	1	both	AtWRKY48	rna-NM_118512.3	324	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G24240	1	1	1	both	AtWRKY49	rna-NM_118557.4	353	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G26440	1	1	1	both	AtWRKY50	rna-NM_118777.2	568	2	5	M2,M4,M1,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G26640	1	1	2	both	AtWRKY51	rna-NM_179119.5	557	2	5	M1,M4,M2,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G30935	1	1	1	both	AtWRKY52	rna-NM_119241.6	466	2	5	M1,M4,M2,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G31550	1	1	2	both	AtWRKY53	rna-NM_179228.2	325	1	2	M1,M5	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G31800	1	1	2	both	AtWRKY54	rna-NM_119329.4	310	1	2	M1,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT4G39410	1	1	1	both	AtWRKY55	rna-NM_120101.3	304	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G01900	1	1	1	both	AtWRKY56	rna-NM_120268.4	263	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G07100	1	1	2	both	AtWRKY57	rna-NM_120792.2	309	2	5	M1,M2,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G13080	1	1	1	both	AtWRKY58	rna-NM_121311.5	145	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G15130	1	1	1	both	AtWRKY59	rna-NM_121517.3	548	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G22570	1	1	1	both	AtWRKY60	rna-NM_122163.3	289	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G24110	1	1	1	both	AtWRKY61	rna-NM_122316.3	303	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G26170	1	1	1	both	AtWRKY62	rna-NM_122518.3	173	1	2	M1,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G28650	1	1	1	both	AtWRKY63	rna-NM_122748.3	330	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G41570	1	1	1	both	AtWRKY64	rna-NM_123521.4	179	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G43290	1	1	1	both	AtWRKY65	rna-NM_123695.3	274	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G45050	1	1	2	both	AtWRKY66	rna-NM_180802.2	1372	1	3	M1,M4,M5	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G45260	1	1	1	both	AtWRKY67	rna-NM_123894.4	1288	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G46350	1	1	1	both	AtWRKY68	rna-NM_124005.5	326	1	3	M1,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G49520	1	1	1	both	AtWRKY69	rna-NM_124329.3	399	1	4	M1,M4,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G52830	1	1	1	both	AtWRKY70	rna-NM_124661.3	348	1	2	M1,M4	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G56270	1	1	1	both	AtWRKY71	rna-NM_125010.3	687	2	5	M2,M4,M1,M5,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+WRKY	AT5G64810	1	1	1	both	AtWRKY72	rna-NM_125877.4	194	1	2	M1,M3	https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath
+NAC	AT1G01010	1	1	1	both	AtNAC1	rna-NM_099983.2	429	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G01720	1	1	1	both	AtNAC2	rna-NM_100054.3	289	1	4	M1,M5,M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G02210	1	1	1	both	AtNAC3	rna-NM_100102.1	87	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G02220	1	1	1	both	AtNAC4	rna-NM_100103.3	394	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G02230	1	1	1	both	AtNAC5	rna-NM_100104.3	359	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G02250	1	1	1	both	AtNAC6	rna-NM_100105.3	362	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G03490	1	1	1	both	AtNAC7	rna-NM_100231.3	281	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G12260	1	1	1	both	AtNAC8	rna-NM_101098.5	395	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G19040	1	1	1	both	AtNAC9	rna-NM_101762.2	172	1	1	M1	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G25580	1	1	1	both	AtNAC10	rna-NM_102369.3	449	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G26870	1	1	1	both	AtNAC11	rna-NM_102451.2	418	1	4	M1,M5,M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G28470	1	1	1	both	AtNAC12	rna-NM_102615.3	314	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G32510	1	1	1	both	AtNAC13	rna-NM_102986.3	283	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G32770	1	1	1	both	AtNAC14	rna-NM_103011.2	358	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G32870	1	1	2	both	AtNAC15	rna-NM_001333020.1	564	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G33060	1	1	2	both	AtNAC16	rna-NM_202225.2	652	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G33280	1	1	1	both	AtNAC17	rna-NM_103057.4	305	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G34180	1	1	2	both	AtNAC18	rna-NM_001084179.1	576	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G34190	1	1	1	both	AtNAC19	rna-NM_103142.4	557	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G52880	1	1	1	both	AtNAC20	rna-NM_104166.3	320	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G52890	1	1	1	both	AtNAC21	rna-NM_104167.6	317	1	4	M1,M5,M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G54330	1	1	1	both	AtNAC22	rna-NM_104311.3	301	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G56010	1	1	2	both	AtNAC23	rna-NM_104479.2	324	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G60240	1	1	1	both	AtNAC24	rna-NM_104714.4	175	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G60280	1	1	1	both	AtNAC25	rna-NM_104718.1	347	2	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G60300	1	1	1	both	AtNAC26	rna-NM_104719.1	322	2	1	M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G60340	1	1	1	both	AtNAC27	rna-NM_104721.1	371	1	1	M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G60350	1	1	1	both	AtNAC28	rna-NM_104722.1	320	2	1	M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G60380	1	1	1	both	AtNAC29	rna-NM_104725.1	318	2	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G61110	1	1	1	both	AtNAC30	rna-NM_104792.3	323	1	4	M1,M5,M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G62700	1	1	1	both	AtNAC31	rna-NM_001334050.1	394	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G64100	1	1	1	both	AtNAC32	rna-NM_001084301.1	806	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G64105	1	1	1	both	AtNAC33	rna-NM_105084.2	161	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G65910	1	1	1	both	AtNAC34	rna-NM_105263.3	631	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G69490	1	1	1	both	AtNAC35	rna-NM_105616.4	268	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G71930	1	1	1	both	AtNAC36	rna-NM_001334512.1	324	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G76420	1	1	1	both	AtNAC37	rna-NM_106292.3	334	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G77450	1	1	1	both	AtNAC38	rna-NM_106394.3	253	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT1G79580	1	1	3	both	AtNAC39	rna-NM_001334893.1	371	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT2G02450	1	1	2	both	AtNAC40	rna-NM_126301.4	414	1	4	M1,M5,M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT2G17040	1	1	1	both	AtNAC41	rna-NM_127259.4	276	1	4	M1,M5,M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT2G18060	1	1	1	both	AtNAC42	rna-NM_001335579.1	365	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT2G24430	1	1	2	both	AtNAC43	rna-NM_128004.4	316	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT2G27300	1	1	1	both	AtNAC44	rna-NM_128289.2	335	1	2	M1,M2	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT2G33480	1	1	2	both	AtNAC45	rna-NM_128908.5	268	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT2G43000	1	1	1	both	AtNAC46	rna-NM_129861.3	275	1	3	M1,M5,M2	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT2G46770	1	1	1	both	AtNAC47	rna-NM_130243.3	365	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G01600	1	1	1	both	AtNAC48	rna-NM_001337348.1	366	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G03200	1	1	1	both	AtNAC49	rna-NM_111190.3	479	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G04060	1	1	1	both	AtNAC50	rna-NM_111277.2	338	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G04070	1	1	2	both	AtNAC51	rna-NM_111278.4	359	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G04410	1	1	1	both	AtNAC52	rna-NM_111312.1	76	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G04420	1	1	2	both	AtNAC53	rna-NM_111313.2	342	1	1	M2	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G04430	1	1	1	both	AtNAC54	rna-NM_111314.1	198	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G10480	1	1	3	both	AtNAC55	rna-NM_001161130.1	526	2	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G10490	1	1	2	both	AtNAC56	rna-NM_180223.4	451	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G10500	1	1	1	both	AtNAC57	rna-NM_111885.4	549	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G12910	1	1	1	both	AtNAC58	rna-NM_112127.4	303	1	3	M1,M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G12977	1	1	1	both	AtNAC59	rna-NM_001035606.4	279	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G15170	1	1	1	both	AtNAC60	rna-NM_112380.3	310	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G15500	1	1	1	both	AtNAC61	rna-NM_112418.4	317	1	4	M1,M5,M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G15510	1	1	1	both	AtNAC62	rna-NM_112419.4	364	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G17730	1	1	1	both	AtNAC63	rna-NM_112654.2	246	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G18400	1	1	1	both	AtNAC64	rna-NM_112725.2	314	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G29035	1	1	1	both	AtNAC65	rna-NM_113825.4	318	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G44290	1	1	1	both	AtNAC66	rna-NM_114297.3	335	1	1	M2	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G44350	1	1	2	both	AtNAC67	rna-NM_001125299.2	241	1	2	M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G46565	1	0	0	job_only	AtNAC68	rna-NM_001339265.1	86	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G49530	1	1	1	both	AtNAC69	rna-NM_114813.4	469	1	2	M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G55210	1	1	1	both	AtNAC70	rna-NM_115379.2	280	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G56520	1	1	1	both	AtNAC71	rna-NM_115510.1	175	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G56530	1	1	1	both	AtNAC72	rna-NM_115511.1	319	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G56560	1	1	1	both	AtNAC73	rna-NM_115514.1	228	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT3G61910	1	1	1	both	AtNAC74	rna-NM_116056.2	334	1	4	M1,M5,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G01520	1	1	1	both	AtNAC75	rna-NM_116382.1	302	1	1	M5	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G01540	1	1	2	both	AtNAC76	rna-NM_116384.3	473	1	2	M5,M2	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G01550	1	1	1	both	AtNAC77	rna-NM_116385.4	457	1	2	M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G10350	1	1	1	both	AtNAC78	rna-NM_117103.3	341	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G17980	1	1	1	both	AtNAC79	rna-NM_001341249.1	292	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G27410	1	1	2	both	AtNAC80	rna-NM_001084983.1	314	1	4	M1,M5,M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G28500	1	1	1	both	AtNAC81	rna-NM_118992.3	305	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G28530	1	1	2	both	AtNAC82	rna-NM_118995.3	352	1	4	M1,M5,M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G29230	1	1	1	both	AtNAC83	rna-NM_119067.2	498	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G35580	1	1	3	both	AtNAC84	rna-NM_001125650.1	534	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT4G36160	1	1	1	both	AtNAC85	rna-NM_001342406.1	381	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G04395	1	0	0	job_only	AtNAC86	rna-NM_001342772.1	187	1	4	M1,M5,M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G04400	0	1	1	db_only							https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G04410	1	1	1	both	AtNAC87	rna-NM_120523.4	567	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G07680	1	1	2	both	AtNAC88	rna-NM_120850.4	329	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G08790	1	1	1	both	AtNAC89	rna-NM_147856.4	283	1	4	M1,M5,M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G09330	1	1	4	both	AtNAC90	rna-NM_001085082.1	489	1	3	M1,M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G13180	1	1	1	both	AtNAC91	rna-NM_121321.4	252	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G14000	1	1	1	both	AtNAC92	rna-NM_001343305.1	262	2	1	M1	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G14490	1	1	1	both	AtNAC93	rna-NM_001343339.1	361	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G17260	1	1	1	both	AtNAC94	rna-NM_121732.2	476	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G18037	1	1	1	both	AtNAC95	rna-NM_001125772.1	71	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G18270	1	1	2	both	AtNAC96	rna-NM_121832.4	335	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G18300	1	1	1	both	AtNAC97	rna-NM_121835.1	147	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G22290	1	1	1	both	AtNAC98	rna-NM_122134.4	340	1	1	M2	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G22380	1	1	1	both	AtNAC99	rna-NM_122143.3	235	1	2	M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G24590	1	1	1	both	AtNAC100	rna-NM_122367.4	451	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G39610	1	1	1	both	AtNAC101	rna-NM_123323.3	285	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G39690	1	1	1	both	AtNAC102	rna-NM_123331.1	294	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G39820	1	1	1	both	AtNAC103	rna-NM_123345.3	337	1	4	M1,M5,M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G41090	1	1	1	both	AtNAC104	rna-NM_123474.2	212	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G46590	1	1	1	both	AtNAC105	rna-NM_124029.3	292	1	4	M1,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G50820	1	1	1	both	AtNAC106	rna-NM_124460.4	193	1	1	M1	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G53950	1	1	1	both	AtNAC107	rna-NM_124774.3	375	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G56620	1	1	1	both	AtNAC108	rna-NM_001345209.1	414	1	0		https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G61430	1	1	1	both	AtNAC109	rna-NM_125536.4	336	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G62380	1	1	1	both	AtNAC110	rna-NM_001345546.1	348	1	5	M1,M5,M2,M4,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G63790	1	1	1	both	AtNAC111	rna-NM_001345612.1	322	1	4	M1,M5,M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G64060	1	1	1	both	AtNAC112	rna-NM_125802.3	356	1	4	M1,M5,M2,M3	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G64530	1	1	1	both	AtNAC113	rna-NM_125849.4	187	1	1	M1	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath
+NAC	AT5G66300	1	1	1	both	AtNAC114	rna-NM_126028.3	292	1	4	M1,M5,M2,M4	https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath

@@ -1,0 +1,332 @@
+{
+  "local_probes": {
+    "gene_id_in_preflight_remoteM1_remoteM2": [
+      "BjuA001",
+      "gene:BjuA001",
+      "BjuA001"
+    ],
+    "only_raw_p_volcano_mapping": {
+      "gene": "gene_id",
+      "lfc": "log2FoldChange",
+      "padj": "pvalue"
+    },
+    "one_sample_per_group_python_g100_padj": 0.0011678392744816656,
+    "hist": {
+      "plotted": 50001,
+      "zip_rows": 50000,
+      "zip_max": 49999
+    },
+    "Venn4_expected_to_label_center_region_mismatches": {
+      "ABD": "ACD",
+      "ACD": "ABD"
+    },
+    "PCA": {
+      "input": 501,
+      "stats": 500,
+      "visible": 455
+    },
+    "local_GF_mock_selected_without_HMM_or_WRKY": 30
+  },
+  "inputs": {
+    "WT_25d_1": {
+      "run": "SRR32309067",
+      "archive_pairs": 5012184,
+      "R1_md5_matches_ena": true,
+      "R1_polyT10_among_first_10000": 9560,
+      "R2_md5_matches_ena": true,
+      "R2_polyT10_among_first_10000": 224,
+      "geo": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM8788316",
+      "geo_3prime_R1_barcode_UMI": true,
+      "counts_url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8788nnn/GSM8788316/suppl/GSM8788316_WT_25d_1.txt.gz",
+      "counts_gz_sha256": "88bfab8eab7bff49cfa03cda62b80e3cef88ede8b091ba9c0467718475eccfa9"
+    },
+    "WT_25d_2": {
+      "run": "SRR32309066",
+      "archive_pairs": 5835926,
+      "R1_md5_matches_ena": true,
+      "R1_polyT10_among_first_10000": 9632,
+      "R2_md5_matches_ena": true,
+      "R2_polyT10_among_first_10000": 194,
+      "geo": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM8788317",
+      "geo_3prime_R1_barcode_UMI": true,
+      "counts_url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8788nnn/GSM8788317/suppl/GSM8788317_WT_25d_2.txt.gz",
+      "counts_gz_sha256": "4290a0a8262218dcb13c9647f448b7363da487394ddd8e08c0a7eb68f8f7dea1"
+    },
+    "WT_25d_3": {
+      "run": "SRR32309065",
+      "archive_pairs": 4086940,
+      "R1_md5_matches_ena": true,
+      "R1_polyT10_among_first_10000": 9295,
+      "R2_md5_matches_ena": true,
+      "R2_polyT10_among_first_10000": 230,
+      "geo": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM8788318",
+      "geo_3prime_R1_barcode_UMI": true,
+      "counts_url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8788nnn/GSM8788318/suppl/GSM8788318_WT_25d_3.txt.gz",
+      "counts_gz_sha256": "812728f282fc5b0e4809ea686342d13f10d621b22d08b2cd6f79a07ab6113101"
+    },
+    "WT_45d_1": {
+      "run": "SRR32309062",
+      "archive_pairs": 2514894,
+      "R1_md5_matches_ena": true,
+      "R1_polyT10_among_first_10000": 9121,
+      "R2_md5_matches_ena": true,
+      "R2_polyT10_among_first_10000": 259,
+      "geo": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM8788321",
+      "geo_3prime_R1_barcode_UMI": true,
+      "counts_url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8788nnn/GSM8788321/suppl/GSM8788321_WT_45d_1.txt.gz",
+      "counts_gz_sha256": "c4617aa2abc9b0bf9f5180ee0502bbef1348c2d7d4b4f284177f381442bf2267"
+    },
+    "WT_45d_2": {
+      "run": "SRR32309061",
+      "archive_pairs": 2736075,
+      "R1_md5_matches_ena": true,
+      "R1_polyT10_among_first_10000": 8360,
+      "R2_md5_matches_ena": true,
+      "R2_polyT10_among_first_10000": 225,
+      "geo": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM8788322",
+      "geo_3prime_R1_barcode_UMI": true,
+      "counts_url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8788nnn/GSM8788322/suppl/GSM8788322_WT_45d_2.txt.gz",
+      "counts_gz_sha256": "0cc36e4773e7c2c6f43d3c063dca2b3b59b26f04f30e3d292e1f75dde7485351"
+    },
+    "WT_45d_3": {
+      "run": "SRR32309060",
+      "archive_pairs": 2859672,
+      "R1_md5_matches_ena": true,
+      "R1_polyT10_among_first_10000": 6081,
+      "R2_md5_matches_ena": true,
+      "R2_polyT10_among_first_10000": 299,
+      "geo": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM8788323",
+      "geo_3prime_R1_barcode_UMI": true,
+      "counts_url": "https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM8788nnn/GSM8788323/suppl/GSM8788323_WT_45d_3.txt.gz",
+      "counts_gz_sha256": "e557a71dc81d6439ebb7c589d720287d11815d62c56083a811c1a67f58655363"
+    }
+  },
+  "rna": {
+    "Salmon": {
+      "job": "pf_20261211_101224_f81f9a",
+      "app_version": "0.1.0",
+      "threads": 8,
+      "log_span_sec": 1245.0,
+      "log_reattach_lines": [
+        22
+      ],
+      "log_guardrail_lines": [
+        3
+      ],
+      "submitted": "2026-12-11T02:12:24+00:00",
+      "n_genes": 38295,
+      "n_allzero": 16185,
+      "n_deg": 6730,
+      "go_eligible": 2595,
+      "go_nonzero": 2347,
+      "go_stored_BH_lt_05": 577,
+      "go_all_eligible_BH_lt_05": 556,
+      "genes_with_annotation_after_root_removal": 21123,
+      "author_rows": 37336,
+      "common_exact_gene_ids": 37051,
+      "author_umi_total_all_rows": {
+        "WT_25d_1": 1986106,
+        "WT_25d_2": 2343212,
+        "WT_25d_3": 1549593,
+        "WT_45d_1": 963557,
+        "WT_45d_2": 977910,
+        "WT_45d_3": 637536
+      },
+      "job_count_total_all_rows": {
+        "WT_25d_1": 2665247,
+        "WT_25d_2": 3153891,
+        "WT_25d_3": 2035743,
+        "WT_45d_1": 1182298,
+        "WT_45d_2": 1207816,
+        "WT_45d_3": 795652
+      },
+      "raw_count_spearman_vs_author_on_common_ids": {
+        "WT_25d_1": 0.96475,
+        "WT_25d_2": 0.96621,
+        "WT_25d_3": 0.97887,
+        "WT_45d_1": 0.95986,
+        "WT_45d_2": 0.96079,
+        "WT_45d_3": 0.95758
+      }
+    },
+    "HISAT2_fc": {
+      "job": "pf_20261211_103314_201a91",
+      "app_version": "0.1.0",
+      "threads": 8,
+      "log_span_sec": 809.0,
+      "log_reattach_lines": [],
+      "log_guardrail_lines": [
+        3
+      ],
+      "submitted": "2026-12-11T02:33:14+00:00",
+      "n_genes": 38295,
+      "n_allzero": 16776,
+      "n_deg": 6661,
+      "go_eligible": 2595,
+      "go_nonzero": 2348,
+      "go_stored_BH_lt_05": 576,
+      "go_all_eligible_BH_lt_05": 571,
+      "genes_with_annotation_after_root_removal": 21123,
+      "author_rows": 37336,
+      "common_exact_gene_ids": 37051,
+      "author_umi_total_all_rows": {
+        "WT_25d_1": 1986106,
+        "WT_25d_2": 2343212,
+        "WT_25d_3": 1549593,
+        "WT_45d_1": 963557,
+        "WT_45d_2": 977910,
+        "WT_45d_3": 637536
+      },
+      "job_count_total_all_rows": {
+        "WT_25d_1": 2480396,
+        "WT_25d_2": 2938262,
+        "WT_25d_3": 1946447,
+        "WT_45d_1": 1103122,
+        "WT_45d_2": 1122137,
+        "WT_45d_3": 739030
+      },
+      "raw_count_spearman_vs_author_on_common_ids": {
+        "WT_25d_1": 0.96036,
+        "WT_25d_2": 0.96062,
+        "WT_25d_3": 0.96019,
+        "WT_45d_1": 0.9542,
+        "WT_45d_2": 0.95591,
+        "WT_45d_3": 0.95257
+      }
+    },
+    "intersection": {
+      "n": 6223,
+      "jaccard": 0.8681640625,
+      "opposite_lfc_salmon_hisat": {
+        "AT1G10490": [
+          1.2667,
+          -1.8954
+        ]
+      },
+      "opposite_sign": 1,
+      "lfc_r": 0.9262962328429354,
+      "mean_log2tpmp1_r": 0.9497877648004941
+    }
+  },
+  "gene_families": {
+    "WRKY": {
+      "job": "pf_20261211_113550_ac675c",
+      "members": 72,
+      "planttfdb_snapshot": {
+        "tf_ids": 90,
+        "db_loci": 72,
+        "db_locus_sha256": "e5af03db4261a97a3b18af090c77b43c17132f8103ef5baa6308d225b6ecb3b7",
+        "source": "https://planttfdb.gao-lab.org/family.php?fam=WRKY&sp=Ath",
+        "overlap": 72,
+        "job_only": [],
+        "db_only": [],
+        "jaccard": 1.0
+      },
+      "motif_hits": 219,
+      "full_inside_domain": 219,
+      "chromosome_mapping": {
+        "gene": "family_name",
+        "chrom": "chrom",
+        "start": "start",
+        "chrom_len": "length_aa",
+        "group": ""
+      },
+      "max_length_aa": 1895,
+      "max_start_bp": 30383561,
+      "padding_0": {
+        "overlaps": 219,
+        "members": 72
+      },
+      "padding_5": {
+        "overlaps": 219,
+        "members": 72
+      },
+      "all_five_hits": 11,
+      "all_five_orders": {
+        "(1, 2, 4, 5, 3)": 6,
+        "(2, 1, 4, 5, 3)": 1,
+        "(2, 4, 1, 5, 3)": 2,
+        "(1, 4, 2, 5, 3)": 2
+      },
+      "zero_hits": 0,
+      "cis_rows": 1444,
+      "meJA_label_rows": 280,
+      "meJA_unique_starts": 140,
+      "display_labels": {
+        "AtWRKY58": "AT5G13080"
+      }
+    },
+    "NAC": {
+      "job": "pf_20261211_113111_91806b",
+      "members": 114,
+      "planttfdb_snapshot": {
+        "tf_ids": 138,
+        "db_loci": 113,
+        "db_locus_sha256": "c7b3fcc181abb9f42f458139104db4927eb1f17efd5b18850b36f5555a89f958",
+        "source": "https://planttfdb.gao-lab.org/family.php?fam=NAC&sp=Ath",
+        "overlap": 112,
+        "job_only": [
+          "AT3G46565",
+          "AT5G04395"
+        ],
+        "db_only": [
+          "AT5G04400"
+        ],
+        "jaccard": 0.9739130434782609
+      },
+      "motif_hits": 330,
+      "full_inside_domain": 195,
+      "chromosome_mapping": {
+        "gene": "family_name",
+        "chrom": "chrom",
+        "start": "start",
+        "chrom_len": "length_aa",
+        "group": ""
+      },
+      "max_length_aa": 806,
+      "max_start_bp": 29940803,
+      "padding_0": {
+        "overlaps": 329,
+        "members": 84
+      },
+      "padding_5": {
+        "overlaps": 329,
+        "members": 84
+      },
+      "all_five_hits": 38,
+      "all_five_orders": {
+        "(1, 5, 2, 4, 3)": 38
+      },
+      "zero_hits": 29,
+      "cis_rows": 2186,
+      "meJA_label_rows": 442,
+      "meJA_unique_starts": 221,
+      "display_labels": {
+        "AtNAC35": "AT1G69490",
+        "AtNAC101": "AT5G39610"
+      }
+    },
+    "kept_pairs": {
+      "n": 73,
+      "kc_ng_ks_gt2": 5,
+      "pf_ks_gt2": 8,
+      "pf_ratio_lower": 73,
+      "mean_pf_minus_ng": -0.0305726,
+      "median_pf_minus_ng": -0.0277,
+      "range_pf_minus_ng": [
+        -0.0761,
+        -0.0095
+      ],
+      "largest_abs_diff": {
+        "key": "AtWRKY__AT1G69810__AT5G15130",
+        "family": "AtWRKY",
+        "pf_ka": 0.678,
+        "kc_ka": 0.6895,
+        "pf_ks": 2.6457,
+        "kc_ks": 2.0747,
+        "pf_ratio": 0.2563,
+        "kc_ratio": 0.3324
+      }
+    }
+  }
+}
