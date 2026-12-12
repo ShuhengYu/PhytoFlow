@@ -22,14 +22,16 @@ def main():
     args = parser.parse_args()
     dist = args.dist.resolve()
     packaged = dist / "PhytoFlow"
+    resources = packaged / "_internal"
     exe = packaged / ("PhytoFlow.exe" if os.name == "nt" else "PhytoFlow")
     if sys.platform == "darwin":
-        exe = dist / "PhytoFlow.app/Contents/MacOS/PhytoFlow"
+        resources = dist / "PhytoFlow.app/Contents/Resources"
+        exe = resources.parent / "MacOS/PhytoFlow"
     for path in ("phytoflow/core/worker_contract.py","frontend/index.html",
                  "frontend/styles.css", "frontend/app.js", "frontend/biocharts.js", "frontend/botanical.svg",
                  "plugins/plant-rnaseq/scripts/run_deseq2_enrich.R",
                  "plugins/plant-gene-family/scripts/run_genefamily_remote.py"):
-        if (packaged/"_internal"/path).read_bytes() != (ROOT/path).read_bytes():
+        if (resources / path).read_bytes() != (ROOT/path).read_bytes():
             raise ValueError(f"Package contents differ for {path}")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))

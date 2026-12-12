@@ -2,6 +2,14 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v0.5.2] — 2026-12-12
+
+- Redesigned the bilingual desktop interface, workflow summaries, job history, server setup and plugin navigation.
+- Open the plot studio directly in the 24-chart gallery, filter by use, save favorites locally and preview figures alongside their settings.
+- Invalidate old checks and exports when inputs change. Preserve SSH transfer checks across patch versions.
+- Verify extracted desktop archives on Windows x64, Linux x64 and both Mac architectures with both demos and all 24 chart previews in Chromium. Publish the verified archives with SHA-256 checksums.
+- Retain the v0.5.1 manuscript and scientific validation snapshot unchanged.
+
 ## [v0.5.1] — 2026-12-12
 
 This release supersedes the scientific interpretation and numerical summaries below for v0.5.0. Existing jobs are preserved. Rerun RNA analyses to apply the new count definition and enrichment background.

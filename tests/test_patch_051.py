@@ -153,11 +153,16 @@ def test_failed_download_preserves_good_copy(tmp_path):
     assert (old / "keep").read_text() == "original"
 
 
-def test_manifest_rejects_corrupt_results(tmp_path):
+@pytest.mark.parametrize("version,missing", [
+    ("0.5.1", False), ("0.5.1", True), ("0.5.2", True), ("0.10.0", True)
+])
+def test_manifest_rejects_corrupt_results(tmp_path, version, missing):
     def corrupt(args, **kwargs):
         incoming = Path(args[-1]) / "results"
         incoming.mkdir()
-        (incoming / "reproducibility_bundle.json").write_text('{"app_version":"0.5.1"}')
+        (incoming / "reproducibility_bundle.json").write_text(json.dumps({"app_version": version}))
+        if missing:
+            return SimpleNamespace(returncode=0)
         data = incoming / "deg_results.tsv"
         data.write_text("complete")
         wc.write_result_manifest(incoming)

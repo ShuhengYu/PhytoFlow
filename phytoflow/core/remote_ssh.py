@@ -14,6 +14,7 @@ import io
 import json
 import os
 import posixpath
+import re
 import shlex
 import subprocess
 import tarfile
@@ -189,7 +190,10 @@ def download_directory(profile: ServerProfile, remote_dir: str, local_dir: Path)
         if leaf_name == "results":
             bundle = json.loads((incoming / "reproducibility_bundle.json").read_text(encoding="utf-8"))
             manifest = incoming / "transfer_manifest.json"
-            if manifest.exists() or bundle.get("app_version") == "0.5.1":
+            # Older jobs predate transfer checksums. Patch upgrades must retain this check.
+            version = re.match(r"^v?(\d+)\.(\d+)\.(\d+)", str(bundle.get("app_version", "")))
+            requires_manifest = version and tuple(map(int, version.groups())) >= (0, 5, 1)
+            if manifest.exists() or requires_manifest:
                 if not manifest.is_file() or result_hashes(incoming) != json.loads(manifest.read_text(encoding="utf-8")):
                     raise RuntimeError("Result manifest mismatch. Previous local results were preserved.")
         backup = Path(tmp) / ".previous"

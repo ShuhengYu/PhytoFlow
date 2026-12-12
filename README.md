@@ -1,6 +1,12 @@
-# PhytoFlow 0.5.1
+# PhytoFlow 0.5.2
 
-PhytoFlow is a Python desktop workbench for plant RNA sequencing, protein families and 24 offline chart types. It can submit analyses to a Linux system through OpenSSH. English and Chinese interface text, example data and HTML reports are included. See the [patch notes](CHANGELOG.md) and [verification record](docs/review_v0.5.1/VALIDATION_zh.md).
+PhytoFlow is a Python desktop workbench for plant RNA sequencing, protein families and 24 offline chart types. It can submit analyses to a Linux system through OpenSSH. English and Chinese interface text, example data and HTML reports are included. See the [patch notes](CHANGELOG.md) and [v0.5.1 scientific verification record](docs/review_v0.5.1/VALIDATION_zh.md).
+
+## Desktop downloads
+
+Use the archive for your processor on the [Releases page](https://github.com/ShuhengYu/PhytoFlow/releases). Check the SHA-256 against SHA256SUMS.txt before extracting. Windows and Linux archives contain a PhytoFlow directory. The macOS archive contains PhytoFlow.app. These builds have no publisher signature or Apple notarization. For a Linux desktop without a supported WebView backend, use `./PhytoFlow/PhytoFlow --web` with the system browser.
+
+The manuscript and its numerical snapshot refer to v0.5.1. The v0.5.2 desktop update retains those analysis methods. The private count-level review archive is distributed separately.
 
 ## Start from a checkout
 

@@ -15,17 +15,55 @@ on:
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
+  actions: read
 
 jobs:
-  test:
-    name: Unit & Local E2E Tests (${{ matrix.os }})
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos_intel_only) }}
+  plan:
+    name: Select desktop targets
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      verified_run: ${{ steps.plan.outputs.verified_run }}
+    steps:
+      - id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTEL_ONLY: ${{ inputs.macos_intel_only }}
+        run: |
+          set -euo pipefail
+          targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-latest","name":"Linux-x64","arch":"x86_64"},{"os":"macos-latest","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
+          if [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
+            targets=$(jq -c '[.[] | select(.os=="macos-15-intel")]' <<< "$targets")
+          fi
+          echo "matrix={\"include\":$targets}" >> "$GITHUB_OUTPUT"
+          # A tag on a green main commit ships those exact binaries. Other tags get a fresh build.
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            run=$(gh run list -R "$GITHUB_REPOSITORY" -w ci-build.yml -b main -e push -c "$GITHUB_SHA" -s success \
+              --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            if [[ -n "$run" ]]; then
+              count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.expired == false)] | length')
+              if [[ "$count" == 4 ]]; then
+                echo "verified_run=$run" >> "$GITHUB_OUTPUT"
+                echo "Reusing four verified archives from run $run" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          fi
+
+  desktop:
+    name: Test, build & verify (${{ matrix.name }})
+    needs: plan
+    if: needs.plan.outputs.verified_run == ''
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PYTHONUTF8: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,107 +72,67 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-      - name: Run pytest suite
-        run: pytest -v
-
-  build-desktop:
-    name: Build Standalone Desktop Bundle (${{ matrix.artifact_name }})
-    needs: test
-    if: ${{ !failure() && !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.macos_intel_only) }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            artifact_name: PhytoFlow-Windows-x64
-          - os: macos-latest
-            artifact_name: PhytoFlow-macOS-arm64
-          - os: macos-15-intel
-            artifact_name: PhytoFlow-macOS-x86_64
-          - os: ubuntu-latest
-            artifact_name: PhytoFlow-Linux-x64
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install dependencies and PyInstaller
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          python -m pip install -r requirements.txt pyinstaller
+      - name: Unit and local pipeline tests
+        run: python -m pytest -q --tb=short
       - name: Build desktop package
-        run: pyinstaller --clean --noconfirm phytoflow.spec
-      - name: Smoke-test packaged local service
-        run: python scripts/smoke_desktop.py
-      - name: Package release archive (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Compress-Archive -Path dist\PhytoFlow\* -DestinationPath ${{ matrix.artifact_name }}.zip -Force
-      - name: Package release archive (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          ditto -c -k --sequesterRsrc --keepParent dist/PhytoFlow.app ${{ matrix.artifact_name }}.zip
-      - name: Package release archive (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          tar -czf ${{ matrix.artifact_name }}.tar.gz -C dist PhytoFlow
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        run: python -m PyInstaller --clean --noconfirm phytoflow.spec
+      - name: Archive, extract and verify architecture
+        run: python scripts/package_desktop.py ${{ matrix.arch }}
+      - uses: actions/setup-node@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          path: |
-            ${{ matrix.artifact_name }}.zip
-            ${{ matrix.artifact_name }}.tar.gz
-          if-no-files-found: ignore
-
-  build-macos-intel-only:
-    name: Build Standalone Desktop Bundle (PhytoFlow-macOS-x86_64 Only)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_intel_only }}
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Verify x86_64 architecture & install dependencies
+          node-version: "22"
+      - name: Prepare headless browser
         run: |
-          uname -m
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
-      - name: Run pytest suite on Intel macOS
-        run: pytest -v
-      - name: Build desktop package (x86_64)
-        run: pyinstaller --clean --noconfirm phytoflow.spec
-      - name: Smoke-test packaged Intel service
-        run: python scripts/smoke_desktop.py
-      - name: Package release archive (macOS x86_64)
-        run: |
-          ditto -c -k --sequesterRsrc --keepParent dist/PhytoFlow.app PhytoFlow-macOS-x86_64.zip
-      - name: Upload Intel macOS artifact
-        uses: actions/upload-artifact@v4
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium --only-shell
+      - name: Run both demos and 24 chart previews from the extracted archive
+        run: python scripts/smoke_desktop.py build/release-check --ui
+      - uses: actions/upload-artifact@v4
         with:
-          name: PhytoFlow-macOS-x86_64
-          path: PhytoFlow-macOS-x86_64.zip
+          name: PhytoFlow-${{ matrix.name }}
+          path: PhytoFlow-${{ matrix.name }}.*
+          if-no-files-found: error
+          compression-level: 0
 
   release:
-    name: Publish Cross-Platform GitHub Release
-    needs: build-desktop
-    if: startsWith(github.ref, 'refs/tags/v')
+    name: Publish verified GitHub release
+    needs: [plan, desktop]
+    if: >-
+      always() && !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.plan.result == 'success' &&
+      (needs.desktop.result == 'success' || needs.plan.outputs.verified_run != '')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
     steps:
-      - name: Download all OS build artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - name: Check tag and bundle version
+        run: |
+          python -c "from phytoflow import __version__; import os; assert os.environ['GITHUB_REF_NAME'] == 'v' + __version__"
+      - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.plan.outputs.verified_run || github.run_id }}
           path: release-assets
           merge-multiple: true
-      - name: Compute checksums for release archives
+      - name: Check four archives and generate SHA-256
         working-directory: release-assets
-        run: sha256sum *.zip *.tar.gz > SHA256SUMS.txt
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          files: release-assets/*
+        run: |
+          set -euo pipefail
+          archives=(PhytoFlow-Windows-x64.zip PhytoFlow-Linux-x64.tar.gz PhytoFlow-macOS-arm64.zip PhytoFlow-macOS-x86_64.zip)
+          test "$(find . -type f | wc -l)" -eq 4
+          for file in "${archives[@]}"; do test -s "$file"; done
+          sha256sum "${archives[@]}" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ needs.plan.outputs.verified_run || github.run_id }}
+        run: |
+          set -euo pipefail
+          awk '/^## \[v/{if (++i == 2) exit; next} i==1{print}' CHANGELOG.md > release.md
+          echo "Verified builds and UI tests: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" >> release.md
+          echo "Verify the download against SHA256SUMS.txt. Packages have no publisher signature or Apple notarization. Linux supports browser mode via --web." >> release.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "PhytoFlow $GITHUB_REF_NAME" --notes-file release.md release-assets/*

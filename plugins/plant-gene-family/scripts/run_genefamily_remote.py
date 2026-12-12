@@ -582,7 +582,7 @@ def main() -> None:
         clean_prefix = re.sub(r"^PF_", "", str(prefix).strip() or "Family")
         tree_method = str(cfg.get("tree_method", "fasttree"))
         offline_cis_scan = bool(cfg.get("offline_cis_scan", True))
-        app_version = str(cfg.get("app_version", "0.5.1"))
+        app_version = str(cfg.get("app_version", "0.5.2"))
 
         members_tsv = results_dir / "family_members.tsv"
         phys_tsv = results_dir / "physicochemical_table.tsv"

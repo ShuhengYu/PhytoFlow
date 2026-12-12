@@ -255,7 +255,7 @@ def main() -> None:
     input_type = str(cfg.get("input_type", "fastq")).lower()
     aligner = str(cfg.get("aligner", "salmon")).lower()
     de_method = str(cfg.get("de_method", "deseq2")).lower()
-    app_version = str(cfg.get("app_version", "0.5.1"))
+    app_version = str(cfg.get("app_version", "0.5.2"))
     commands_log: List[str] = []
     qc_summary: Dict[str, Dict[str, float]] = {}
     input_checksums: Dict[str, str] = {}
