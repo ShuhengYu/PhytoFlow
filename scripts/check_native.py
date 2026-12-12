@@ -1,0 +1,124 @@
+"""Exercise the real pywebview UI. Does not accept a browser fallback as a native pass."""
+import ctypes
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import platform
+import sys
+import tempfile
+import threading
+import time
+import traceback
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from phytoflow import main, __version__
+import webview
+
+receipt = {"platform":platform.platform(),"arch":platform.machine(),"version":__version__,
+           "pywebview":importlib.metadata.version("pywebview")}
+record = Path('native-results.json').resolve()
+
+
+def save():
+    record.write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf8')
+    print(receipt, flush=True)
+
+
+def close_panel():
+    # Only handle a panel belonging to this process. No simulated mouse/keyboard input.
+    if sys.platform == "win32":
+        from ctypes import wintypes as wt
+        user = ctypes.windll.user32
+        found = []
+        @ctypes.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
+        def visit(hwnd, _):
+            pid = wt.DWORD()
+            user.GetWindowThreadProcessId(wt.HWND(hwnd), ctypes.byref(pid))
+            if pid.value == os.getpid() and user.IsWindowVisible(wt.HWND(hwnd)):
+                name = ctypes.create_unicode_buffer(256)
+                user.GetClassNameW(wt.HWND(hwnd), name, 256)
+                if name.value == '#32770':
+                    user.PostMessageW(wt.HWND(hwnd), 0x10, 0, 0)
+                    found.append(name.value)
+            return True
+        user.EnumWindows(visit,0)
+        return bool(found)
+    if sys.platform == "darwin":
+        import AppKit
+        panel = AppKit.NSApplication.sharedApplication().modalWindow()
+        if panel is not None and panel.isKindOfClass_(AppKit.NSOpenPanel):
+            panel.performSelectorOnMainThread_withObject_waitUntilDone_('cancel:',None,False)
+            return True
+        return False
+    from gi.repository import Gtk, GLib
+    done = threading.Event()
+    hit = []
+    def cancel():
+        for panel in Gtk.Window.list_toplevels():
+            if isinstance(panel,Gtk.FileChooserDialog) and panel.is_visible():
+                hit.append(True)
+                panel.response(Gtk.ResponseType.CANCEL)
+        done.set()
+        return False
+    GLib.idle_add(cancel)
+    done.wait(1)
+    return bool(hit)
+
+
+def wait(fn,timeout=30):
+    end=time.monotonic()+timeout
+    while time.monotonic()<end:
+        value=fn()
+        if value:
+            return value
+        time.sleep(.25)
+    raise TimeoutError("Timed out waiting for "+str(fn))
+
+
+def exercise():
+    w=webview.windows[0]
+    js=w.evaluate_js
+    try:
+        wait(lambda:js("!!(document.querySelector('#btn-run-job') && window.pywebview && window.pywebview.api.pick_file)"))
+        receipt['native']=str(webview.renderer)
+        receipt['window']=list(w.get_size()) if hasattr(w,'get_size') else [w.width,w.height]
+        save()
+        for view,button in [('rnaseq','btn-run-job'),('genefamily','btn-run-gf')]:
+            js("document.querySelector('[data-view=\""+view+"\"]').click()")
+            time.sleep(.4)
+            prior=js("document.querySelectorAll('.job-item .status-pill.completed').length")
+            js("document.getElementById('"+button+"').click()")
+            wait(lambda:js("document.querySelectorAll('.job-item .status-pill.completed').length")>prior,100)
+            receipt[view]=True
+            save()
+        for method in ('pick_file','pick_directory'):
+            js("window.testReturn=null;window.pywebview.api."+method+"().then(v=>window.testReturn=v);true")
+            wait(close_panel,20)
+            wait(lambda:js("window.testReturn===''"),10)
+            receipt[method+'_cancelled']=True
+            save()
+        receipt['passed']=True
+    except Exception as e:
+        traceback.print_exc()
+        receipt['failure']=str(e)
+    finally:
+        save()
+        w.destroy()
+
+
+if __name__=='__main__':
+    real_start=webview.start
+    def start():
+        real_start(exercise)
+    def reject_fallback(*args,**kwargs):
+        raise RuntimeError('Native backend unavailable')
+    webview.start=start
+    main.webbrowser.open=reject_fallback
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["PHYTOFLOW_DATA_DIR"]=tmp
+        save()
+        main.cli()
+        if not receipt.get("passed"):
+            raise SystemExit(1)
