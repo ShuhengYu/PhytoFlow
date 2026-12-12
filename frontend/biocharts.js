@@ -741,6 +741,25 @@
   /* ---------------- EVENT BINDINGS ---------------- */
 
   function bindWorkbenchEvents() {
+    for (const fmt of ["png", "svg", "pdf", "zip"]) {
+      const link = $("bc-dl-" + fmt);
+      let saving = false;
+      link.addEventListener("click", async (event) => {
+        const api = window.pywebview?.api;
+        if (!api?.save_chart) return;
+        event.preventDefault();
+        if (saving || !link.hasAttribute("href") || !bcState.lastRender) return;
+        saving = true;
+        try {
+          const saved = await api.save_chart(bcState.lastRender.render_id, fmt);
+          if (saved) toast(t("bc_saved"));
+        } catch {
+          toast(t("bc_save_failed"));
+        } finally {
+          saving = false;
+        }
+      });
+    }
     $("bc-search").addEventListener("input", () => renderGalleryGrid());
     $("bc-btn-back").onclick = showGalleryScreen;
     $("bc-btn-render").onclick = renderCurrentChart;

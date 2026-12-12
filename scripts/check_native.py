@@ -45,8 +45,8 @@ def close_panel(target=None):
                 if name.value == '#32770':
                     if target is None:
                         user.PostMessageW(wt.HWND(hwnd), 0x10, 0, 0)
-                    elif target.is_dir():
-                        # The dialog was opened at the fixture folder.
+                    elif target.is_dir() or not target.exists():
+                        # The dialog was opened at the fixture folder with a default save name.
                         user.PostMessageW(wt.HWND(hwnd),0x111,1,0)
                     else:
                         edits=[]
@@ -91,11 +91,7 @@ def close_panel(target=None):
                     time.sleep(1)
                 if not panel.isKeyWindow():
                     return False
-                if not panel.isKindOfClass_(AppKit.NSOpenPanel):
-                    panel.performSelectorOnMainThread_withObject_waitUntilDone_(
-                        'setNameFieldStringValue:',target.name,False)
-                    time.sleep(.8)
-                elif target.is_file():
+                if target.is_file():
                     # Use Go to Folder on the hosted runner. Unlike a down-arrow,
                     # this does not depend on the current Finder view or focus.
                     board=AppKit.NSPasteboard.generalPasteboard()
@@ -195,11 +191,19 @@ def exercise():
         wait(lambda:js("!!(document.getElementById('bc-dl-zip').href && document.getElementById('bc-canvas-img').naturalWidth)"))
         receipt['chart_preview']=True
         save()
-        # pywebview defaults to the user Downloads folder for a macOS save.
-        folder=Path.home()/'Downloads' if sys.platform=='darwin' else directory
-        folder.mkdir(exist_ok=True)
-        path=folder/('phytoflow-ci-'+str(os.getpid())+'.zip')
+        # Keep the default export filename but start in an empty test directory.
+        def save_in_fixture(kind, directory, save_filename):
+            return original_dialog(kind, directory=str(fixture.parent),save_filename=save_filename)
+        w.create_file_dialog=save_in_fixture
+        path=directory/'volcano_plot_reproducible_bundle.zip'
         assert not path.exists()
+        assert js("!!window.pywebview.api.save_chart")
+        js("setTimeout(()=>document.getElementById('bc-dl-zip').click(),100);true")
+        wait(close_panel,15)
+        time.sleep(1.5)
+        assert not path.exists()
+        receipt['save_cancelled']=True
+        save()
         js("setTimeout(()=>document.getElementById('bc-dl-zip').click(),100);true")
         time.sleep(2)
         wait(lambda:close_panel(path),15)
@@ -207,6 +211,7 @@ def exercise():
         save()
         from zipfile import is_zipfile
         wait(lambda:path.is_file() and is_zipfile(path),15)
+        w.create_file_dialog=original_dialog
         with ZipFile(path) as archive:
             assert archive.testzip() is None
             assert all(archive.getinfo(f).file_size>0 for f in [

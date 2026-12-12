@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import secrets
+import shutil
 import socket
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -17,6 +20,36 @@ import uvicorn
 from phytoflow import __app_name__, __version__
 from phytoflow.api.app import create_app
 from phytoflow.config import get_app_data_dir
+
+
+def _save_chart(window, save_dialog, manager, render_id: str, fmt: str) -> bool:
+    """Copy only a registered chart, to the path returned by the native chooser."""
+    src = manager.resolve_render_file(render_id, fmt)
+    if src is None:
+        raise FileNotFoundError("Chart expired. Please render it again.")
+    folder = Path.home() / "Downloads"
+    selection = window.create_file_dialog(
+        save_dialog, directory=str(folder if folder.is_dir() else Path.home()), save_filename=src.name
+    )
+    if not selection:
+        return False
+    # Cocoa can return a single string. GTK and WebView2 normally return a tuple.
+    dest = Path(selection if isinstance(selection, str) else selection[0])
+    if dest.exists() and dest.resolve() == src.resolve():
+        return True
+    # GTK does not consistently ask about overwrites in pywebview.
+    if dest.exists() and sys.platform.startswith("linux") and not window.create_confirmation_dialog(
+        "PhytoFlow", f"替换已有文件？ / Replace existing file?\n{dest.name}"
+    ):
+        return False
+    tmp = tempfile.NamedTemporaryFile(dir=dest.parent, delete=False)
+    try:
+        with tmp, src.open("rb") as stream:
+            shutil.copyfileobj(stream, tmp)
+        Path(tmp.name).replace(dest)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+    return True
 
 
 def _ensure_stdio() -> None:
@@ -97,8 +130,7 @@ def cli() -> None:
         try:
             import webview  # type: ignore
 
-            # All file exports use download links. WebView2 otherwise cancels
-            # these requests, and GTK/WKWebView omit their native save dialog.
+            # Allow native downloads for ordinary links such as templates.
             webview.settings["ALLOW_DOWNLOADS"] = True
             dialog = getattr(webview, "FileDialog", None)
 
@@ -114,6 +146,12 @@ def cli() -> None:
                     win = webview.windows[0]
                     res = win.create_file_dialog(dialog.FOLDER if dialog else webview.FOLDER_DIALOG)
                     return str(res[0]) if res else ""
+
+                def save_chart(self, render_id: str, fmt: str) -> bool:
+                    return _save_chart(
+                        webview.windows[0], dialog.SAVE if dialog else webview.SAVE_DIALOG,
+                        server.config.app.state.chart_manager, render_id, fmt
+                    )
 
             webview.create_window(
                 f"{__app_name__} v{__version__} — Plant Multi-Omics Workbench",
