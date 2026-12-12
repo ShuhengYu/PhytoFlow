@@ -61,8 +61,8 @@ def test_nei_gojobori_kaks_zero_ks_and_saturation_return_none() -> None:
 def test_honest_duplication_distance_classification() -> None:
     assert classify_duplication_mode("Chr1", 100_000, "Chr1", 250_000) == "Tandem"
     assert classify_duplication_mode("Chr1", 100_000, "Chr1", 700_000) == "Proximal"
-    assert classify_duplication_mode("Chr1", 100_000, "Chr1", 5_000_000) == "Dispersed / WGD-candidate"
-    assert classify_duplication_mode("Chr1", 100_000, "Chr2", 100_000) == "Dispersed / WGD-candidate"
+    assert classify_duplication_mode("Chr1", 100_000, "Chr1", 5_000_000) == "Dispersed"
+    assert classify_duplication_mode("Chr1", 100_000, "Chr2", 100_000) == "Dispersed"
 
 
 def test_offline_plant_cis_element_scanner_both_strands() -> None:

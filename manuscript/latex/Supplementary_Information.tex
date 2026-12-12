@@ -1,65 +1,182 @@
 \documentclass[11pt,a4paper]{article}
-\usepackage[margin=2.2cm]{geometry}
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{mathptmx}
-\usepackage{amsmath,amssymb}
-\usepackage{graphicx}
-\usepackage{caption}
-\usepackage{booktabs}
-\usepackage{tabularx}
-\usepackage[colorlinks=true,urlcolor=blue]{hyperref}
-
-\title{\textbf{Supplementary Information --- PhytoFlow (v0.5.0)}}
-\author{Shuheng Yu$^{1}$ and Xiaoming Song$^{1,*}$\\
-\small $^{1}$College of Life Sciences, North China University of Science and Technology, Tangshan 063210, Hebei, China}
-\date{}
-
+\usepackage[margin=24mm]{geometry}
+\usepackage{graphicx,booktabs,tabularx,array,url}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
 \begin{document}
-\maketitle
+\section*{Supplementary information for PhytoFlow 0.5.1}
+Shuheng Yu and Xiaoming Song
 
-\section*{Supplementary Table S1. Verified Public Brassicaceae Cohorts}
-\begin{table}[h!]
-\centering\footnotesize
-\begin{tabularx}{\textwidth}{l l l X}
-\toprule
-\textbf{BioProject / GEO} & \textbf{Species \& Reference} & \textbf{Samples} & \textbf{Accessions \& Verification} \\
+\subsection*{Table S1. Sample identifiers and input checks}
+\subsubsection*{S1A. Brassica napus, PRJNA682529}
+The 2205 line was exposed to 75 mmol/L NaHCO3. The numerator is T24 and the baseline is T0. The six biological replicates represent 140,724,676 read pairs in 19,394,098,945 compressed bytes. Darmor-bzh v10 is the BnaOmics reference. The second line and the intermediate time point were excluded.
+
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-20pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.11515\linewidth}>{\raggedright\arraybackslash}p{0.21112\linewidth}>{\raggedright\arraybackslash}p{0.23031\linewidth}>{\raggedright\arraybackslash}p{0.19192\linewidth}>{\raggedright\arraybackslash}p{0.24950\linewidth}}\toprule
+\textbf{Sample} & \textbf{Run} & \textbf{BioSample} & \textbf{Read pairs} & \textbf{Bytes} \\
 \midrule
-\texttt{PRJNA682529} & \textit{B. napus} Darmor-bzh v10 (4n, Gmove) & 6 PE (19.39~GB) & \texttt{SRR13197314/13/04} (\texttt{T\_0h}) vs.\ \texttt{SRR13197300/299/298} (\texttt{T\_24h}); 12/12 MD5 verified \\
-\texttt{PRJDB14827} & \textit{B. rapa} Chiifu v4.1 (2n, BRAD) & 6 PE (1.05~GB) & \texttt{DRR420813--15} (\texttt{BL3F3\_CC}) vs.\ \texttt{DRR420816--18} (\texttt{BL3F3\_KK}); 12/12 MD5 verified \\
-\texttt{GSE289280} & \textit{A. thaliana} TAIR10.1 (2n, RefSeq) & 10 WT UMI matrices & \texttt{GSM8788316--20} (\texttt{WT\_25d}) vs.\ \texttt{GSM8788321--25} (\texttt{WT\_45d}); 10/10 SHA-256 verified \\
-\bottomrule
-\end{tabularx}
-\end{table}
+T0-1 & SRR13197314 & SAMN16993239 & 21,789,838 & 3,004,192,930 \\
+T0-2 & SRR13197313 & SAMN16993240 & 18,410,955 & 2,530,277,753 \\
+T0-3 & SRR13197304 & SAMN16993241 & 25,767,565 & 3,536,484,430 \\
+T24-1 & SRR13197300 & SAMN16993245 & 23,346,667 & 3,181,048,936 \\
+T24-2 & SRR13197299 & SAMN16993246 & 25,503,735 & 3,492,193,727 \\
+T24-3 & SRR13197298 & SAMN16993247 & 25,905,916 & 3,649,901,169 \\
+\bottomrule\end{tabular}\par}
 
-\section*{Supplementary Table S6. Refreshed v0.5.0 Independent Third-Party Validation}
-\begin{table}[h!]
-\centering\footnotesize
-\begin{tabularx}{\textwidth}{l l l X}
-\toprule
-\textbf{ID} & \textbf{Module} & \textbf{Reference} & \textbf{Real Plant Dataset \& Concordance} \\
+\subsubsection*{S1B. Brassica rapa, PRJDB14827}
+We compared CC with KK at nvQTL7 using the BRAD Chiifu v4.1 assembly and gene models. The six samples represent 10,562,949 read pairs in 1,049,144,560 compressed bytes. Each row in S1A and S1B represents the two mates together. File sizes and MD5 values were checked for all 24 FASTQ files.
+
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-20pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.19192\linewidth}>{\raggedright\arraybackslash}p{0.17273\linewidth}>{\raggedright\arraybackslash}p{0.23031\linewidth}>{\raggedright\arraybackslash}p{0.19192\linewidth}>{\raggedright\arraybackslash}p{0.21112\linewidth}}\toprule
+\textbf{Sample} & \textbf{Run} & \textbf{BioSample} & \textbf{Read pairs} & \textbf{Bytes} \\
 \midrule
-B1 & ProtParam Table~1 & BioPython \texttt{ProtParam} & 186 \textit{A. thaliana} proteins: MW $r=1.000000$, GRAVY $r=0.999999$, pI $r=0.999796$. \\
-B2 & Fixed NG86 Eq.~1 & \texttt{KaKs\_Calculator 2.0 -m NG} & 127 pairs: 127/127 exact \texttt{Sd}/\texttt{Nd}; 68 reliable ($K_s\le2$) pairs $K_a$ $r=0.999972$, $K_a/K_s$ $r=0.998949$ ($\rho=0.998053$, mean diff $+0.0102$). \\
-B3 & 10-WT DE \& GO & \texttt{edgeR}, \texttt{limma-voom}, \texttt{fisher.test} & \texttt{GSE289280} (14,818 genes; 2,607 eligible GO, 615 FDR $<0.05$): vs.\ \texttt{edgeR} $r=0.9993$, \texttt{limma} $r=0.9921$, 7,118 (95.89\%) 3-way DEGs; exact Fisher $\max|\Delta\log_{10}p|=4.26\times10^{-14}$, full BH $5.68\times10^{-14}$. \\
-B4 & Motifs \& Cis & \texttt{HMMER3} \& BioPython \texttt{Bio.Seq} & WRKY 100\% precision/recall; NAC 99.7\% precision / 73.7\% recall; Cis 3,720/3,720 (100\%) exact + MeJA physical dedup (280 $\rightarrow$ 140). \\
-\bottomrule
-\end{tabularx}
-\end{table}
+BL3F3\_\allowbreak{}CC\_\allowbreak{}1 & DRR420813 & SAMD00560951 & 1,794,185 & 178,595,170 \\
+BL3F3\_\allowbreak{}CC\_\allowbreak{}2 & DRR420814 & SAMD00560952 & 2,158,343 & 216,879,800 \\
+BL3F3\_\allowbreak{}CC\_\allowbreak{}3 & DRR420815 & SAMD00560953 & 1,990,151 & 199,334,568 \\
+BL3F3\_\allowbreak{}KK\_\allowbreak{}1 & DRR420816 & SAMD00560954 & 1,630,864 & 158,687,078 \\
+BL3F3\_\allowbreak{}KK\_\allowbreak{}2 & DRR420817 & SAMD00560955 & 1,549,672 & 153,243,498 \\
+BL3F3\_\allowbreak{}KK\_\allowbreak{}3 & DRR420818 & SAMD00560956 & 1,439,734 & 142,404,446 \\
+\bottomrule\end{tabular}\par}
 
-\begin{figure}[h!]
-\centering
-\includegraphics[width=0.96\textwidth]{figures/FigS1_External_GoldStandard_Validation.png}
-\caption*{\textbf{Supplementary Figure S1.} Independent third-party gold-standard validation of PhytoFlow v0.5.0.}
-\end{figure}
+\subsubsection*{S1C. Arabidopsis thaliana, GSE289280 and PRJNA1222333}
+We used the published wild-type UMI counts for 45 versus 25 days. Column sums are counts in the gene matrix. Run accessions identify the corresponding sequencing libraries. The paired-read negative control used replicates 1 through 3 in each age group and stopped on the first library. This is a single rejection event.
 
-\begin{figure}[h!]
-\centering
-\includegraphics[width=0.88\textwidth]{figures/FigS2A_Bnapus_WRKY_KaKs.png}\\[4pt]
-\includegraphics[width=0.88\textwidth]{figures/FigS2B_Bnapus_WRKY_ChromMap.png}
-\caption*{\textbf{Supplementary Figure S2.} Allotetraploid \textit{B. napus} Darmor-bzh v10 \texttt{BnaWRKY} $K_a/K_s$ (median 0.2651) and A/C subgenome chromosomal map (291 members).}
-\end{figure}
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-16pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.20472\linewidth}>{\raggedright\arraybackslash}p{0.25590\linewidth}>{\raggedright\arraybackslash}p{0.28149\linewidth}>{\raggedright\arraybackslash}p{0.25590\linewidth}}\toprule
+\textbf{Sample} & \textbf{GEO} & \textbf{Run} & \textbf{Column sum} \\
+\midrule
+WT\_\allowbreak{}25d\_\allowbreak{}1 & GSM8788316 & SRR32309067 & 1,986,106 \\
+WT\_\allowbreak{}25d\_\allowbreak{}2 & GSM8788317 & SRR32309066 & 2,343,212 \\
+WT\_\allowbreak{}25d\_\allowbreak{}3 & GSM8788318 & SRR32309065 & 1,549,593 \\
+WT\_\allowbreak{}25d\_\allowbreak{}4 & GSM8788319 & SRR32309064 & 1,827,674 \\
+WT\_\allowbreak{}25d\_\allowbreak{}5 & GSM8788320 & SRR32309063 & 985,639 \\
+WT\_\allowbreak{}45d\_\allowbreak{}1 & GSM8788321 & SRR32309062 & 963,557 \\
+WT\_\allowbreak{}45d\_\allowbreak{}2 & GSM8788322 & SRR32309061 & 977,910 \\
+WT\_\allowbreak{}45d\_\allowbreak{}3 & GSM8788323 & SRR32309060 & 637,536 \\
+WT\_\allowbreak{}45d\_\allowbreak{}4 & GSM8788324 & SRR32309055 & 906,980 \\
+WT\_\allowbreak{}45d\_\allowbreak{}5 & GSM8788325 & SRR32309054 & 1,223,813 \\
+\bottomrule\end{tabular}\par}
 
-\section*{Repository \& Reproduction}
-Complete Supplementary Tables S1--S6, unsigned OS launch notes, and all Sprint~B reproduction scripts are available at \url{https://github.com/ShuhengYu/PhytoFlow}.
+\subsection*{Table S2. Expression markers in the ten wild-type samples}
+D and E denote DESeq2 and edgeR. Effects are log2 fold changes at 45 days relative to 25 days. Adjusted P values are shown to three significant figures. These genes are a selected consistency panel and do not measure classification accuracy.
+
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-24pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.19111\linewidth}>{\raggedright\arraybackslash}p{0.12740\linewidth}>{\raggedright\arraybackslash}p{0.16987\linewidth}>{\raggedright\arraybackslash}p{0.16987\linewidth}>{\raggedright\arraybackslash}p{0.16987\linewidth}>{\raggedright\arraybackslash}p{0.16987\linewidth}}\toprule
+\textbf{Locus} & \textbf{Marker} & \textbf{D effect} & \textbf{D adj. P} & \textbf{E effect} & \textbf{E adj. P} \\
+\midrule
+AT5G45890 & SAG12 & +13.890 & 7.76e-23 & +13.549 & 2.83e-09 \\
+AT5G13080 & WRKY75 & +8.364 & 7.34e-16 & +8.096 & 6.55e-09 \\
+AT5G39610 & ORE1 & +5.507 & 8.35e-29 & +5.452 & 6.68e-09 \\
+AT1G69490 & NAP & +3.543 & 9.4e-15 & +3.506 & 1.58e-06 \\
+AT4G23810 & WRKY53 & +2.353 & 0.000632 & +2.345 & 0.00426 \\
+AT1G62300 & WRKY6 & +1.597 & 0.000786 & +1.610 & 0.00221 \\
+AT1G67090 & RBCS1A & -5.153 & 1.46e-36 & -5.159 & 6.64e-08 \\
+AT1G29930 & CAB1 & -5.665 & 2.17e-28 & -5.674 & 2e-07 \\
+\bottomrule\end{tabular}\par}
+
+\begin{minipage}{\textwidth}\centering\includegraphics[width=.96\textwidth]{figures/FigS1_markers.png}\par\raggedright\small Figure S1. Effects for the eight Arabidopsis markers in Table S2. Each point is an estimated effect. Vertical offsets separate the two fits.\end{minipage}\par
+\subsection*{Table S3. Promoter patterns used by the offline scanner}
+The scanner searches the forward and reverse strands independently with non-overlapping matches per pattern on each strand. It records the raw matches and merges reverse-complement aliases for the same physical site. The two MeJA rows share a site key. A match alone does not establish transcription factor binding.
+
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-16pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.19960\linewidth}>{\raggedright\arraybackslash}p{0.15968\linewidth}>{\raggedright\arraybackslash}p{0.36926\linewidth}>{\raggedright\arraybackslash}p{0.26946\linewidth}}\toprule
+\textbf{Element} & \textbf{Category} & \textbf{Pattern} & \textbf{Site key} \\
+\midrule
+ABRE & Hormone & ACGTG[GT] & ABRE \\
+CGTCA-motif & Hormone & CGTCA & MeJA\_\allowbreak{}CGTCA\_\allowbreak{}TGACG \\
+TGACG-motif & Hormone & TGACG & MeJA\_\allowbreak{}CGTCA\_\allowbreak{}TGACG \\
+TCA-element & Hormone & CCATCTTTTT\textbar{}TCAGAAGAGG & TCA-element \\
+TGA-element & Hormone & AACGAC & TGA-element \\
+AuxRR-core & Hormone & GGTCCAT & AuxRR-core \\
+P-box & Hormone & CCTTTTG & P-box \\
+GARE-motif & Hormone & TCTGTTG & GARE-motif \\
+ERE & Hormone & ATTTTAAA & ERE \\
+MBS & Stress & CAACTG & MBS \\
+DRE/CRT & Stress & [AG]CCGAC & DRE/CRT \\
+LTR & Stress & CCGAAA & LTR \\
+ARE & Stress & AAACCA & ARE \\
+W-box & Defense & TTGAC[CT] & W-box \\
+TC-rich & Defense & ATTTTCTCCA\textbar{}GTTTTCTTAC & TC-rich \\
+WUN-motif & Defense & AAATTTCCT & WUN-motif \\
+G-box & Light & CACGTG & G-box \\
+Box-4 & Light & ATTAAT & Box-4 \\
+TCT-motif & Light & TCTTAC & TCT-motif \\
+CAT-box & Development & GCCACT & CAT-box \\
+\bottomrule\end{tabular}\par}
+
+\subsection*{Table S4. RNA analysis inputs, results and archived resource use}
+Bna and Bra denote B. napus and B. rapa. WT denotes all ten wild-type samples. WT6 uses the first three replicates per group from the published count matrix. S denotes Salmon with scaled TPM, H denotes HISAT2 with featureCounts, D denotes DESeq2 and E denotes edgeR.
+
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-32pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.16966\linewidth}>{\raggedright\arraybackslash}p{0.11976\linewidth}>{\raggedright\arraybackslash}p{0.11976\linewidth}>{\raggedright\arraybackslash}p{0.10978\linewidth}>{\raggedright\arraybackslash}p{0.10978\linewidth}>{\raggedright\arraybackslash}p{0.10978\linewidth}>{\raggedright\arraybackslash}p{0.12974\linewidth}>{\raggedright\arraybackslash}p{0.12974\linewidth}}\toprule
+\textbf{Route} & \textbf{Valid} & \textbf{Higher} & \textbf{Lower} & \textbf{DEGs} & \textbf{Raw} & \textbf{Threads} & \textbf{Time (s)} \\
+\midrule
+Bna S+D & 60,734 & 7,768 & 7,721 & 15,489 & 16,917 & 8 & 1535.2 \\
+Bna H+D & 60,642 & 8,211 & 8,682 & 16,893 & 16,893 & 8 & 5535.6 \\
+Bna S+E & 71,667 & 8,142 & 8,364 & 16,506 & 17,875 & 4 & 2890.3 \\
+Bra S+D & 22,513 & 116 & 141 & 257 & 282 & 8 & 174.1 \\
+Bra H+D & 24,831 & 154 & 177 & 331 & 331 & 8 & 489.1 \\
+Bra S+E & 29,789 & 54 & 67 & 121 & 440 & 8 & 141.0 \\
+WT D & 20,283 & 3,984 & 4,886 & 8,870 & 8,870 & 4 & 48.0 \\
+WT E & 22,860 & 4,125 & 5,079 & 9,204 & 9,204 & 4 & 24.0 \\
+WT6 D & 18,801 & 3,216 & 3,946 & 7,162 & 7,162 & 4 & 40.0 \\
+\bottomrule\end{tabular}\par}
+
+Valid counts genes with finite adjusted P and effect estimates. Raw gives the number of DEGs after fitting the archived counts without display rounding. Only the four Salmon fits change input representation. Threads and time refer to individual archived runs, including their original upstream processing where applicable. They do not measure the duration of the statistical refits or provide controlled speed comparisons.
+
+The archived RNA tools were fastp 1.4.0, Salmon 2.12.0, HISAT2 2.2.3, samtools 1.25 and featureCounts 2.1.1. Refits used R 4.5.3, DESeq2 1.50.2 and edgeR 4.10.7. Method-specific mean abundance is stored as DESeq2 normalized counts or TMM-normalized counts per million. Neither mean was used to select the correlation set.
+
+\subsection*{Table S5. Archived family runs and sources of variation}
+Run identifiers are suffixes of the recorded jobs. Time is wall time for one archived run. Valid of all gives the number of reportable Ka/Ks ratios and the candidate pair count. The median uses reportable ratios only.
+
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-28pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.16633\linewidth}>{\raggedright\arraybackslash}p{0.11089\linewidth}>{\raggedright\arraybackslash}p{0.12937\linewidth}>{\raggedright\arraybackslash}p{0.14785\linewidth}>{\raggedright\arraybackslash}p{0.11089\linewidth}>{\raggedright\arraybackslash}p{0.22178\linewidth}>{\raggedright\arraybackslash}p{0.11089\linewidth}}\toprule
+\textbf{Set} & \textbf{Run} & \textbf{Threads} & \textbf{Time (s)} & \textbf{Genes} & \textbf{Valid of all} & \textbf{Median} \\
+\midrule
+AtWRKY & 406d47 & 4 & 74.2 & 72 & 25 of 51 & 0.3174 \\
+AtNAC & a3e152 & 4 & 66.0 & 114 & 46 of 75 & 0.3011 \\
+AtWRKY & fd78c1 & 4 & 75.0 & 72 & 27 of 50 & 0.3026 \\
+BjuEnWRKY & ae956b & 4 & 105.1 & 175 & 99 of 105 & 0.2562 \\
+BcaWRKY & 9931f8 & 4 & 132.2 & 288 & 158 of 163 & 0.2708 \\
+BjuBrWRKY & b592ec & 4 & 120.1 & 297 & 161 of 163 & 0.2753 \\
+BnaWRKY & d152a2 & 4 & 135.3 & 291 & 149 of 153 & 0.2651 \\
+BraWRKY & c8ff61 & 8 & 66.0 & 150 & 89 of 97 & 0.2590 \\
+BnaWRKY & 4455d5 & 8 & 155.0 & 291 & 149 of 153 & 0.2651 \\
+\bottomrule\end{tabular}\par}
+
+AtWRKY and AtNAC use NCBI RefSeq TAIR10.1. BjuEnWRKY and BjuBrWRKY are B. juncea from Ensembl Plants ASM1870372v1 and BRAD Braju\_\allowbreak{}tum\_\allowbreak{}V2.0, respectively. BcaWRKY uses B. carinata GWHDTZS00000000 (10167\_\allowbreak{}v1). BnaWRKY and BraWRKY use the references in S1A and S1B. The linked sets in Table 3 use runs 4455d5, c8ff61, 406d47 and a3e152, in that order.
+
+The two Arabidopsis WRKY alignments used MAFFT 7.526 with automatic strategy selection and four threads. Their candidate sets shared 44 pairs. The cause of the difference between the alignments remains unresolved. The separate fixed-alignment check used 50 WRKY and 77 NAC pairs. Of these, 68 had usable ratios from both implementations with Ks at most 2. The Pearson correlation for the ratios was 0.998949. Printed Sd and Nd values both differed by less than 0.001 in 127 of 127 pairs and by less than 0.0001 in 65 of 127. Tool output precision limits the comparison.
+
+\subsection*{Table S6. Dependence of GO over-representation on the reference population}
+The tested background is the primary comparison. The annotated subset requires at least one non-root term. All rows is a diagnostic analysis that includes genes with no opportunity to meet the DEG criteria. The count of zero-hit terms is included in the number of tests used for adjustment.
+
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-24pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.21234\linewidth}>{\raggedright\arraybackslash}p{0.12740\linewidth}>{\raggedright\arraybackslash}p{0.12740\linewidth}>{\raggedright\arraybackslash}p{0.12740\linewidth}>{\raggedright\arraybackslash}p{0.19111\linewidth}>{\raggedright\arraybackslash}p{0.21234\linewidth}}\toprule
+\textbf{Background} & \textbf{Genes} & \textbf{DEGs} & \textbf{Terms} & \textbf{Zero hits} & \textbf{FDR \textless{} 0.05} \\
+\midrule
+Tested & 20,283 & 8,870 & 2,382 & 70 & 117 \\
+Annotated & 15,487 & 6,960 & 2,382 & 70 & 103 \\
+All rows & 37,336 & 8,870 & 2,607 & 117 & 615 \\
+\bottomrule\end{tabular}\par}
+
+In the tested population 76.4\% of genes had a non-root annotation. Of the 117 significant terms with this background, 114 were also significant with all rows as the population. The change in the background alters term membership and the null distribution.
+
+\subsection*{Reproduction and scope}
+The numerical snapshot is in docs/review\_\allowbreak{}v0.5.1/validation.json. The accompanying reference\_\allowbreak{}files.json records SHA-256 digests of the reference inputs used in the archive. The worker\_\allowbreak{}checks.json file records a new B. rapa Salmon run from FASTQ, a featureCounts run from cached B. rapa alignments and an independent B. napus family extraction. The two B. rapa workers reproduced the count and DE tables from the refits. The B. napus worker reproduced the same membership table. Seven WRKY models disagreed with at least one source metadata field.
+
+From the repository root, run python scripts/build\_\allowbreak{}v05\_\allowbreak{}manuscript\_\allowbreak{}figures.py to rebuild the figures and marked tables from the numerical snapshot. The command python scripts/export\_\allowbreak{}manuscript.py converts both Markdown files to Word and LaTeX. These operations require no connection to a compute server.
+
+To repeat the statistical fits, extract the count-level review package and run python replay\_\allowbreak{}v051.py replay --out results --sensitivity in its directory with the R packages in S4. The output records each DEG count and compares the primary result digests. Source-level reprocessing additionally requires the original public reads, reference resources and external tools. Software packaging tests alone do not validate those computations.
+
 \end{document}

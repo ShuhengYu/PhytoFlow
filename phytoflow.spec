@@ -26,6 +26,7 @@ a = Analysis(
     datas=[
         ("frontend", "frontend"),
         ("plugins", "plugins"),
+        ("phytoflow/core/worker_contract.py", "phytoflow/core"),
         ("LICENSE", "."),
         ("THIRD_PARTY_LICENSES.md", "."),
     ],
@@ -38,6 +39,7 @@ a = Analysis(
     noarchive=False,
 )
 
+a.datas = [item for item in a.datas if "__pycache__" not in item[0] and not item[0].endswith(".pyc")]
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(

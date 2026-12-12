@@ -10,7 +10,7 @@
 
 const I18N = {
   zh: {
-    brand_sub: "植物多组学工作台 v0.5",
+    brand_sub: "植物多组学工作台 v0.5.1",
     nav_rnaseq: "转录组一键分析",
     nav_rnaseq_sub: "RNA-seq 全流程",
     nav_gf: "基因家族一键分析",
@@ -41,7 +41,7 @@ const I18N = {
     lbl_ctrl: "对照组名称",
     lbl_trt: "处理组名称",
     lbl_fastq_dir: "原始 FASTQ 文件夹",
-    ph_fastq_dir: "本地路径或远程服务器 /dm1/... 路径",
+    ph_fastq_dir: "本地路径或远程服务器 /data/... 路径",
     lbl_genome_fa: "参考基因组 FASTA",
     lbl_gff: "基因注释 GFF3 / GTF",
     lbl_matrix: "基因表达 Count 矩阵 (TSV/CSV)",
@@ -53,12 +53,12 @@ const I18N = {
     lbl_aligner: "比对 / 定量引擎",
     lbl_de_method: "差异统计方法",
     lbl_threads: "最大线程数",
-    lbl_clean_gff: "启用植物 GFF3 自动清洗（统一染色体命名 + 最长转录本去冗余）",
+    lbl_clean_gff: "启用植物 GFF3 自动清洗（统一染色体命名并记录转录本区间来源）",
     lbl_resume: "启用断点续跑（跳过已完成步骤）",
     pf_title: "植物数据前置体检报告 (Pre-flight Validator)",
     pf_idle: "点击右上角「运行植物数据体检」核查基因组/GFF3/FASTQ 一致性，或直接启动一键分析。",
     gf_title: "植物基因家族一键分析",
-    gf_desc: "输入参考基因组、GFF3 与 Pfam HMM（支持一键联动已完成转录组任务），全自动输出理化性质 Table 1、四合一结构联图、染色体定位、Ka/Ks、离线 2000 bp 顺式元件与家族表达热图。",
+    gf_desc: "输入参考基因组、GFF3 与 Pfam HMM（支持一键联动已完成转录组任务），全自动输出理化性质 Table 1、四合一结构联图、染色体定位、Ka/Ks、离线顺式元件与家族表达热图。",
     btn_run_gf: "一键运行基因家族全流程",
     gf_sec1: "1. 基因组与家族鉴定输入",
     gf_sec2: "2. 转录组原生联动与进化参数",
@@ -75,9 +75,9 @@ const I18N = {
     lbl_link_tpm: "或手动指定外部 TPM 表达矩阵 (可选)",
     lbl_promoter: "启动子长度 (bp)",
     lbl_tree_method: "系统发育建树引擎",
-    lbl_offline_cis: "启用内置离线 2000 bp 植物顺式元件库（20 类激素/逆境/防御/光响应元件）",
+    lbl_offline_cis: "启用内置离线植物顺式元件库（20 类激素/逆境/防御/光响应元件）",
     gf_deliverables_title: "一键自动产出清单",
-    gf_deliverables_desc: "Table 1 理化性质表 · 四合一结构联图 · 染色体物理图 · 饱和感知 Ka/Ks 选择压力 · 离线 2000 bp 顺式元件热图 · 联动转录组表达热图与双语 HTML 报告",
+    gf_deliverables_desc: "Table 1 理化性质表 · 四合一结构联图 · 染色体物理图 · 饱和感知 Ka/Ks 描述统计 · 离线顺式元件热图 · 联动转录组表达热图与双语 HTML 报告",
     jobs_title: "任务监控与结果浏览",
     jobs_desc: "一站式追踪任务进度与实时日志，窗口内直接预览双语 HTML 报告、搜索筛选差异基因 / Table 1，并一键直达输出目录与图形画板。",
     btn_refresh: "刷新列表",
@@ -104,6 +104,7 @@ const I18N = {
     btn_next: "下一页",
     studio_title: "出版级图形画板",
     studio_desc: "统一集成「任务专属改图」与「24 款离线生信通用绘图工坊」，支持拖拽上传 Excel/CSV/TSV、剪贴板粘贴、一键联动任务结果与可复现脚本导出。",
+    btn_reattach: "重新连接",
     btn_replot: "应用参数并重新出图",
     studio_empty: "暂无已完成任务。请先在「转录组一键分析」或「基因家族一键分析」中完成任意任务（或切换至「生信通用绘图工坊」直接上传数据绘图）。",
     tab_job_figures: "任务专属改图 (Job Figures)",
@@ -185,7 +186,7 @@ const I18N = {
     fig_enrich: "GO / KEGG 富集气泡图 · Enrichment",
     fig_gf_4in1: "四合一联图 · 进化树 / 结构域 / Motif / 基因结构",
     fig_gf_chr: "染色体物理定位与串联重复簇",
-    fig_gf_cis: "2000 bp 启动子离线顺式作用元件热图",
+    fig_gf_cis: "启动子离线顺式作用元件热图",
     fig_gf_kaks: "距离分类复制模式与 Ka/Ks 进化选择压力",
     fig_gf_expr: "原生联动转录组家族表达热图",
     toast_folder_opened: "已打开结果文件夹",
@@ -193,7 +194,7 @@ const I18N = {
     toast_added_hl: "已加入画板高亮基因列表：",
   },
   en: {
-    brand_sub: "Plant Multi-Omics v0.5",
+    brand_sub: "Plant Multi-Omics v0.5.1",
     nav_rnaseq: "One-Click RNA-seq",
     nav_rnaseq_sub: "Transcriptome Pipeline",
     nav_gf: "Gene Family Analysis",
@@ -207,7 +208,7 @@ const I18N = {
     nav_plugins: "Plugin Center",
     nav_plugins_sub: "Plugin SDK v1",
     rna_title: "One-Click Plant RNA-seq Pipeline",
-    rna_desc: "Provide raw FASTQ reads (or a count matrix) with a plant reference genome to automate pre-flight checks, GFF3 cleaning, quantification, DESeq2/edgeR, non-model GO/KEGG enrichment, and reporting.",
+    rna_desc: "Provide raw FASTQ reads (or a count matrix) with a plant reference genome to automate pre-flight checks, GFF3 cleaning, quantification, differential expression, non-model GO/KEGG enrichment, and reporting.",
     btn_preflight: "Run Pre-flight Check",
     btn_run_rna: "Launch RNA-seq Pipeline",
     rna_sec1: "1. Core Inputs & Compute Mode",
@@ -224,7 +225,7 @@ const I18N = {
     lbl_ctrl: "Control Group",
     lbl_trt: "Treatment Group",
     lbl_fastq_dir: "FASTQ Directory",
-    ph_fastq_dir: "Local directory or remote /dm1/... path",
+    ph_fastq_dir: "Local directory or remote /data/... path",
     lbl_genome_fa: "Reference Genome FASTA",
     lbl_gff: "Gene Annotation GFF3 / GTF",
     lbl_matrix: "Count Matrix (TSV / CSV)",
@@ -236,12 +237,12 @@ const I18N = {
     lbl_aligner: "Quantification Engine",
     lbl_de_method: "Differential Expression Engine",
     lbl_threads: "Max Threads",
-    lbl_clean_gff: "Auto-clean plant GFF3 (harmonize contigs + longest-isoform deduplication)",
+    lbl_clean_gff: "Auto-clean plant GFF3 (harmonize contigs and audit transcript intervals)",
     lbl_resume: "Enable checkpoint resume (skip completed steps)",
     pf_title: "Plant Genomics Pre-flight Validator",
     pf_idle: "Click 'Run Pre-flight Check' to audit FASTA/GFF3/FASTQ consistency or launch directly.",
     gf_title: "One-Click Plant Gene Family Analysis",
-    gf_desc: "Provide genome FASTA, GFF3, and Pfam HMM (optionally linking a completed RNA-seq run) to generate ExPASy Table 1, 4-in-1 structure figure, chromosomal map, saturation-aware Ka/Ks, offline 2000 bp cis-elements, and linked expression heatmap.",
+    gf_desc: "Provide genome FASTA, GFF3, and Pfam HMM (optionally linking a completed RNA-seq run) to generate ExPASy Table 1, 4-in-1 structure figure, chromosomal map, saturation-aware Ka/Ks, offline cis-elements, and linked expression heatmap.",
     btn_run_gf: "Launch Gene Family Pipeline",
     gf_sec1: "1. Genome & Family Identification Inputs",
     gf_sec2: "2. Native RNA-seq Linkage & Evolution Settings",
@@ -258,9 +259,9 @@ const I18N = {
     lbl_link_tpm: "Or specify external TPM matrix path (Optional)",
     lbl_promoter: "Promoter Length (bp)",
     lbl_tree_method: "Phylogeny Engine",
-    lbl_offline_cis: "Enable offline 2000 bp plant cis-element scanner (20 canonical motifs)",
+    lbl_offline_cis: "Enable offline plant cis-element scanner (20 canonical motifs)",
     gf_deliverables_title: "Automated Deliverables",
-    gf_deliverables_desc: "ExPASy Table 1 · 4-in-1 Tree/Domain/Motif/Structure · Chromosomal Map · Saturation-Aware Ka/Ks · Offline 2000 bp Cis-Elements · Linked RNA-seq Expression Heatmap & HTML Report",
+    gf_deliverables_desc: "ExPASy Table 1 · 4-in-1 Tree/Domain/Motif/Structure · Chromosomal Map · Saturation-Aware Ka/Ks · Offline Cis-Elements · Linked RNA-seq Expression Heatmap & HTML Report",
     jobs_title: "Jobs Monitor & Results Hub",
     jobs_desc: "Track live local and remote runs, preview interactive HTML reports in place, search DEGs or Table 1, and jump straight to outputs or Plot Studio.",
     btn_refresh: "Refresh",
@@ -287,6 +288,7 @@ const I18N = {
     btn_next: "Next",
     studio_title: "Publication Plot Studio",
     studio_desc: "Unified workspace combining Job Figures customization with a 24-tool offline BioChart Gallery (Excel/CSV/TSV upload, clipboard paste, job linkage, and reproducible vector exports).",
+    btn_reattach: "Reconnect",
     btn_replot: "Apply & Re-render",
     studio_empty: "No completed jobs yet. Run an RNA-seq or Gene Family job, or switch to the BioChart Gallery tab to plot uploaded tables directly.",
     tab_job_figures: "Job Figures",
@@ -368,7 +370,7 @@ const I18N = {
     fig_enrich: "GO / KEGG Enrichment Bubble Plot",
     fig_gf_4in1: "4-in-1 Integrated Phylogeny, Domains, Motifs & Gene Structure",
     fig_gf_chr: "Chromosomal Distribution & Tandem Clusters",
-    fig_gf_cis: "Offline 2000 bp Promoter Cis-Regulatory Elements",
+    fig_gf_cis: "Offline Promoter Cis-Regulatory Elements",
     fig_gf_kaks: "Distance-Based Duplication Mode & Nei-Gojobori Ka/Ks",
     fig_gf_expr: "Native Linked RNA-seq Family Expression Heatmap",
     toast_folder_opened: "Opened job results folder",
@@ -500,8 +502,10 @@ function applyLang(lang) {
 
 function updateRnaAdvSummary() {
   const alignerMap = { salmon: "Salmon", hisat2_featurecounts: "HISAT2+fC", kallisto: "Kallisto" };
-  const deMap = { deseq2: "DESeq2", edger: "edgeR", py_nb: "PyNB" };
-  const a = alignerMap[$("inp-aligner").value] || $("inp-aligner").value;
+  const deMap = { deseq2: "DESeq2", edger: "edgeR", py_nb: "Moderated t" };
+  const a = $("inp-input-type").value === "matrix" ? "Counts" :
+    $("inp-input-type").value === "demo" && $("inp-exec-mode").value === "local" ? "Demo k-mer" :
+    alignerMap[$("inp-aligner").value] || $("inp-aligner").value;
   const d = deMap[$("inp-de-method").value] || $("inp-de-method").value;
   const lfc = $("inp-lfc").value || "1.0";
   const padj = $("inp-padj").value || "0.05";
@@ -573,9 +577,22 @@ function switchJobSubtab(tab) {
 
 /* ---------------- RNA-SEQ & GENE FAMILY FORMS ---------------- */
 
+function limitMethods(id, allowed) {
+  const select = $(id);
+  for (const opt of select.options) opt.disabled = !allowed.includes(opt.value);
+  if (!allowed.includes(select.value)) select.value = allowed[0];
+}
+
 function updateFormVisibility() {
   const mode = $("inp-exec-mode").value;
   const inputType = $("inp-input-type").value;
+  const local = mode === "local";
+  limitMethods("inp-aligner", local ? ["kallisto"] : ["salmon", "hisat2_featurecounts"]);
+  limitMethods("inp-de-method", local ? ["py_nb"] : ["deseq2", "edger"]);
+  $("inp-aligner").disabled = inputType === "matrix" || (local && inputType === "demo");
+  $("inp-clean-gff").checked = true;
+  $("inp-clean-gff").disabled = true;
+  updateRnaAdvSummary();
   $("row-server-select").style.display = mode === "remote_ssh" ? "block" : "none";
   $("custom-paths-box").style.display = inputType === "demo" ? "none" : "block";
   $("row-fastq-dir").style.display = inputType === "fastq" ? "block" : "none";
@@ -587,6 +604,11 @@ function updateFormVisibility() {
 
 function updateGfFormVisibility() {
   const mode = $("gf-exec-mode").value;
+  const local = mode === "local";
+  limitMethods("gf-input-type", local ? ["demo", "fastq"] : ["fastq"]);
+  limitMethods("gf-tree-method", local ? ["upgma_local"] : ["fasttree", "iqtree"]);
+  $("gf-seed").disabled = local;
+  updateGfAdvSummary();
   const src = $("gf-input-type").value;
   $("gf-row-server").style.display = mode === "remote_ssh" ? "block" : "none";
   $("gf-custom-box").style.display = src === "demo" ? "none" : "block";
@@ -628,6 +650,9 @@ async function runPreflight() {
       method: "POST",
       body: JSON.stringify({
         mode: cfg.execution_mode,
+        upload_local_inputs: cfg.upload_local_inputs,
+        control_group: cfg.control_group,
+        treatment_group: cfg.treatment_group,
         input_type: cfg.input_type,
         fastq_dir: cfg.fastq_dir,
         genome_fasta: cfg.genome_fasta,
@@ -696,7 +721,7 @@ async function submitGeneFamilyJob() {
     genome_fasta: $("gf-genome-fa").value.trim(),
     annotation_gff: $("gf-gff").value.trim(),
     hmm_profile: $("gf-hmm").value.trim(),
-    seed_protein_fasta: $("gf-seed").value.trim(),
+    seed_protein_fasta: mode === "local" ? "" : $("gf-seed").value.trim(),
     family_prefix: $("gf-prefix").value.trim() || "Family",
     evalue: parseFloat($("gf-evalue").value || "1e-5"),
     promoter_bp: parseInt($("gf-promoter").value || "2000", 10),
@@ -937,6 +962,7 @@ async function renderSelectedJob(forceReloadSubtabs = false) {
   $("detail-pct").textContent = `${job.progress_pct}%`;
 
   const isDone = job.status === "completed";
+  $("btn-reattach").style.display = job.remote_work_dir && ["failed", "running"].includes(job.status) ? "inline-flex" : "none";
   $("btn-cancel-job").style.display = job.status === "running" || job.status === "queued" ? "inline-flex" : "none";
   $("btn-open-folder").style.display = job.local_work_dir ? "inline-flex" : "none";
   $("btn-copy-path").style.display = job.local_work_dir ? "inline-flex" : "none";
@@ -955,7 +981,7 @@ async function renderSelectedJob(forceReloadSubtabs = false) {
     $("detail-kpis").innerHTML = `
       <div class="kpi-mini"><div class="k-l">${esc(t("kpi_members"))}</div><div class="k-v">${esc(m.family_members ?? "-")}</div></div>
       <div class="kpi-mini"><div class="k-l">${esc(t("kpi_chroms"))}</div><div class="k-v">${esc(m.chromosomes ?? "-")}</div></div>
-      <div class="kpi-mini"><div class="k-l">${esc(t("kpi_dups"))}</div><div class="k-v">${esc(m.tandem_pairs ?? 0)} / ${esc(m.dispersed_wgd_candidate_pairs ?? m.wgd_pairs ?? 0)}</div></div>
+      <div class="kpi-mini"><div class="k-l">${esc(t("kpi_dups"))}</div><div class="k-v">${esc(m.tandem_pairs ?? 0)} / ${esc(m.dispersed_pairs ?? m.dispersed_wgd_candidate_pairs ?? m.wgd_pairs ?? 0)}</div></div>
       <div class="kpi-mini"><div class="k-l">${esc(t("kpi_kaks"))}</div><div class="k-v">${m.median_kaks != null ? esc(Number(m.median_kaks).toFixed(3)) : "N/A"}</div></div>
       <div class="kpi-mini"><div class="k-l">${esc(t("kpi_gf_deg"))}</div><div class="k-v">${esc(m.family_deg_up ?? 0)} / ${esc(m.family_deg_down ?? 0)}</div></div>`;
   } else {
@@ -1182,7 +1208,7 @@ async function loadProfiles() {
         <button class="btn secondary small" data-probe="${esc(p.id)}">${esc(t("btn_probe"))}</button>
       </div>
       <div class="small-text muted">${esc(p.user)}@${esc(p.host)} ${p.ssh_alias ? `(alias: ${esc(p.ssh_alias)})` : ""} · Max ${esc(p.max_threads)}T</div>
-      <div class="small-text muted">Work: <code>${esc(p.remote_work_root)}</code> · Conda: <code>${esc(p.rna_env)}</code> / <code>${esc(p.r_env)}</code></div>
+      <div class="small-text muted">Work: <code>${esc(p.remote_work_root)}</code> · Conda: <code>${esc(p.rna_env)}</code> / <code>${esc(p.r_env)}</code> / <code>${esc(p.gf_env)}</code></div>
       <div class="probe-box" id="probe-${esc(p.id)}" style="display:none;"></div>
     </div>`
     )
@@ -1225,6 +1251,7 @@ async function saveProfile() {
     conda_base: $("srv-conda").value.trim(),
     rna_env: $("srv-rna-env").value.trim(),
     r_env: $("srv-r-env").value.trim(),
+    gf_env: $("srv-gf-env").value.trim() || "phytoflow_gf",
     max_threads: parseInt($("srv-threads").value || "8", 10),
   };
   if (!profile.host || !profile.user) return toast("Host & Username required");
@@ -1351,10 +1378,20 @@ async function init() {
       window.BioCharts.openWithJobArtifact(job.job_id, artifact, chartId);
     }
   };
+  $("btn-reattach").onclick = async () => {
+    if (!state.selectedJobId) return;
+    try {
+      await api("/api/jobs/" + encodeURIComponent(state.selectedJobId) + "/reattach", {method: "POST"});
+      await refreshJobs();
+    } catch (err) { toast(err.message); }
+  };
   $("btn-cancel-job").onclick = async () => {
     if (!state.selectedJobId) return;
-    await api(`/api/jobs/${encodeURIComponent(state.selectedJobId)}/cancel`, { method: "POST" });
-    toast("Cancel requested");
+    try {
+      const result = await api("/api/jobs/" + encodeURIComponent(state.selectedJobId) + "/cancel", {method: "POST"});
+      toast(result.status === "cancelled" ? (state.lang === "en" ? "Cancelled" : "已取消") :
+        (state.lang === "en" ? "Cancellation not confirmed. Check the job log." : "未确认停止，请查看任务日志。"));
+    } catch (err) { toast(err.message); }
     refreshJobs();
   };
 

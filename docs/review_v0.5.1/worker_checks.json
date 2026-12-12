@@ -1,0 +1,34 @@
+{
+  "4455d5": {
+    "mode": "full genome/GFF/HMM run",
+    "n": 291,
+    "members_sha256": "a19f02db268d75ee190eaa08b0892ff12bd04f004f60646312fc940a3f195599",
+    "same_members": true,
+    "old_mismatch": 186,
+    "new_mismatch": 0,
+    "sources": {
+      "cds_only": 105,
+      "cds_utr_union": 186
+    },
+    "conflicts": {
+      "": 284,
+      "model_size": 6,
+      "exons,model_size": 1
+    },
+    "structure_sha256": "b1aa9b8fb094fdb8f7f60388fa5ff3016465e954181ac8f35e35ab17a99abc29"
+  },
+  "c7b73b": {
+    "mode": "cached BAM, new featureCounts",
+    "threads": 4,
+    "de": 331,
+    "counts_sha256": "c1cbf528e20bed62ac9f2d3b150db14a6baa16c6be193fb135a23a381b9c3a6c",
+    "de_sha256": "3df7a7401b2fd73665d670640b27cd6684f767f83bd76c99e76dbfd4468447c6"
+  },
+  "7c7a66": {
+    "mode": "cold FASTQ to DE",
+    "threads": 4,
+    "de": 257,
+    "counts_sha256": "951b4a4abeb06b34d4abdc81ec1e282f50fc5e5addfc74afdf902720c3b9ad60",
+    "de_sha256": "871fd35af7cb059a8077c8c93cfe418afa55de61e5e1a024f8291d66de39d9b6"
+  }
+}

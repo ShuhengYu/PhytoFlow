@@ -77,6 +77,7 @@ def run_local_gene_family_job(
     work_dir.mkdir(parents=True, exist_ok=True)
     results_dir = work_dir / "results"
     results_dir.mkdir(exist_ok=True)
+    config.validate_methods()
     is_demo = config.input_type == "demo"
 
     # Step 1: Extract longest-isoform proteome, CDS & promoters
@@ -106,6 +107,7 @@ def run_local_gene_family_job(
         out_dir=work_dir / "proteome",
         promoter_bp=config.promoter_bp,
     )
+    shutil.copyfile(work_dir / "proteome/transcript_audit.tsv", results_dir / "transcript_audit.tsv")
     genes_meta: Dict[str, Dict[str, Any]] = extracted["genes"]
     log(f"[extract] Extracted {len(genes_meta)} longest-isoform plant proteins.")
     on_step("extract", "completed", 22, f"Extracted {len(genes_meta)} longest proteins")
@@ -282,6 +284,7 @@ def run_local_gene_family_job(
             "start": info["start"],
             "end": info["end"],
             "strand": info["strand"],
+            "exon_source": info.get("exon_source", "unknown"), "metadata_conflicts": info.get("metadata_conflicts", ""),
             "exon_intervals": info["exon_intervals"],
             "cds_intervals": info["cds_intervals"],
         }
@@ -333,10 +336,7 @@ def run_local_gene_family_job(
         tool_versions["msa"] = "phytoflow-demo-anchor-pad"
         has_real_msa = True
     else:
-        # In real mode without MAFFT, never silently compute Ka/Ks from unaligned padded sequences
-        aligned = _simple_pad_align(fam_proteins)
-        tool_versions["msa"] = "unaligned_pad_no_mafft"
-        log("[phylo] WARNING: native MAFFT not found; skipping codon-aligned Ka/Ks in real local mode.")
+        raise RuntimeError("MAFFT is required to align real proteins before UPGMA or Ka/Ks. Install MAFFT or use SSH.")
 
     nwk_str = build_upgma_newick(aligned)
     tool_versions["tree_method_executed"] = "upgma_local"

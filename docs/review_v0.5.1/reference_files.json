@@ -1,0 +1,157 @@
+[
+  {
+    "name": "BnapusDarmor-bzh_chromosomes.fasta.gz",
+    "jobs": [
+      "4455d5",
+      "4cf09a"
+    ],
+    "kind": "genome_fasta",
+    "bytes": 263789629,
+    "sha256": "814806835e1aee1a500b1e123d3148b005e1931d86e3376f89d62d6ee24774c9"
+  },
+  {
+    "name": "BnapusDarmor-bzh_annotation.gff.gz",
+    "jobs": [
+      "4455d5",
+      "4cf09a"
+    ],
+    "kind": "annotation_gff",
+    "bytes": 8524222,
+    "sha256": "c11ef5017c03c036fb01fc47035da1d85a6b16f72f23a8524800ab1eb6355e6b"
+  },
+  {
+    "name": "PF03106.hmm",
+    "jobs": [
+      "4455d5",
+      "c8ff61",
+      "406d47",
+      "ae956b",
+      "9931f8",
+      "b592ec"
+    ],
+    "kind": "hmm_profile",
+    "bytes": 28625,
+    "sha256": "ecfbca9ce9d0cd925ea06f3b39aab4305de5067a8ecb5cae9a0d81bf7f67ef41"
+  },
+  {
+    "name": "Brapa_chiifu_v41_genome20230413.fasta.gz",
+    "jobs": [
+      "c8ff61",
+      "7c7a66"
+    ],
+    "kind": "genome_fasta",
+    "bytes": 100344390,
+    "sha256": "2250647801298f12834546bc4e3ca5747ac22f5bdea1587bca203fb101719c41"
+  },
+  {
+    "name": "Brapa_chiifu_v41_gene20230413.gff3.gz",
+    "jobs": [
+      "c8ff61",
+      "7c7a66"
+    ],
+    "kind": "annotation_gff",
+    "bytes": 10369699,
+    "sha256": "cdd6b90e859b080abe5680141b5bda7addfb2a09eef6edc3054e7a50764cc7c5"
+  },
+  {
+    "name": "TAIR10.1.fna.gz",
+    "jobs": [
+      "406d47",
+      "a3e152"
+    ],
+    "kind": "genome_fasta",
+    "bytes": 37482399,
+    "sha256": "a182f3c71662973dc636cacd7722588c9bbe3c8ea6ce62b1bae7dac940545d47"
+  },
+  {
+    "name": "TAIR10.1.gff.gz",
+    "jobs": [
+      "406d47",
+      "a3e152"
+    ],
+    "kind": "annotation_gff",
+    "bytes": 22213077,
+    "sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f"
+  },
+  {
+    "name": "PF02365.hmm",
+    "jobs": [
+      "a3e152"
+    ],
+    "kind": "hmm_profile",
+    "bytes": 59785,
+    "sha256": "1fd172e0b43acbef53059cd9addd01bf9faa14d43e20a5b472011e71b8f133bd"
+  },
+  {
+    "name": "Brassica_juncea.ASM1870372v1.dna.toplevel.fa.gz",
+    "jobs": [
+      "ae956b"
+    ],
+    "kind": "genome_fasta",
+    "bytes": 257253997,
+    "sha256": "f9d8d804f4a3da095320460319b0e329458433a4d6c1f52ba2902a7e437f494a"
+  },
+  {
+    "name": "Brassica_juncea.ASM1870372v1.63.gff3.gz",
+    "jobs": [
+      "ae956b"
+    ],
+    "kind": "annotation_gff",
+    "bytes": 14415005,
+    "sha256": "a1ace0a3e65b22e4e640e232004d508c0231201c663d21d74ed7c23f1b599031"
+  },
+  {
+    "name": "GWHDTZS00000000.genome.fasta.gz",
+    "jobs": [
+      "9931f8"
+    ],
+    "kind": "genome_fasta",
+    "bytes": 304801419,
+    "sha256": "1cb2edd6f127dbef3d531dc724926ce3e9b345a7aac67d6ac7ce6d8c612e312b"
+  },
+  {
+    "name": "GWHDTZS00000000.gff.gz",
+    "jobs": [
+      "9931f8"
+    ],
+    "kind": "annotation_gff",
+    "bytes": 10997220,
+    "sha256": "aee9a5a7b074b919a24b2730599fecc4995e1ad2e0428de48e12afb64032a51b"
+  },
+  {
+    "name": "Braju_tum_V2.0.fa.gz",
+    "jobs": [
+      "b592ec"
+    ],
+    "kind": "genome_fasta",
+    "bytes": 236486766,
+    "sha256": "0e75d3b53deb1bec3db07b60549d017d38624e7f58b0af2f0ca7a086a1383fd0"
+  },
+  {
+    "name": "Braju_tum_V2.0.gff.gz",
+    "jobs": [
+      "b592ec"
+    ],
+    "kind": "annotation_gff",
+    "bytes": 10868261,
+    "sha256": "e81330f55ac7bda4a5c1f504a4524e2ef24f1c5ec00d147ed8e31b8e6aea5765"
+  },
+  {
+    "name": "arabidopsis_tair10_go.tsv",
+    "jobs": [
+      "e75a3e"
+    ],
+    "kind": "annotation_table",
+    "bytes": 7171208,
+    "sha256": "de315cd8fe347a3f936cd7e15b301dd467ab0ade44521c3ea1f67eb9957d9e29"
+  },
+  {
+    "name": "prjna1222333_author_umi_10wt_counts.tsv",
+    "jobs": [
+      "e75a3e"
+    ],
+    "kind": "counts_matrix",
+    "bytes": 1295902,
+    "sha256": "167b1c960ab3c06a4be9ad01edc3846158c446615accdd5fb58ef294d899cd19"
+  }
+]

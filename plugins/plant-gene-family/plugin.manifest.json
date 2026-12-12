@@ -2,12 +2,12 @@
   "schema_version": "1.0",
   "id": "plant-gene-family",
   "name": "One-Click Plant Gene Family",
-  "name_zh": "植物基因家族一键傻瓜式分析",
+  "name_zh": "植物基因家族一键分析",
   "version": "0.2.0",
   "category": "gene_family",
   "status": "ready",
-  "summary": "End-to-end one-click plant gene family analysis: genome-to-longest-CDS/protein extraction, HMMER+BLAST identification, ExPASy physicochemical Table 1, MAFFT+FastTree/IQ-TREE phylogeny, 4-in-1 tree/domain/motif/exon-intron figure, chromosomal map & tandem duplicates, Nei-Gojobori Ka/Ks selection pressure, built-in offline 2000 bp plant cis-element scanner, and native RNA-seq expression heatmap linkage.",
-  "summary_zh": "输入植物基因组 FASTA、GFF3 与 Pfam HMM（或种子蛋白序列，可选直接挂载已完成转录组表达矩阵），一键完成最长转录本蛋白提取、HMM+BLAST 鉴定、理化性质 Table 1、进化树、四合一结构联图、染色体定位与串联重复、同源基因对 Ka/Ks 选择压力、2000 bp 本地离线顺式元件扫描以及转录组表达热图联动。",
+  "summary": "End-to-end one-click plant gene family analysis: genome-to-longest-CDS/protein extraction, HMMER+BLAST identification, ExPASy physicochemical Table 1, MAFFT+FastTree/IQ-TREE phylogeny, 4-in-1 tree/domain/motif/exon-intron figure, chromosomal map & tandem duplicates, Nei-Gojobori descriptive Ka/Ks, built-in offline 2000 bp plant cis-element scanner, and native RNA-seq expression heatmap linkage.",
+  "summary_zh": "输入植物基因组 FASTA、GFF3 与 Pfam HMM（或种子蛋白序列，可选直接挂载已完成转录组表达矩阵），一键完成最长转录本蛋白提取、HMM+BLAST 鉴定、理化性质 Table 1、进化树、四合一结构联图、染色体定位与串联重复、同源基因对 Ka/Ks 描述统计、2000 bp 本地离线顺式元件扫描以及转录组表达热图联动。",
   "supported_modes": ["local", "remote_ssh"],
   "entry_script": "scripts/run_genefamily_remote.py",
   "inputs": [
@@ -37,8 +37,8 @@
     },
     {
       "key": "seed_protein_fasta",
-      "label": "Known Seed Proteins FASTA (Optional BLAST)",
-      "label_zh": "已知种子蛋白序列 FASTA（可选 BLAST 双向验证）",
+      "label": "Known Seed Proteins FASTA (SSH only, optional BLAST)",
+      "label_zh": "已知种子蛋白序列 FASTA（仅限远端 BLAST，若提供 HMM 则取交集）",
       "type": "file",
       "required": false,
       "section": "inputs"
@@ -97,7 +97,7 @@
   ],
   "steps": [
     {"id": "extract", "name": "Genome -> Longest CDS/Protein & Promoters", "name_zh": "基因组清洗与最长转录本蛋白/CDS/启动子提取"},
-    {"id": "identify", "name": "HMMER + BLAST Family Identification", "name_zh": "家族成员双向鉴定与染色体顺序重命名"},
+    {"id": "identify", "name": "HMMER + BLAST Family Identification", "name_zh": "家族成员筛选与染色体顺序重命名"},
     {"id": "physico", "name": "ExPASy Physicochemical Properties", "name_zh": "蛋白理化性质统计 (Table 1)"},
     {"id": "phylo", "name": "MSA, Phylogeny & Conserved Motifs", "name_zh": "多序列比对、进化树与保守基序发现"},
     {"id": "synteny", "name": "Chromosomal Map, Tandem Dup & Ka/Ks", "name_zh": "染色体定位、串联/片段重复与 Ka/Ks 进化选择"},

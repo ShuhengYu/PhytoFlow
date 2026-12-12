@@ -11,10 +11,10 @@
     <!-- COLLAPSIBLE SIDEBAR / RAIL -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-mark" title="PhytoFlow v0.5.0">PF</div>
+        <div class="brand-mark" title="PhytoFlow v0.5.1">PF</div>
         <div class="brand-text">
           <div class="brand-title">PhytoFlow</div>
-          <div class="brand-sub" data-i18n="brand_sub">植物多组学工作台 v0.5</div>
+          <div class="brand-sub" data-i18n="brand_sub">植物多组学工作台 v0.5.1</div>
         </div>
         <button class="icon-btn rail-toggle" id="btn-toggle-rail" title="Collapse / Expand Sidebar" aria-label="Toggle Sidebar">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
@@ -138,7 +138,7 @@
               <div class="form-row" id="row-fastq-dir">
                 <label data-i18n="lbl_fastq_dir">原始 FASTQ 文件夹</label>
                 <div class="path-input">
-                  <input id="inp-fastq-dir" type="text" data-i18n-placeholder="ph_fastq_dir" placeholder="本地路径或远程服务器 /dm1/... 路径" />
+                  <input id="inp-fastq-dir" type="text" data-i18n-placeholder="ph_fastq_dir" placeholder="本地路径或远程服务器 /data/... 路径" />
                   <button class="btn ghost small" data-pick-dir="inp-fastq-dir" data-i18n="btn_browse">浏览</button>
                 </div>
               </div>
@@ -173,7 +173,7 @@
               <div class="form-row">
                 <label data-i18n="lbl_annot_table">非模式植物 GO/KEGG 注释表 (可选)</label>
                 <div class="path-input">
-                  <input id="inp-annot-table" type="text" placeholder="plant_go_kegg.tsv / .gaf" />
+                  <input id="inp-annot-table" type="text" placeholder="gene_id, term_id, term_name [, ontology]" />
                   <button class="btn ghost small" data-pick-file="inp-annot-table" data-i18n="btn_browse">浏览</button>
                 </div>
               </div>
@@ -210,7 +210,7 @@
                     <select id="inp-de-method">
                       <option value="deseq2">DESeq2 (R / Local NB)</option>
                       <option value="edger">edgeR (Remote R)</option>
-                      <option value="py_nb">Pure Python Empirical-Bayes</option>
+                      <option value="py_nb">Python moderated t</option>
                     </select>
                   </div>
                 </div>
@@ -230,7 +230,7 @@
                 </div>
                 <label class="checkbox-row">
                   <input type="checkbox" id="inp-clean-gff" checked />
-                  <span data-i18n="lbl_clean_gff">启用植物 GFF3 自动清洗（统一染色体命名 + 最长转录本去冗余）</span>
+                  <span data-i18n="lbl_clean_gff">启用植物 GFF3 自动清洗（统一染色体命名并记录转录本区间来源）</span>
                 </label>
                 <label class="checkbox-row">
                   <input type="checkbox" id="inp-resume" checked />
@@ -252,7 +252,7 @@
         <header class="view-header">
           <div>
             <h1><span data-i18n="gf_title">植物基因家族一键分析</span> <span class="badge">M2 Ready</span></h1>
-            <p data-i18n="gf_desc">输入参考基因组、GFF3 与 Pfam HMM（支持一键联动已完成转录组任务），全自动输出理化性质 Table 1、四合一结构联图、染色体定位、Ka/Ks、离线 2000 bp 顺式元件与家族表达热图。</p>
+            <p data-i18n="gf_desc">输入参考基因组、GFF3 与 Pfam HMM（支持一键联动已完成转录组任务），全自动输出理化性质 Table 1、四合一结构联图、染色体定位、Ka/Ks、离线顺式元件与家族表达热图。</p>
           </div>
           <div class="header-actions">
             <button class="btn primary" id="btn-run-gf">
@@ -302,14 +302,14 @@
               <div class="form-row">
                 <label data-i18n="lbl_genome_fa">参考基因组 FASTA</label>
                 <div class="path-input">
-                  <input id="gf-genome-fa" type="text" placeholder="/dm1/.../TAIR10.1.fna.gz" />
+                  <input id="gf-genome-fa" type="text" placeholder="/data/.../TAIR10.1.fna.gz" />
                   <button class="btn ghost small" data-pick-file="gf-genome-fa" data-i18n="btn_browse">浏览</button>
                 </div>
               </div>
               <div class="form-row">
                 <label data-i18n="lbl_gff">基因注释 GFF3 / GTF</label>
                 <div class="path-input">
-                  <input id="gf-gff" type="text" placeholder="/dm1/.../TAIR10.1.gff.gz" />
+                  <input id="gf-gff" type="text" placeholder="/data/.../TAIR10.1.gff.gz" />
                   <button class="btn ghost small" data-pick-file="gf-gff" data-i18n="btn_browse">浏览</button>
                 </div>
               </div>
@@ -380,12 +380,12 @@
                   <select id="gf-tree-method">
                     <option value="fasttree">FastTree 2 (LG+Gamma · Recommended)</option>
                     <option value="iqtree">IQ-TREE 3 (MFP + 1000 UFBoot)</option>
-                    <option value="upgma_local">Built-in Local UPGMA (Zero-Dep)</option>
+                    <option value="upgma_local">Local UPGMA (real data require MAFFT)</option>
                   </select>
                 </div>
                 <label class="checkbox-row">
                   <input type="checkbox" id="gf-offline-cis" checked />
-                  <span data-i18n="lbl_offline_cis">启用内置离线 2000 bp 植物顺式元件库（20 类激素/逆境/防御/光响应元件）</span>
+                  <span data-i18n="lbl_offline_cis">启用内置离线植物顺式元件库（20 类激素/逆境/防御/光响应元件）</span>
                 </label>
               </div>
             </details>
@@ -393,7 +393,7 @@
             <div class="preflight-panel">
               <div class="pf-title" data-i18n="gf_deliverables_title">一键自动产出清单</div>
               <div class="pf-body small-text muted" data-i18n="gf_deliverables_desc">
-                Table 1 理化性质表 · 四合一结构联图 · 染色体物理图 · 饱和感知 Ka/Ks 选择压力 · 离线 2000 bp 顺式元件热图 · 联动转录组表达热图与双语 HTML 报告
+                Table 1 理化性质表 · 四合一结构联图 · 染色体物理图 · 饱和感知 Ka/Ks 描述统计 · 离线顺式元件热图 · 联动转录组表达热图与双语 HTML 报告
               </div>
             </div>
           </div>
@@ -440,6 +440,7 @@
                 <div class="muted small-text" id="detail-meta"></div>
               </div>
               <div class="header-actions">
+                <button class="btn ghost small" id="btn-reattach" style="display:none;" data-i18n="btn_reattach">重新连接</button>
                 <button class="btn danger small" id="btn-cancel-job" style="display:none;" data-i18n="btn_stop">停止任务</button>
                 <button class="btn ghost small" id="btn-open-folder" style="display:none;">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
@@ -811,17 +812,20 @@
               <div class="form-row"><label data-i18n="lbl_srv_name">显示名称</label><input id="srv-name" placeholder="Plant Lab Linux Server" /></div>
             </div>
             <div class="form-grid-3">
-              <div class="form-row"><label data-i18n="lbl_srv_host">主机 IP / Host</label><input id="srv-host" placeholder="10.58.43.129" /></div>
-              <div class="form-row"><label data-i18n="lbl_srv_user">用户名</label><input id="srv-user" placeholder="test_user" /></div>
-              <div class="form-row"><label data-i18n="lbl_srv_alias">SSH 别名 (可选)</label><input id="srv-alias" placeholder="gls" /></div>
+              <div class="form-row"><label data-i18n="lbl_srv_host">主机 IP / Host</label><input id="srv-host" placeholder="compute.example.org" /></div>
+              <div class="form-row"><label data-i18n="lbl_srv_user">用户名</label><input id="srv-user" placeholder="username" /></div>
+              <div class="form-row"><label data-i18n="lbl_srv_alias">SSH 别名 (可选)</label><input id="srv-alias" placeholder="lab-server" /></div>
             </div>
             <div class="form-grid-2">
-              <div class="form-row"><label data-i18n="lbl_srv_workdir">远端工作目录</label><input id="srv-workdir" value="/dm1/test/test_user/phytoflow_dev/jobs" /></div>
-              <div class="form-row"><label data-i18n="lbl_srv_conda">Conda 根目录</label><input id="srv-conda" value="/dm1/test/test_user/miniconda3" /></div>
+              <div class="form-row"><label data-i18n="lbl_srv_workdir">远端工作目录</label><input id="srv-workdir" value="/tmp/phytoflow_jobs" /></div>
+              <div class="form-row"><label data-i18n="lbl_srv_conda">Conda 根目录</label><input id="srv-conda" value="~/miniconda3" /></div>
             </div>
             <div class="form-grid-3">
               <div class="form-row"><label>RNA Conda Env</label><input id="srv-rna-env" value="phytoflow_rna" /></div>
               <div class="form-row"><label>R Conda Env</label><input id="srv-r-env" value="phytoflow_r" /></div>
+              <div class="form-row"><label>Gene Family Conda Env</label><input id="srv-gf-env" value="phytoflow_gf" /></div>
+            </div>
+            <div class="form-grid-2">
               <div class="form-row"><label data-i18n="lbl_srv_threads">安全线程上限</label><input id="srv-threads" type="number" value="8" min="1" max="32" /></div>
             </div>
             <button class="btn primary" id="btn-save-profile" data-i18n="btn_save_srv">保存服务器配置</button>

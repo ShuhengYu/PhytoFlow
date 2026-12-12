@@ -1,0 +1,1917 @@
+{
+  "scope": {
+    "commit": "c7382f5181ef4d8a5ca40323bb116a1e525d26d3",
+    "saved_outputs": "de, concordance, S2, M2 and GO refer to exported TSVs with the original rounding. See full_precision.txt for independent refits.",
+    "WT_columns": [
+      "GSM",
+      "total",
+      "matches_archived_gz_sha256",
+      "matches_count_matrix",
+      "corresponding_runs"
+    ],
+    "M2_cis_and_MeJA": [
+      "raw",
+      "canonical"
+    ],
+    "M2_overlap": [
+      "motif_hits_intersecting_envelope",
+      "members_with_overlap"
+    ],
+    "job_hashes": "LF-normalized SHA256 for worker and text files, byte SHA256 for compressed GFF. bp is reference FASTA sequence length. FC is the raw featureCounts summary excluding its header."
+  },
+  "ng86": {
+    "pairs": 127,
+    "by_family": {
+      "AtWRKY": 50,
+      "AtNAC": 77
+    },
+    "n": 68,
+    "rKa": 0.9999724434041615,
+    "rKs": 0.9974605307356289,
+    "rRatio": 0.9989490807199206,
+    "rho": 0.9980532121998702,
+    "mean_ratio_diff": 0.010191894117647059,
+    "n_old": 73,
+    "old_overlap": 68,
+    "old_rounded_on_intersection": -0.0290698705882353,
+    "saturation": {
+      "false": {
+        "jc_saturated_ks": 2,
+        "ok": 70,
+        "saturated_ks_gt2": 23
+      },
+      "true": {
+        "jc_saturated_ks": 30,
+        "ok": 0,
+        "saturated_ks_gt2": 2
+      }
+    },
+    "spotlight": {
+      "old_ka": 0.678,
+      "old_ks": 2.6457,
+      "Ka_error_ratio": 34.72590361445764,
+      "Ks_error_ratio": 53.05183946488297
+    },
+    "abs_errors_decimal": {
+      "lt_1e-3": {
+        "abs_delta_Sd": 127,
+        "abs_delta_Nd": 127,
+        "max_abs": 127
+      },
+      "lt_1e-4": {
+        "abs_delta_Sd": 85,
+        "abs_delta_Nd": 69,
+        "max_abs": 65
+      },
+      "le_1e-4": {
+        "abs_delta_Sd": 85,
+        "abs_delta_Nd": 69,
+        "max_abs": 65
+      }
+    },
+    "max_abs_delta": 0.0003
+  },
+  "de": {
+    "e75a3e": {
+      "genes_up_down": [
+        37336,
+        3984,
+        4886
+      ],
+      "status": {
+        "ok": 20283,
+        "all_zero": 14476,
+        "independent_filtered": 2568,
+        "cooks_outlier_or_untested": 9
+      }
+    },
+    "3441a0": {
+      "genes_up_down": [
+        37336,
+        4125,
+        5079
+      ],
+      "status": {
+        "ok": 22860,
+        "all_zero": 14476
+      }
+    },
+    "4299cd": {
+      "genes_up_down": [
+        37336,
+        3216,
+        3946
+      ],
+      "status": {
+        "ok": 18801,
+        "all_zero": 15232,
+        "independent_filtered": 3303
+      }
+    },
+    "7c7a66": {
+      "genes_up_down": [
+        47526,
+        130,
+        152
+      ],
+      "status": {
+        "ok": 23879,
+        "all_zero": 17420,
+        "independent_filtered": 6225,
+        "cooks_outlier_or_untested": 2
+      }
+    },
+    "c7b73b": {
+      "genes_up_down": [
+        47526,
+        154,
+        177
+      ],
+      "status": {
+        "ok": 24831,
+        "all_zero": 17641,
+        "independent_filtered": 5053,
+        "cooks_outlier_or_untested": 1
+      }
+    },
+    "ed41a2": {
+      "genes_up_down": [
+        47526,
+        218,
+        222
+      ],
+      "status": {
+        "ok": 30106,
+        "all_zero": 17420
+      }
+    },
+    "4cf09a": {
+      "genes_up_down": [
+        108190,
+        8232,
+        8685
+      ],
+      "status": {
+        "ok": 61245,
+        "all_zero": 36044,
+        "independent_filtered": 10896,
+        "cooks_outlier_or_untested": 5
+      }
+    },
+    "4bd7d6": {
+      "genes_up_down": [
+        108190,
+        8211,
+        8684
+      ],
+      "status": {
+        "ok": 60642,
+        "all_zero": 36763,
+        "independent_filtered": 10775,
+        "cooks_outlier_or_untested": 10
+      }
+    },
+    "0ab05e": {
+      "genes_up_down": [
+        108190,
+        8535,
+        9341
+      ],
+      "status": {
+        "ok": 72146,
+        "all_zero": 36044
+      }
+    }
+  },
+  "concordance": {
+    "4cf09a_4bd7d6": {
+      "n_corr": 45016,
+      "r": 0.9822902426111101,
+      "rho": 0.9820304061095674,
+      "shared_in_plot_subset": 13238,
+      "shared_global": 14919,
+      "jaccard": 0.7896575451225322,
+      "opposite_shared": 0,
+      "both_padj": 57773,
+      "sign_changes_in_corr": 1925,
+      "same_counts": false
+    },
+    "4cf09a_0ab05e": {
+      "n_corr": 18133,
+      "r": 0.999958515148125,
+      "rho": 0.9999889118425217,
+      "shared_in_plot_subset": 5156,
+      "shared_global": 16842,
+      "jaccard": 0.9382207119380536,
+      "opposite_shared": 0,
+      "both_padj": 61245,
+      "sign_changes_in_corr": 62,
+      "same_counts": true
+    },
+    "7c7a66_c7b73b": {
+      "n_corr": 16322,
+      "r": 0.9660522852972788,
+      "rho": 0.9581168428460674,
+      "shared_in_plot_subset": 183,
+      "shared_global": 229,
+      "jaccard": 0.5963541666666666,
+      "opposite_shared": 0,
+      "both_padj": 23312,
+      "sign_changes_in_corr": 1107,
+      "same_counts": false
+    },
+    "7c7a66_ed41a2": {
+      "n_corr": 14415,
+      "r": 0.9997326931632795,
+      "rho": 0.9998416357494685,
+      "shared_in_plot_subset": 201,
+      "shared_global": 281,
+      "jaccard": 0.63718820861678,
+      "opposite_shared": 0,
+      "both_padj": 23879,
+      "sign_changes_in_corr": 196,
+      "same_counts": true
+    },
+    "e75a3e_3441a0": {
+      "n_corr": 22860,
+      "r": 0.9898487278187862,
+      "rho": 0.9901536732127764,
+      "shared_in_plot_subset": 8815,
+      "shared_global": 8815,
+      "jaccard": 0.9520466573064046,
+      "opposite_shared": 0,
+      "both_padj": 20283,
+      "sign_changes_in_corr": 49,
+      "same_counts": true
+    }
+  },
+  "S2": {
+    "e75a3e": {
+      "AT5G45890": [
+        13.89,
+        7.75702671834864e-23,
+        true
+      ],
+      "AT5G39610": [
+        5.5067,
+        8.34784592189504e-29,
+        true
+      ],
+      "AT1G69490": [
+        3.5427,
+        9.40251658685235e-15,
+        true
+      ],
+      "AT4G23810": [
+        2.3533,
+        0.000631670836658743,
+        true
+      ],
+      "AT1G62300": [
+        1.5966,
+        0.000785596103583115,
+        true
+      ],
+      "AT5G13080": [
+        8.3641,
+        7.3420546722967e-16,
+        true
+      ],
+      "AT1G67090": [
+        -5.1533,
+        1.4570474785804e-36,
+        true
+      ],
+      "AT1G29930": [
+        -5.6652,
+        2.17110319803548e-28,
+        true
+      ]
+    },
+    "3441a0": {
+      "AT5G45890": [
+        13.5492,
+        2.83297958441049e-09,
+        true
+      ],
+      "AT5G39610": [
+        5.4516,
+        6.68050902726323e-09,
+        true
+      ],
+      "AT1G69490": [
+        3.506,
+        1.57595546243892e-06,
+        true
+      ],
+      "AT4G23810": [
+        2.3452,
+        0.00426262417620591,
+        true
+      ],
+      "AT1G62300": [
+        1.6096,
+        0.00220553844839774,
+        true
+      ],
+      "AT5G13080": [
+        8.0962,
+        6.55447970671124e-09,
+        true
+      ],
+      "AT1G67090": [
+        -5.1587,
+        6.64269016526512e-08,
+        true
+      ],
+      "AT1G29930": [
+        -5.674,
+        2.00443836107474e-07,
+        true
+      ]
+    },
+    "4299cd": {
+      "AT5G45890": [
+        14.1173,
+        1.23423581089363e-26,
+        true
+      ],
+      "AT5G39610": [
+        5.1686,
+        2.04754376978002e-20,
+        true
+      ],
+      "AT1G69490": [
+        2.8522,
+        6.0312031698931e-13,
+        true
+      ],
+      "AT4G23810": [
+        0.7995,
+        0.323773627124651,
+        false
+      ],
+      "AT1G62300": [
+        0.9543,
+        0.123374890175215,
+        false
+      ],
+      "AT5G13080": [
+        7.2814,
+        3.87412810111071e-12,
+        true
+      ],
+      "AT1G67090": [
+        -4.8754,
+        1.51171034500576e-21,
+        true
+      ],
+      "AT1G29930": [
+        -5.2707,
+        6.06138716746874e-08,
+        true
+      ]
+    }
+  },
+  "WT": {
+    "WT_25d_1": [
+      "GSM8788316",
+      1986106,
+      true,
+      true,
+      [
+        "SRR32309067"
+      ]
+    ],
+    "WT_25d_2": [
+      "GSM8788317",
+      2343212,
+      true,
+      true,
+      [
+        "SRR32309066"
+      ]
+    ],
+    "WT_25d_3": [
+      "GSM8788318",
+      1549593,
+      true,
+      true,
+      [
+        "SRR32309065"
+      ]
+    ],
+    "WT_25d_4": [
+      "GSM8788319",
+      1827674,
+      true,
+      true,
+      [
+        "SRR32309064"
+      ]
+    ],
+    "WT_25d_5": [
+      "GSM8788320",
+      985639,
+      true,
+      true,
+      [
+        "SRR32309063"
+      ]
+    ],
+    "WT_45d_1": [
+      "GSM8788321",
+      963557,
+      true,
+      true,
+      [
+        "SRR32309062"
+      ]
+    ],
+    "WT_45d_2": [
+      "GSM8788322",
+      977910,
+      true,
+      true,
+      [
+        "SRR32309061"
+      ]
+    ],
+    "WT_45d_3": [
+      "GSM8788323",
+      637536,
+      true,
+      true,
+      [
+        "SRR32309060"
+      ]
+    ],
+    "WT_45d_4": [
+      "GSM8788324",
+      906980,
+      true,
+      true,
+      [
+        "SRR32309055"
+      ]
+    ],
+    "WT_45d_5": [
+      "GSM8788325",
+      1223813,
+      true,
+      true,
+      [
+        "SRR32309054"
+      ]
+    ]
+  },
+  "WT_10_2": 14818,
+  "PE": {
+    "part3": {
+      "pairs": 140724676,
+      "bytes": 19394098945,
+      "min_max_avg_bp_mate": [
+        149.5147938891393,
+        149.72184432945303
+      ],
+      "tx": 108190,
+      "gene": 108190,
+      "multi_tx_gene": 0,
+      "remote_md5_matches": 12,
+      "min_fc_length": 102
+    },
+    "part4": {
+      "pairs": 10562949,
+      "bytes": 1049144560,
+      "min_max_avg_bp_mate": [
+        150.0,
+        150.0
+      ],
+      "tx": 83470,
+      "gene": 47526,
+      "multi_tx_gene": 11810,
+      "remote_md5_matches": 12,
+      "min_fc_length": 150
+    }
+  },
+  "M2": {
+    "406d47": {
+      "n": 72,
+      "seqids": 5,
+      "prefix": 0,
+      "pairs": 51,
+      "ok": 25,
+      "median": 0.317449,
+      "dup": {
+        "Dispersed / WGD-candidate": 46,
+        "Tandem": 3,
+        "Proximal": 2
+      },
+      "cis": [
+        1444,
+        1304
+      ],
+      "MeJA": [
+        280,
+        140
+      ],
+      "motifs_found_per_protein": {
+        "5": 11,
+        "4": 15,
+        "3": 14,
+        "2": 30,
+        "1": 2
+      },
+      "sites": 219,
+      "min_len": 109,
+      "link_n_up_down": [
+        72,
+        37,
+        1
+      ],
+      "overlap_pad_0": [
+        219,
+        72
+      ],
+      "overlap_pad_5": [
+        219,
+        72
+      ],
+      "status": {
+        "ok": 25,
+        "saturated_ks_gt2": 13,
+        "jc_saturated_ks": 13
+      }
+    },
+    "a3e152": {
+      "n": 114,
+      "seqids": 5,
+      "prefix": 0,
+      "pairs": 75,
+      "ok": 46,
+      "median": 0.30111699999999997,
+      "dup": {
+        "Dispersed / WGD-candidate": 58,
+        "Tandem": 13,
+        "Proximal": 4
+      },
+      "cis": [
+        2186,
+        1965
+      ],
+      "MeJA": [
+        442,
+        221
+      ],
+      "motifs_found_per_protein": {
+        "0": 29,
+        "4": 27,
+        "5": 38,
+        "1": 11,
+        "2": 6,
+        "3": 3
+      },
+      "sites": 330,
+      "min_len": 71,
+      "link_n_up_down": [
+        114,
+        44,
+        9
+      ],
+      "overlap_pad_0": [
+        329,
+        84
+      ],
+      "overlap_pad_5": [
+        329,
+        84
+      ],
+      "status": {
+        "ok": 46,
+        "jc_saturated_ks": 20,
+        "saturated_ks_gt2": 9
+      }
+    },
+    "fd78c1": {
+      "n": 72,
+      "seqids": 5,
+      "prefix": 0,
+      "pairs": 50,
+      "ok": 27,
+      "median": 0.30265,
+      "dup": {
+        "Dispersed / WGD-candidate": 46,
+        "Tandem": 3,
+        "Proximal": 1
+      },
+      "cis": [
+        1444,
+        1304
+      ],
+      "MeJA": [
+        280,
+        140
+      ],
+      "motifs_found_per_protein": {
+        "5": 11,
+        "4": 15,
+        "3": 14,
+        "2": 30,
+        "1": 2
+      },
+      "sites": 219,
+      "min_len": 109
+    },
+    "ae956b": {
+      "n": 175,
+      "seqids": 21,
+      "prefix": 0,
+      "pairs": 105,
+      "ok": 99,
+      "median": 0.256235,
+      "dup": {
+        "Dispersed / WGD-candidate": 104,
+        "Tandem": 1
+      },
+      "cis": [
+        3393,
+        3069
+      ],
+      "MeJA": [
+        648,
+        324
+      ],
+      "motifs_found_per_protein": {
+        "6": 18,
+        "3": 29,
+        "2": 46,
+        "4": 41,
+        "7": 22,
+        "1": 18,
+        "5": 1
+      },
+      "sites": 628,
+      "min_len": 119
+    },
+    "9931f8": {
+      "n": 288,
+      "seqids": 19,
+      "prefix": 0,
+      "pairs": 163,
+      "ok": 158,
+      "median": 0.270835,
+      "dup": {
+        "Dispersed / WGD-candidate": 149,
+        "Tandem": 13,
+        "Proximal": 1
+      },
+      "cis": [
+        5775,
+        5246
+      ],
+      "MeJA": [
+        1058,
+        529
+      ],
+      "motifs_found_per_protein": {
+        "2": 118,
+        "3": 90,
+        "1": 29,
+        "0": 4,
+        "4": 47
+      },
+      "sites": 723,
+      "min_len": 144
+    },
+    "b592ec": {
+      "n": 297,
+      "seqids": 25,
+      "prefix": 0,
+      "pairs": 163,
+      "ok": 161,
+      "median": 0.275252,
+      "dup": {
+        "Dispersed / WGD-candidate": 155,
+        "Tandem": 8
+      },
+      "cis": [
+        5831,
+        5287
+      ],
+      "MeJA": [
+        1088,
+        544
+      ],
+      "motifs_found_per_protein": {
+        "4": 71,
+        "3": 79,
+        "2": 93,
+        "1": 27,
+        "5": 24,
+        "0": 3
+      },
+      "sites": 854,
+      "min_len": 116
+    },
+    "d152a2": {
+      "n": 291,
+      "seqids": 24,
+      "prefix": 0,
+      "pairs": 153,
+      "ok": 149,
+      "median": 0.265128,
+      "dup": {
+        "Dispersed / WGD-candidate": 148,
+        "Tandem": 5
+      },
+      "cis": [
+        5693,
+        5166
+      ],
+      "MeJA": [
+        1054,
+        527
+      ],
+      "motifs_found_per_protein": {
+        "4": 70,
+        "3": 58,
+        "2": 105,
+        "1": 30,
+        "5": 25,
+        "0": 3
+      },
+      "sites": 819,
+      "min_len": 110
+    },
+    "c8ff61": {
+      "n": 150,
+      "seqids": 10,
+      "prefix": 0,
+      "pairs": 97,
+      "ok": 89,
+      "median": 0.259011,
+      "dup": {
+        "Dispersed / WGD-candidate": 87,
+        "Tandem": 9,
+        "Proximal": 1
+      },
+      "cis": [
+        2848,
+        2598
+      ],
+      "MeJA": [
+        500,
+        250
+      ],
+      "motifs_found_per_protein": {
+        "3": 42,
+        "2": 57,
+        "4": 38,
+        "1": 13
+      },
+      "sites": 405,
+      "min_len": 134,
+      "link_n_up_down": [
+        150,
+        0,
+        1
+      ],
+      "listed": {
+        "log2FoldChange": {
+          "BraA07g040610.4.1C": -10.3095,
+          "BraA02g038750.4.1C": 6.2569
+        },
+        "padj": {
+          "BraA07g040610.4.1C": 2.12022599727137e-14,
+          "BraA02g038750.4.1C": 2.5033726240115e-19
+        }
+      }
+    },
+    "4455d5": {
+      "n": 291,
+      "seqids": 24,
+      "prefix": 0,
+      "pairs": 153,
+      "ok": 149,
+      "median": 0.265128,
+      "dup": {
+        "Dispersed / WGD-candidate": 148,
+        "Tandem": 5
+      },
+      "cis": [
+        5693,
+        5166
+      ],
+      "MeJA": [
+        1054,
+        527
+      ],
+      "motifs_found_per_protein": {
+        "4": 70,
+        "3": 58,
+        "2": 105,
+        "1": 30,
+        "5": 25,
+        "0": 3
+      },
+      "sites": 819,
+      "min_len": 110,
+      "link_n_up_down": [
+        291,
+        74,
+        12
+      ],
+      "A": [
+        141,
+        36,
+        5
+      ],
+      "C": [
+        144,
+        38,
+        7
+      ],
+      "other": [
+        6,
+        0,
+        0
+      ],
+      "listed": {
+        "C03p25210.1_BnaDAR": 3.7094,
+        "A09p16420.1_BnaDAR": 3.4652,
+        "A03p21330.1_BnaDAR": 3.2889,
+        "C09p19920.1_BnaDAR": 2.8273,
+        "A10p25120.1_BnaDAR": 7.2641,
+        "A03p05790.1_BnaDAR": 6.6408
+      },
+      "genome": {
+        "A": [
+          47193,
+          4055,
+          4113
+        ],
+        "C": [
+          59692,
+          4099,
+          4500
+        ]
+      },
+      "status": {
+        "ok": 149,
+        "ks_near_zero": 3,
+        "jc_saturated_ks": 1
+      }
+    }
+  },
+  "GO": {
+    "all": {
+      "M": 37336,
+      "N": 8870,
+      "eligible": 2607,
+      "zero": 117,
+      "sig": 615,
+      "shared_615": 615,
+      "exported": 2490,
+      "max_log10_fdr_diff": 4.263256414560601e-14
+    },
+    "ok": {
+      "M": 20283,
+      "N": 8870,
+      "eligible": 2382,
+      "zero": 70,
+      "sig": 117,
+      "shared_615": 114,
+      "exported": 2490
+    },
+    "ok_annotated": {
+      "M": 15487,
+      "N": 6960,
+      "eligible": 2382,
+      "zero": 70,
+      "sig": 103,
+      "shared_615": 101,
+      "exported": 2490
+    }
+  },
+  "Gmove": {
+    "features": {
+      "mRNA": 108190,
+      "CDS": 491921,
+      "UTR": 105551
+    },
+    "models": 108190,
+    "gtf": 108190,
+    "fa": 108190,
+    "mismatch": {
+      "exon_count": 2411,
+      "spliced_length_gtf": 5653,
+      "spliced_length_fa": 5653,
+      "cds_length": 0,
+      "contig_strand": 0
+    },
+    "examples": [
+      [
+        "A01p00230.1_BnaDAR",
+        1,
+        1,
+        2699,
+        2697,
+        2697,
+        2697
+      ],
+      [
+        "A01p00410.1_BnaDAR",
+        12,
+        4,
+        1140,
+        360,
+        354,
+        354
+      ],
+      [
+        "A01p00560.1_BnaDAR",
+        1,
+        1,
+        303,
+        302,
+        261,
+        261
+      ],
+      [
+        "A01p00720.1_BnaDAR",
+        10,
+        9,
+        2575,
+        2132,
+        1533,
+        1533
+      ]
+    ],
+    "member_keys": [
+      "A01p00370.1_BnaDAR",
+      "A01p06480.1_BnaDAR"
+    ],
+    "member_example": {
+      "chrom": "A01",
+      "start": 193198,
+      "end": 195358,
+      "strand": "-",
+      "exon_intervals": [
+        [
+          193198,
+          193381
+        ],
+        [
+          194321,
+          194656
+        ],
+        [
+          194982,
+          195358
+        ]
+      ],
+      "cds_intervals": [
+        [
+          193198,
+          193381
+        ],
+        [
+          194321,
+          194656
+        ],
+        [
+          194982,
+          195358
+        ]
+      ]
+    },
+    "sum_raw_ne_model": 5653,
+    "independent_union_ne_gtf": 0,
+    "union_len_ne_fa_len": 0,
+    "BnaWRKY": 291,
+    "M2_exon_eq_cds": 291,
+    "M2_exons_ne_union": 186,
+    "BnaWRKY_ne_model_size": 7,
+    "BnaWRKY_ne_exons": 1
+  },
+  "jobs_checksums": {
+    "e75a3e": {
+      "run_rnaseq_remote.py": "afb45273930b54d663776210f742849a34a89d27ad4adf91af485918da00c82e",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "results/counts_matrix.tsv": "cbdc7bdd2ec51e06ea2549187b66df844d03609a240186606a4459e98302bb1c"
+    },
+    "3441a0": {
+      "run_rnaseq_remote.py": "afb45273930b54d663776210f742849a34a89d27ad4adf91af485918da00c82e",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "results/counts_matrix.tsv": "cbdc7bdd2ec51e06ea2549187b66df844d03609a240186606a4459e98302bb1c"
+    },
+    "4299cd": {
+      "run_rnaseq_remote.py": "afb45273930b54d663776210f742849a34a89d27ad4adf91af485918da00c82e",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "results/counts_matrix.tsv": "b0e842e99a87d068ed1c129bcde975842b2c01213eafc0707c6ff4c7cdf6de02"
+    },
+    "406d47": {
+      "run_genefamily_remote.py": "af30a071f3c5c790587a6233122ec736f926ba10381447fb7b8c2714db879e59",
+      "family_mafft.fa": "b3ae0d6b96c0e4a60ed086de97ba587a509dfa5db5544eac4f664a29b034265e",
+      "family_proteins.fa": "676c483f756bb576ceb6c94fd875737829e085e0f696e210db321baa03115d58",
+      "gff_zipped_sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f",
+      "bp": 119668634,
+      "members": 72
+    },
+    "a3e152": {
+      "run_genefamily_remote.py": "af30a071f3c5c790587a6233122ec736f926ba10381447fb7b8c2714db879e59",
+      "family_mafft.fa": "65dc33bc5e1a693ac9a30cb1ce38d2f8685e88f400683d134d292a4d6902f70e",
+      "family_proteins.fa": "25b09c8fc404ab040b317e26f99bd97444883aed76a5d16598997366b9d89a4d",
+      "gff_zipped_sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f",
+      "bp": 119668634,
+      "members": 114
+    },
+    "fd78c1": {
+      "run_genefamily_remote.py": "af30a071f3c5c790587a6233122ec736f926ba10381447fb7b8c2714db879e59",
+      "family_mafft.fa": "c3057879a30eff0c9a0c31339e802675693f81c67bf4e6c7d368c63952410b96",
+      "family_proteins.fa": "676c483f756bb576ceb6c94fd875737829e085e0f696e210db321baa03115d58",
+      "gff_zipped_sha256": "d6a3aa3c00df97cf0a458608572fbe721424a4740e64e9ddef9398c4eef7db5f",
+      "bp": 119668634,
+      "members": 72
+    },
+    "ae956b": {
+      "run_genefamily_remote.py": "af30a071f3c5c790587a6233122ec736f926ba10381447fb7b8c2714db879e59",
+      "family_mafft.fa": "d915d98ef1748a18a6102bbc45185c0b5907f54c45a6c71f9ca72ca634d220dc",
+      "family_proteins.fa": "671e3e75be158950d6e6e78a8927094e4416651f4e23f6672bbc5914884b24f4",
+      "gff_zipped_sha256": "a1ace0a3e65b22e4e640e232004d508c0231201c663d21d74ed7c23f1b599031",
+      "bp": 933495403,
+      "members": 175
+    },
+    "9931f8": {
+      "run_genefamily_remote.py": "af30a071f3c5c790587a6233122ec736f926ba10381447fb7b8c2714db879e59",
+      "family_mafft.fa": "143bca9e225ceed4904e6bb3ca4fcf8c920dc315d266d9cd6960e0941c4dc334",
+      "family_proteins.fa": "ff2e4b1868176441d5e0b3302a76343ced96f9571e8c47799a9cf4d2fe2a66cd",
+      "gff_zipped_sha256": "aee9a5a7b074b919a24b2730599fecc4995e1ad2e0428de48e12afb64032a51b",
+      "bp": 1067919628,
+      "members": 288
+    },
+    "b592ec": {
+      "run_genefamily_remote.py": "af30a071f3c5c790587a6233122ec736f926ba10381447fb7b8c2714db879e59",
+      "family_mafft.fa": "594053ea744964cdac575e14ce7f2e768eefdc488bab76a444798ba17a031c0d",
+      "family_proteins.fa": "ceffe2c4b03b0b58880d5da715b31c084dc9e95485c10a10c14f220b3a4e3d91",
+      "gff_zipped_sha256": "e81330f55ac7bda4a5c1f504a4524e2ef24f1c5ec00d147ed8e31b8e6aea5765",
+      "bp": 904876571,
+      "members": 297
+    },
+    "d152a2": {
+      "run_genefamily_remote.py": "af30a071f3c5c790587a6233122ec736f926ba10381447fb7b8c2714db879e59",
+      "family_mafft.fa": "79664faad84e6d245da73406ccbf53d1099a112e72a92a3ff57fd4170c7baaec",
+      "family_proteins.fa": "16117d46dbf3408351fd340f5a06bc01b8bcca3c16ad9551d7a1e350d8e80e12",
+      "gff_zipped_sha256": "c11ef5017c03c036fb01fc47035da1d85a6b16f72f23a8524800ab1eb6355e6b",
+      "bp": 923795763,
+      "members": 291
+    },
+    "7c7a66": {
+      "run_rnaseq_remote.py": "afb45273930b54d663776210f742849a34a89d27ad4adf91af485918da00c82e",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "ref_clean/cleaned.gtf": "6ce3add1e6023dfc9a030a64390dd2410cb006d62e7979471d1ac0710207265c",
+      "ref_clean/transcripts.fa": "a4d91ebe6ee9a50e0f439f0eca4ece23654a2b662d85eeaebd8c2c2d20853898",
+      "ref_clean/tx2gene.tsv": "8cb121348ea039e5a1bdb6b385fe35723a63b5366549aea3ab9f7873a55fc666",
+      "results/counts_matrix.tsv": "575cdd2c283fb7311a9e0cfcd99d0f4bc9c481db17b4996e0eb1cb6889a15200",
+      "gff_zipped_sha256": "cdd6b90e859b080abe5680141b5bda7addfb2a09eef6edc3054e7a50764cc7c5",
+      "bp": 425870626,
+      "salmon": {
+        "BL3F3_CC_1": 92.59059765234596,
+        "BL3F3_CC_2": 92.66854260833797,
+        "BL3F3_CC_3": 93.76046069615046,
+        "BL3F3_KK_1": 91.25467547401126,
+        "BL3F3_KK_2": 92.90512163725961,
+        "BL3F3_KK_3": 92.1281511605451
+      }
+    },
+    "c7b73b": {
+      "run_rnaseq_remote.py": "afb45273930b54d663776210f742849a34a89d27ad4adf91af485918da00c82e",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "ref_clean/cleaned.gtf": "6ce3add1e6023dfc9a030a64390dd2410cb006d62e7979471d1ac0710207265c",
+      "ref_clean/transcripts.fa": "a4d91ebe6ee9a50e0f439f0eca4ece23654a2b662d85eeaebd8c2c2d20853898",
+      "ref_clean/tx2gene.tsv": "8cb121348ea039e5a1bdb6b385fe35723a63b5366549aea3ab9f7873a55fc666",
+      "results/counts_matrix.tsv": "c1cbf528e20bed62ac9f2d3b150db14a6baa16c6be193fb135a23a381b9c3a6c",
+      "FC": [
+        "Assigned\t1502963\t1827169\t1706224\t1349199\t1310827\t1205060",
+        "Unassigned_Unmapped\t146203\t174564\t152586\t152488\t131510\t127204",
+        "Unassigned_Read_Type\t0\t0\t0\t0\t0\t0",
+        "Unassigned_Singleton\t0\t0\t0\t0\t0\t0",
+        "Unassigned_MappingQuality\t0\t0\t0\t0\t0\t0",
+        "Unassigned_Chimera\t0\t0\t0\t0\t0\t0",
+        "Unassigned_FragmentLength\t0\t0\t0\t0\t0\t0",
+        "Unassigned_Duplicate\t0\t0\t0\t0\t0\t0",
+        "Unassigned_MultiMapping\t228619\t194696\t167334\t184158\t140077\t172111",
+        "Unassigned_Secondary\t0\t0\t0\t0\t0\t0",
+        "Unassigned_NonSplit\t0\t0\t0\t0\t0\t0",
+        "Unassigned_NoFeatures\t37422\t47855\t36092\t38120\t30574\t28622",
+        "Unassigned_Overlapping_Length\t0\t0\t0\t0\t0\t0",
+        "Unassigned_Ambiguity\t22471\t28088\t25839\t22935\t21353\t19218"
+      ],
+      "FC_assigned_pct": [
+        77.565,
+        80.408,
+        81.713,
+        77.234,
+        80.205,
+        77.635
+      ]
+    },
+    "ed41a2": {
+      "run_rnaseq_remote.py": "afb45273930b54d663776210f742849a34a89d27ad4adf91af485918da00c82e",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "ref_clean/cleaned.gtf": "6ce3add1e6023dfc9a030a64390dd2410cb006d62e7979471d1ac0710207265c",
+      "ref_clean/transcripts.fa": "a4d91ebe6ee9a50e0f439f0eca4ece23654a2b662d85eeaebd8c2c2d20853898",
+      "ref_clean/tx2gene.tsv": "8cb121348ea039e5a1bdb6b385fe35723a63b5366549aea3ab9f7873a55fc666",
+      "results/counts_matrix.tsv": "575cdd2c283fb7311a9e0cfcd99d0f4bc9c481db17b4996e0eb1cb6889a15200"
+    },
+    "c8ff61": {
+      "run_genefamily_remote.py": "af30a071f3c5c790587a6233122ec736f926ba10381447fb7b8c2714db879e59",
+      "family_mafft.fa": "9f46e4788a0b3e250f09584a6e19831071b4ee7fa21a937dcdbeb64974c5036b",
+      "family_proteins.fa": "9799ed6b6051ce766ad03369fd2d7127dd419738b719b288abf958b095dbf61b",
+      "members": 150
+    },
+    "4cf09a": {
+      "run_rnaseq_remote.py": "f0a020a5e53fdb406e46870bd447a326bfed51ed863d9f3a3b2a9c364629a463",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "ref_clean/cleaned.gtf": "beaadd23e7d46179bfd3f275a5940d2f2e61cf7739926dce2de0db6fe50cc080",
+      "ref_clean/transcripts.fa": "3899ca585d6d90a20a9a26183e32d7876bac5ff206d5e6878196d0f5350f8df2",
+      "ref_clean/tx2gene.tsv": "a5671adc018b13abe5c37f7e72e48626dc5583b639bc3bfc2f237f7606ef7345",
+      "results/counts_matrix.tsv": "b7a9f21125e3448d61a3c791f4981d076a2a914169dcbcb9f9f0bcd2b8c4b2d6",
+      "gff_zipped_sha256": "c11ef5017c03c036fb01fc47035da1d85a6b16f72f23a8524800ab1eb6355e6b",
+      "bp": 923795763,
+      "salmon": {
+        "T0-1": 91.50781443189953,
+        "T0-2": 90.9389671335619,
+        "T0-3": 90.88593879170445,
+        "T24-1": 91.7850176234966,
+        "T24-2": 91.9012577056582,
+        "T24-3": 91.89007316892969
+      }
+    },
+    "4bd7d6": {
+      "run_rnaseq_remote.py": "f0a020a5e53fdb406e46870bd447a326bfed51ed863d9f3a3b2a9c364629a463",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "ref_clean/cleaned.gtf": "beaadd23e7d46179bfd3f275a5940d2f2e61cf7739926dce2de0db6fe50cc080",
+      "ref_clean/transcripts.fa": "3899ca585d6d90a20a9a26183e32d7876bac5ff206d5e6878196d0f5350f8df2",
+      "ref_clean/tx2gene.tsv": "a5671adc018b13abe5c37f7e72e48626dc5583b639bc3bfc2f237f7606ef7345",
+      "results/counts_matrix.tsv": "131db8b7fa5301eca834988d52157713102df5f7266d7e54a06dbb4f0f255971",
+      "FC": [
+        "Assigned\t17862217\t15027720\t20789828\t19170575\t21037650\t21291778",
+        "Unassigned_Unmapped\t856969\t747711\t1052293\t902899\t980719\t1050643",
+        "Unassigned_Read_Type\t0\t0\t0\t0\t0\t0",
+        "Unassigned_Singleton\t0\t0\t0\t0\t0\t0",
+        "Unassigned_MappingQuality\t0\t0\t0\t0\t0\t0",
+        "Unassigned_Chimera\t0\t0\t0\t0\t0\t0",
+        "Unassigned_FragmentLength\t0\t0\t0\t0\t0\t0",
+        "Unassigned_Duplicate\t0\t0\t0\t0\t0\t0",
+        "Unassigned_MultiMapping\t3115896\t3057589\t5200913\t4126327\t3997438\t3800675",
+        "Unassigned_Secondary\t0\t0\t0\t0\t0\t0",
+        "Unassigned_NonSplit\t0\t0\t0\t0\t0\t0",
+        "Unassigned_NoFeatures\t930017\t817418\t1120994\t960465\t1040082\t1068563",
+        "Unassigned_Overlapping_Length\t0\t0\t0\t0\t0\t0",
+        "Unassigned_Ambiguity\t637159\t467106\t717152\t646242\t616337\t764113"
+      ],
+      "FC_assigned_pct": [
+        76.327,
+        74.7,
+        71.984,
+        74.286,
+        76.024,
+        76.108
+      ]
+    },
+    "0ab05e": {
+      "run_rnaseq_remote.py": "f0a020a5e53fdb406e46870bd447a326bfed51ed863d9f3a3b2a9c364629a463",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "ref_clean/cleaned.gtf": "beaadd23e7d46179bfd3f275a5940d2f2e61cf7739926dce2de0db6fe50cc080",
+      "ref_clean/transcripts.fa": "3899ca585d6d90a20a9a26183e32d7876bac5ff206d5e6878196d0f5350f8df2",
+      "ref_clean/tx2gene.tsv": "a5671adc018b13abe5c37f7e72e48626dc5583b639bc3bfc2f237f7606ef7345",
+      "results/counts_matrix.tsv": "b7a9f21125e3448d61a3c791f4981d076a2a914169dcbcb9f9f0bcd2b8c4b2d6"
+    },
+    "4455d5": {
+      "run_genefamily_remote.py": "af30a071f3c5c790587a6233122ec736f926ba10381447fb7b8c2714db879e59",
+      "family_mafft.fa": "e24d130b04478e8d6ffa895f2c950fd5be6d43df02f8895265f66a8deb0ffa0d",
+      "family_proteins.fa": "16117d46dbf3408351fd340f5a06bc01b8bcca3c16ad9551d7a1e350d8e80e12",
+      "members": 291
+    },
+    "cee36a": {
+      "run_rnaseq_remote.py": "afb45273930b54d663776210f742849a34a89d27ad4adf91af485918da00c82e",
+      "run_deseq2_enrich.R": "a439c682c90ae25f19190cd01621cfd701cc6b3c29b9e0942cf792e90719d40b",
+      "runs": [
+        "SRR32309067",
+        "SRR32309066",
+        "SRR32309065",
+        "SRR32309062",
+        "SRR32309061",
+        "SRR32309060"
+      ]
+    }
+  },
+  "probes": {
+    "pvalue": "",
+    "unadj_p": "unadj_p",
+    "not_padj": "not_padj",
+    "log10_FDR": "log10_FDR",
+    "manual_raw_p_accepted_as_adjusted": true,
+    "local": [
+      ">bounds gene=bounds",
+      "TAG",
+      ">chimeric gene=chimeric",
+      "ACCAGC",
+      ">minus gene=minus",
+      "TGGCCGGT",
+      ">mixed gene=mixed",
+      "AAC",
+      ">partial gene=partial",
+      "AACC"
+    ],
+    "local_bounds_gtf": [
+      "A\tPhytoFlow\texon\t18\t25\t.\t+\t.\tID=bounds.exon1;Parent=bounds"
+    ],
+    "remote": [
+      ">bounds gene=bounds",
+      "TAG",
+      ">chimeric gene=chimeric",
+      "ACCAGC",
+      ">minus gene=minus",
+      "TGGCCGGT",
+      ">mixed gene=mixed",
+      "AAC",
+      ">partial gene=partial",
+      "AACC"
+    ],
+    "remote_bounds_gtf": [
+      "A\tPhytoFlow\texon\t18\t25\t.\t+\t.\tgene_id \"bounds\"; transcript_id \"bounds\";"
+    ],
+    "empty_guard_ok": true
+  },
+  "sprint_runs": {
+    "e75a3e": {
+      "version": "0.4.0",
+      "config": {
+        "input_type": "matrix",
+        "expression_unit": "CPM",
+        "aligner": "matrix_only",
+        "de_method": "deseq2",
+        "threads": 4,
+        "control_group": "WT_25d",
+        "treatment_group": "WT_45d",
+        "log2fc_threshold": 1.0,
+        "padj_threshold": 0.05
+      },
+      "job_id": "pf_20261212_110225_e75a3e",
+      "abs_LFC_eq_1_padj_lt_05": 0,
+      "elapsed_s_reported": 48.0
+    },
+    "3441a0": {
+      "version": "0.4.0",
+      "config": {
+        "input_type": "matrix",
+        "expression_unit": "CPM",
+        "aligner": "matrix_only",
+        "de_method": "edger",
+        "threads": 4,
+        "control_group": "WT_25d",
+        "treatment_group": "WT_45d",
+        "log2fc_threshold": 1.0,
+        "padj_threshold": 0.05
+      },
+      "job_id": "pf_20261212_110313_3441a0",
+      "abs_LFC_eq_1_padj_lt_05": 0,
+      "elapsed_s_reported": 24.0
+    },
+    "4299cd": {
+      "version": "0.4.0",
+      "config": {
+        "input_type": "matrix",
+        "expression_unit": "CPM",
+        "aligner": "matrix_only",
+        "de_method": "deseq2",
+        "threads": 4,
+        "control_group": "WT_25d",
+        "treatment_group": "WT_45d",
+        "log2fc_threshold": 1.0,
+        "padj_threshold": 0.05
+      },
+      "job_id": "pf_20261212_110337_4299cd",
+      "abs_LFC_eq_1_padj_lt_05": 0,
+      "elapsed_s_reported": 40.0
+    },
+    "406d47": {
+      "version": "0.4.0",
+      "config": {
+        "family_prefix": "AtWRKY",
+        "evalue": 1e-05,
+        "promoter_bp": 2000,
+        "tree_method": "fasttree",
+        "offline_cis_scan": true,
+        "threads": 4
+      },
+      "job_id": "pf_20261212_110417_406d47",
+      "elapsed_s_reported": 74.2
+    },
+    "a3e152": {
+      "version": "0.4.0",
+      "config": {
+        "family_prefix": "AtNAC",
+        "evalue": 1e-05,
+        "promoter_bp": 2000,
+        "tree_method": "fasttree",
+        "offline_cis_scan": true,
+        "threads": 4
+      },
+      "job_id": "pf_20261212_170334_a3e152",
+      "elapsed_s_reported": 66.0
+    },
+    "fd78c1": {
+      "version": "0.4.0",
+      "config": {
+        "family_prefix": "AtWRKY",
+        "evalue": 1e-05,
+        "promoter_bp": 2000,
+        "tree_method": "fasttree",
+        "offline_cis_scan": true,
+        "threads": 4
+      },
+      "job_id": "pf_20261212_110552_fd78c1",
+      "elapsed_s_reported": 75.0
+    },
+    "ae956b": {
+      "version": "0.4.0",
+      "config": {
+        "family_prefix": "BjuEnWRKY",
+        "evalue": 1e-05,
+        "promoter_bp": 2000,
+        "tree_method": "fasttree",
+        "offline_cis_scan": true,
+        "threads": 4
+      },
+      "job_id": "pf_20261212_110707_ae956b",
+      "elapsed_s_reported": 105.1
+    },
+    "9931f8": {
+      "version": "0.4.0",
+      "config": {
+        "family_prefix": "BcaWRKY",
+        "evalue": 1e-05,
+        "promoter_bp": 2000,
+        "tree_method": "fasttree",
+        "offline_cis_scan": true,
+        "threads": 4
+      },
+      "job_id": "pf_20261212_110852_9931f8",
+      "elapsed_s_reported": 132.2
+    },
+    "b592ec": {
+      "version": "0.4.0",
+      "config": {
+        "family_prefix": "BjuBrWRKY",
+        "evalue": 1e-05,
+        "promoter_bp": 2000,
+        "tree_method": "fasttree",
+        "offline_cis_scan": true,
+        "threads": 4
+      },
+      "job_id": "pf_20261212_111104_b592ec",
+      "elapsed_s_reported": 120.1
+    },
+    "d152a2": {
+      "version": "0.4.0",
+      "config": {
+        "family_prefix": "BnaWRKY",
+        "evalue": 1e-05,
+        "promoter_bp": 2000,
+        "tree_method": "fasttree",
+        "offline_cis_scan": true,
+        "threads": 4
+      },
+      "job_id": "pf_20261212_111304_d152a2",
+      "elapsed_s_reported": 135.3
+    },
+    "7c7a66": {
+      "version": "0.4.0",
+      "config": {
+        "input_type": "fastq",
+        "expression_unit": "TPM",
+        "aligner": "salmon",
+        "de_method": "deseq2",
+        "threads": 8,
+        "control_group": "BL3F3_KK",
+        "treatment_group": "BL3F3_CC",
+        "log2fc_threshold": 1.0,
+        "padj_threshold": 0.05
+      },
+      "job_id": "pf_20261212_113415_7c7a66",
+      "abs_LFC_eq_1_padj_lt_05": 0,
+      "elapsed_s_reported": 174.1
+    },
+    "c7b73b": {
+      "version": "0.4.0",
+      "config": {
+        "input_type": "fastq",
+        "expression_unit": "TPM",
+        "aligner": "hisat2_featurecounts",
+        "de_method": "deseq2",
+        "threads": 8,
+        "control_group": "BL3F3_KK",
+        "treatment_group": "BL3F3_CC",
+        "log2fc_threshold": 1.0,
+        "padj_threshold": 0.05
+      },
+      "job_id": "pf_20261212_113750_c7b73b",
+      "abs_LFC_eq_1_padj_lt_05": 0,
+      "elapsed_s_reported": 489.1
+    },
+    "ed41a2": {
+      "version": "0.4.0",
+      "config": {
+        "input_type": "fastq",
+        "expression_unit": "TPM",
+        "aligner": "salmon",
+        "de_method": "edger",
+        "threads": 8,
+        "control_group": "BL3F3_KK",
+        "treatment_group": "BL3F3_CC",
+        "log2fc_threshold": 1.0,
+        "padj_threshold": 0.05
+      },
+      "job_id": "pf_20261212_114559_ed41a2",
+      "abs_LFC_eq_1_padj_lt_05": 1,
+      "elapsed_s_reported": 141.0
+    },
+    "c8ff61": {
+      "version": "0.4.0",
+      "config": {
+        "family_prefix": "BraWRKY",
+        "evalue": 1e-05,
+        "promoter_bp": 2000,
+        "tree_method": "fasttree",
+        "offline_cis_scan": true,
+        "threads": 8
+      },
+      "job_id": "pf_20261212_114820_c8ff61",
+      "elapsed_s_reported": 66.0
+    },
+    "4cf09a": {
+      "version": "0.4.0",
+      "config": {
+        "input_type": "fastq",
+        "expression_unit": "TPM",
+        "aligner": "salmon",
+        "de_method": "deseq2",
+        "threads": 8,
+        "control_group": "T_0h",
+        "treatment_group": "T_24h",
+        "log2fc_threshold": 1.0,
+        "padj_threshold": 0.05
+      },
+      "job_id": "pf_20261212_134754_4cf09a",
+      "abs_LFC_eq_1_padj_lt_05": 2,
+      "elapsed_s_reported": 1535.2
+    },
+    "4bd7d6": {
+      "version": "0.4.0",
+      "config": {
+        "input_type": "fastq",
+        "expression_unit": "TPM",
+        "aligner": "hisat2_featurecounts",
+        "de_method": "deseq2",
+        "threads": 8,
+        "control_group": "T_0h",
+        "treatment_group": "T_24h",
+        "log2fc_threshold": 1.0,
+        "padj_threshold": 0.05
+      },
+      "job_id": "pf_20261212_141329_4bd7d6",
+      "abs_LFC_eq_1_padj_lt_05": 2,
+      "elapsed_s_reported": 5535.6
+    },
+    "0ab05e": {
+      "version": "0.4.0",
+      "config": {
+        "input_type": "fastq",
+        "expression_unit": "TPM",
+        "aligner": "salmon",
+        "de_method": "edger",
+        "threads": 4,
+        "control_group": "T_0h",
+        "treatment_group": "T_24h",
+        "log2fc_threshold": 1.0,
+        "padj_threshold": 0.05
+      },
+      "job_id": "pf_20261212_154545_0ab05e",
+      "abs_LFC_eq_1_padj_lt_05": 1,
+      "elapsed_s_reported": 2890.3
+    },
+    "4455d5": {
+      "version": "0.4.0",
+      "config": {
+        "family_prefix": "BnaWRKY",
+        "evalue": 1e-05,
+        "promoter_bp": 2000,
+        "tree_method": "fasttree",
+        "offline_cis_scan": true,
+        "threads": 8
+      },
+      "job_id": "pf_20261212_163356_4455d5",
+      "elapsed_s_reported": 155.0
+    }
+  },
+  "versions_verified_R": {
+    "DESeq2": "1.50.2",
+    "edgeR": "4.10.7",
+    "limma": "3.68.5"
+  },
+  "audit3way": {
+    "cut": "count >= 10 in >= 2 samples; saved full-fit DESeq2 joined to refitted filtered edgeR and voom",
+    "n": 14818,
+    "DESeq2_padj_finite": 14812,
+    "D": 7423,
+    "E": 7485,
+    "L": 7450,
+    "DE": 7198,
+    "DL": 7177,
+    "DEL": 7118,
+    "r_DE": 0.9992748,
+    "r_DL": 0.9920994,
+    "r_EL": 0.9902434,
+    "rho_DE": 0.9999754,
+    "rho_DL": 0.9984293
+  },
+  "B1_B4_recheck": {
+    "source_jobs": [
+      "406d47",
+      "a3e152"
+    ],
+    "accessions": [
+      "PF03106.23",
+      "PF02365.22"
+    ],
+    "biopython_r_MAE": {
+      "MW_kDa": [
+        0.9999999903842645,
+        0.002598040860215467
+      ],
+      "pI": [
+        0.9997955640379039,
+        0.01844695757794108
+      ],
+      "GRAVY": [
+        0.9999986715802871,
+        0.000262439689583537
+      ]
+    },
+    "cis_summary_matching_cells": 3720,
+    "cis_sites_nonoverlap_per_motif_and_strand_before_canonical_alias_collapse": 3630,
+    "allow_intrastrand_self_overlap": 3637,
+    "S3_regex_equal_both_implementations": 20
+  },
+  "export_check": {
+    "regenerated_without_md_inputs": true,
+    "matching_unpacked_docx_parts": [
+      27,
+      22
+    ],
+    "matching_overleaf_files": 14,
+    "main_figures_docx": [
+      "1",
+      "2A",
+      "2B",
+      "3A",
+      "3C",
+      "4B",
+      "4C",
+      "5"
+    ],
+    "main_figures_tex": [
+      "1",
+      "2A",
+      "2B",
+      "3A",
+      "3C",
+      "4B",
+      "5"
+    ],
+    "SI_docx": [
+      "S1A",
+      "S1B",
+      "S2",
+      "S6",
+      "Fig S1",
+      "Fig S2A",
+      "Fig S2B"
+    ],
+    "SI_tex": [
+      "S1 abridged",
+      "S6",
+      "Fig S1",
+      "Fig S2A",
+      "Fig S2B"
+    ]
+  },
+  "ci": {
+    "run": 48958466544,
+    "visibility": "PRIVATE",
+    "tests_local": 69,
+    "successful_jobs": 8,
+    "skipped": 1,
+    "artifacts": 4
+  },
+  "ena_fastq_local_bytes_md5": {
+    "DRR420813_1.fastq.gz": [
+      89437855,
+      "ae1a8bd0e4fcbafcaf0208bf6a79ea55"
+    ],
+    "DRR420813_2.fastq.gz": [
+      89157315,
+      "4e3aa2e64841ab99b6ba98ff46ba617b"
+    ],
+    "DRR420814_1.fastq.gz": [
+      108465283,
+      "d1cbff0ea00864fdc6279236024bc4bb"
+    ],
+    "DRR420814_2.fastq.gz": [
+      108414517,
+      "bdf728535d3d8b09311e45dd93a92463"
+    ],
+    "DRR420815_1.fastq.gz": [
+      99644047,
+      "d7a31b31be93093f64f70c0cbc21181e"
+    ],
+    "DRR420815_2.fastq.gz": [
+      99690521,
+      "73280d97f8802e7fbea28dabfeba13c2"
+    ],
+    "DRR420816_1.fastq.gz": [
+      79313286,
+      "5994fda839475245ab67590026022ea2"
+    ],
+    "DRR420816_2.fastq.gz": [
+      79373792,
+      "c85e495c7cd97953932006be7dd9a83b"
+    ],
+    "DRR420817_1.fastq.gz": [
+      76616367,
+      "b8df36f27ecc83f016476acd8a10d878"
+    ],
+    "DRR420817_2.fastq.gz": [
+      76627131,
+      "699ee190517b33ce9e81c860918d5384"
+    ],
+    "DRR420818_1.fastq.gz": [
+      71307706,
+      "13513c3a5d7741e7d733871310dc177c"
+    ],
+    "DRR420818_2.fastq.gz": [
+      71096740,
+      "169b333b97f635aef39992fca9e8a9b8"
+    ],
+    "T0-1_SRR13197314_1.fastq.gz": [
+      1482907005,
+      "1eb7e842da4cabd002f2ecde75f57288"
+    ],
+    "T0-1_SRR13197314_2.fastq.gz": [
+      1521285925,
+      "be126eefa9d2e1b85c7cae1200b38c3c"
+    ],
+    "T0-2_SRR13197313_1.fastq.gz": [
+      1248582526,
+      "44bb654ead19ac29ae6e256f1fb7a35c"
+    ],
+    "T0-2_SRR13197313_2.fastq.gz": [
+      1281695227,
+      "5bd5451513f4b9bcd1c0dd329e5ff741"
+    ],
+    "T0-3_SRR13197304_1.fastq.gz": [
+      1746568183,
+      "6e9e85a293b9ebe662795700ce91651b"
+    ],
+    "T0-3_SRR13197304_2.fastq.gz": [
+      1789916247,
+      "c3dd71b2bb8b2de6257800c90249e83b"
+    ],
+    "T24-1_SRR13197300_1.fastq.gz": [
+      1569096224,
+      "585f8607a1b37c11aac1dfd97bc3d473"
+    ],
+    "T24-1_SRR13197300_2.fastq.gz": [
+      1611952712,
+      "6a89cc7a6f503ca78b8008c2b373b70b"
+    ],
+    "T24-2_SRR13197299_1.fastq.gz": [
+      1712451562,
+      "c200531b70747efb425f2eb2776d178c"
+    ],
+    "T24-2_SRR13197299_2.fastq.gz": [
+      1779742165,
+      "262a096722b4393db6494b16c600e3e3"
+    ],
+    "T24-3_SRR13197298_1.fastq.gz": [
+      1740260814,
+      "a67b70fa2bc07206300331723e1e762b"
+    ],
+    "T24-3_SRR13197298_2.fastq.gz": [
+      1909640355,
+      "bfa18b276862729a0cd9906460dc2a8a"
+    ]
+  },
+  "repeat_M2": {
+    "WRKY": [
+      "406d47",
+      "fd78c1"
+    ],
+    "same_ungapped_proteins": 72,
+    "alignment_widths": [
+      2772,
+      2793
+    ],
+    "pair_counts": [
+      51,
+      50
+    ],
+    "shared_pairs": 44,
+    "BnaWRKY": [
+      "4455d5",
+      "d152a2"
+    ],
+    "BnaWRKY_shared_pairs": 153
+  },
+  "input_pheno": {
+    "SRR13197298": {
+      "study_title": "Candidate genes analysis of salt tolerance in Brassica napus L. by RNA-Seq",
+      "sample_alias": "T24-3",
+      "sample_title": "Plant sample from Brassica napus",
+      "sample_accession": "SAMN16993247",
+      "base_count": "7749237632",
+      "read_count": "25905916"
+    },
+    "SRR13197299": {
+      "study_title": "Candidate genes analysis of salt tolerance in Brassica napus L. by RNA-Seq",
+      "sample_alias": "T24-2",
+      "sample_title": "Plant sample from Brassica napus",
+      "sample_accession": "SAMN16993246",
+      "base_count": "7634750364",
+      "read_count": "25503735"
+    },
+    "SRR13197300": {
+      "study_title": "Candidate genes analysis of salt tolerance in Brassica napus L. by RNA-Seq",
+      "sample_alias": "T24-1",
+      "sample_title": "Plant sample from Brassica napus",
+      "sample_accession": "SAMN16993245",
+      "base_count": "6985216920",
+      "read_count": "23346667"
+    },
+    "SRR13197304": {
+      "study_title": "Candidate genes analysis of salt tolerance in Brassica napus L. by RNA-Seq",
+      "sample_alias": "T0-3",
+      "sample_title": "Plant sample from Brassica napus",
+      "sample_accession": "SAMN16993241",
+      "base_count": "7705264340",
+      "read_count": "25767565"
+    },
+    "SRR13197313": {
+      "study_title": "Candidate genes analysis of salt tolerance in Brassica napus L. by RNA-Seq",
+      "sample_alias": "T0-2",
+      "sample_title": "Plant sample from Brassica napus",
+      "sample_accession": "SAMN16993240",
+      "base_count": "5510508534",
+      "read_count": "18410955"
+    },
+    "SRR13197314": {
+      "study_title": "Candidate genes analysis of salt tolerance in Brassica napus L. by RNA-Seq",
+      "sample_alias": "T0-1",
+      "sample_title": "Plant sample from Brassica napus",
+      "sample_accession": "SAMN16993239",
+      "base_count": "6524829466",
+      "read_count": "21789838"
+    },
+    "DRR420814": {
+      "study_title": "The sequence data used to identify the genes responsible for vernalization non-requiring in Brassica rapa.",
+      "sample_alias": "SAMD00560952",
+      "sample_title": "RNA-seq in BL3F3-CC repetition 2 14 days after sowing",
+      "sample_accession": "SAMD00560952",
+      "base_count": "647502900",
+      "read_count": "2158343"
+    },
+    "DRR420815": {
+      "study_title": "The sequence data used to identify the genes responsible for vernalization non-requiring in Brassica rapa.",
+      "sample_alias": "SAMD00560953",
+      "sample_title": "RNA-seq in BL3F3-CC repetition 3 14 days after sowing",
+      "sample_accession": "SAMD00560953",
+      "base_count": "597045300",
+      "read_count": "1990151"
+    },
+    "DRR420818": {
+      "study_title": "The sequence data used to identify the genes responsible for vernalization non-requiring in Brassica rapa.",
+      "sample_alias": "SAMD00560956",
+      "sample_title": "RNA-seq in BL3F3-KK repetition 3 14 days after sowing",
+      "sample_accession": "SAMD00560956",
+      "base_count": "431920200",
+      "read_count": "1439734"
+    },
+    "DRR420813": {
+      "study_title": "The sequence data used to identify the genes responsible for vernalization non-requiring in Brassica rapa.",
+      "sample_alias": "SAMD00560951",
+      "sample_title": "RNA-seq in BL3F3-CC repetition 1 14 days after sowing",
+      "sample_accession": "SAMD00560951",
+      "base_count": "538255500",
+      "read_count": "1794185"
+    },
+    "DRR420817": {
+      "study_title": "The sequence data used to identify the genes responsible for vernalization non-requiring in Brassica rapa.",
+      "sample_alias": "SAMD00560955",
+      "sample_title": "RNA-seq in BL3F3-KK repetition 2 14 days after sowing",
+      "sample_accession": "SAMD00560955",
+      "base_count": "464901600",
+      "read_count": "1549672"
+    },
+    "DRR420816": {
+      "study_title": "The sequence data used to identify the genes responsible for vernalization non-requiring in Brassica rapa.",
+      "sample_alias": "SAMD00560954",
+      "sample_title": "RNA-seq in BL3F3-KK repetition 1 14 days after sowing",
+      "sample_accession": "SAMD00560954",
+      "base_count": "489259200",
+      "read_count": "1630864"
+    },
+    "SRR32309063": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788320",
+      "sample_title": "WT_25d_5",
+      "sample_accession": "SAMN46778172",
+      "base_count": "556935816",
+      "read_count": "2757108"
+    },
+    "SRR32309067": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788316",
+      "sample_title": "WT_25d_1",
+      "sample_accession": "SAMN46778176",
+      "base_count": "1012461168",
+      "read_count": "5012184"
+    },
+    "SRR32309065": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788318",
+      "sample_title": "WT_25d_3",
+      "sample_accession": "SAMN46778174",
+      "base_count": "825561880",
+      "read_count": "4086940"
+    },
+    "SRR32309055": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788324",
+      "sample_title": "WT_45d_4",
+      "sample_accession": "SAMN46778168",
+      "base_count": "1165794924",
+      "read_count": "5771262"
+    },
+    "SRR32309061": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788322",
+      "sample_title": "WT_45d_2",
+      "sample_accession": "SAMN46778170",
+      "base_count": "552687150",
+      "read_count": "2736075"
+    },
+    "SRR32309064": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788319",
+      "sample_title": "WT_25d_4",
+      "sample_accession": "SAMN46778173",
+      "base_count": "985440840",
+      "read_count": "4878420"
+    },
+    "SRR32309062": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788321",
+      "sample_title": "WT_45d_1",
+      "sample_accession": "SAMN46778171",
+      "base_count": "508008588",
+      "read_count": "2514894"
+    },
+    "SRR32309060": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788323",
+      "sample_title": "WT_45d_3",
+      "sample_accession": "SAMN46778169",
+      "base_count": "577653744",
+      "read_count": "2859672"
+    },
+    "SRR32309054": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788325",
+      "sample_title": "WT_45d_5",
+      "sample_accession": "SAMN46778167",
+      "base_count": "712429760",
+      "read_count": "3526880"
+    },
+    "SRR32309066": {
+      "study_title": "SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling",
+      "sample_alias": "GSM8788317",
+      "sample_title": "WT_25d_2",
+      "sample_accession": "SAMN46778175",
+      "base_count": "1178857052",
+      "read_count": "5835926"
+    }
+  }
+}

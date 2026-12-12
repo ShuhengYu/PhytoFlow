@@ -35,6 +35,11 @@ def _validate_sig_column(df: pd.DataFrame, p_col: str, p_scale: str) -> pd.Serie
             f"Significance column '{p_col}' contains out-of-range values outside [0, 1] "
             f"(min={float(valid.min()):.4g}, max={float(valid.max()):.4g})."
         )
+    label = "".join(c for c in p_col.lower() if c.isalnum())
+    if "log" in label or (p_scale != "raw_p" and (
+        label in {"p", "pval", "pvalue"} or label.startswith(("unadj", "raw", "notpadj", "nominal"))
+    )):
+        raise ValueError("Map an untransformed adjusted P column or explicitly select Raw P-value for raw P.")
     return s
 
 

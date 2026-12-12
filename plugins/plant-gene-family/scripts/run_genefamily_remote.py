@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Self-contained Remote Linux One-Click Plant Gene Family Orchestrator (Python stdlib ONLY).
 
-Runs detached on Linux servers (e.g., gls) inside user-space Conda env `phytoflow_gf` (no root / no Docker):
+Runs detached on Linux servers inside user-space Conda env `phytoflow_gf` (no root / no Docker):
   1. Genome FASTA + GFF3 -> longest-isoform CDS/Proteins, exon/CDS coordinates & 2000 bp promoters
   2. Real HMMER3 (`hmmsearch --domtblout`) + optional `makeblastdb`/`blastp` identification
   3. Exact ExPASy ProtParam physicochemical Table 1
   4. Real `mafft` MSA + real `FastTree` / `iqtree3` ML phylogeny + conserved motif discovery
-  5. Tandem vs WGD/Segmental duplication classification + exact Nei-Gojobori (1986) Ka/Ks from MAFFT alignment
+  5. Distance classification of candidate pairs + Nei-Gojobori (1986) Ka/Ks from MAFFT alignment
   6. Offline 2000 bp plant cis-regulatory element scanner (20 curated hormone/stress/defense/light elements)
   7. Emits compact results/ directory + reproducibility_bundle.json for desktop figure & linked RNA-seq rendering
 """
@@ -28,6 +28,11 @@ import traceback
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+
+if (Path(__file__).parent / "worker_contract.py").is_file():
+    import worker_contract as contract
+else:
+    from phytoflow.core import worker_contract as contract
 from typing import Any, Dict, List, Optional, Tuple
 
 
@@ -472,75 +477,10 @@ def main() -> None:
 
         genome = {k: v.upper() for k, v in read_fasta(genome_fa).items()}
         chrom_lengths = {c: len(s) for c, s in genome.items()}
-        chrom_map: Dict[str, str] = {}
-        for c in genome:
-            chrom_map[c] = c
-            chrom_map[c.lower()] = c
-            chrom_map.setdefault(re.sub(r"^chr", "", c, flags=re.IGNORECASE).lower(), c)
-
-        def res_chr(raw_c: str) -> Optional[str]:
-            if raw_c in genome:
-                return raw_c
-            if raw_c.lower() in chrom_map:
-                return chrom_map[raw_c.lower()]
-            return chrom_map.get(re.sub(r"^chr", "", raw_c, flags=re.IGNORECASE).lower())
-
-        tx_to_gene: Dict[str, str] = {}
-        tx_cds: Dict[str, List[Tuple[str, int, int, str, int]]] = defaultdict(list)
-        tx_exons: Dict[str, List[Tuple[int, int]]] = defaultdict(list)
-        gene_coords: Dict[str, Tuple[str, int, int, str]] = {}
-        gene_symbols: Dict[str, str] = {}
-
         with open_maybe_gz(gff_path) as fh:
-            for raw in fh:
-                line = raw.strip()
-                if not line or line.startswith("#"):
-                    continue
-                cols = line.split("\t")
-                if len(cols) < 9:
-                    continue
-                chrom = res_chr(cols[0])
-                if not chrom:
-                    continue
-                ftype = cols[2].lower()
-                attrs = parse_gff_attrs(cols[8])
-                try:
-                    s, e = int(cols[3]), int(cols[4])
-                except ValueError:
-                    continue
-                st = cols[6] if cols[6] in ("+", "-") else "+"
-                ph = int(cols[7]) if cols[7] in ("0", "1", "2") else 0
-                if ftype == "gene":
-                    rg = attrs.get("ID") or attrs.get("gene_id")
-                    if rg:
-                        gid = normalize_gene_id(rg, attrs)
-                        gene_coords[gid] = (chrom, s, e, st)
-                        sym = (attrs.get("gene") or attrs.get("Name") or "").strip()
-                        if sym and sym != gid and not sym.startswith("gene-") and not sym.startswith("gene:"):
-                            gene_symbols[gid] = sym
-                elif ftype in ("mrna", "transcript", "lnc_rna", "ncrna", "primary_transcript"):
-                    tid = attrs.get("ID") or attrs.get("transcript_id")
-                    rg = attrs.get("Parent") or attrs.get("gene_id") or attrs.get("locus_tag") or tid
-                    if tid and rg:
-                        gid = normalize_gene_id(rg, attrs)
-                        tx_to_gene[tid] = gid
-                        gene_coords.setdefault(gid, (chrom, s, e, st))
-                        sym = (attrs.get("gene") or "").strip()
-                        if sym and sym != gid and gid not in gene_symbols:
-                            gene_symbols[gid] = sym
-                elif ftype == "exon":
-                    par = attrs.get("Parent") or attrs.get("transcript_id")
-                    if par:
-                        for tid in par.split(","):
-                            tx_exons[tid].append((s, e))
-                elif ftype == "cds":
-                    par = attrs.get("Parent") or attrs.get("transcript_id")
-                    rg = attrs.get("gene_id") or attrs.get("locus_tag")
-                    if par:
-                        for tid in par.split(","):
-                            if tid not in tx_to_gene and rg:
-                                tx_to_gene[tid] = normalize_gene_id(rg, attrs)
-                            tx_cds[tid].append((chrom, s, e, st, ph))
+            tx_to_gene, tx_exons, tx_cds, gene_coords, gene_symbols, quality = contract.parse_models(
+                fh, genome, parse_gff_attrs, normalize_gene_id, coding=True, audit=results_dir / "transcript_audit.tsv"
+            )
 
         best_gene: Dict[str, Dict[str, Any]] = {}
         for tid, segs in tx_cds.items():
@@ -565,11 +505,12 @@ def main() -> None:
             if prev is None or len(prot_seq) > len(prev["protein"]) or (len(prot_seq) == len(prev["protein"]) and tid < prev["tx_id"]):
                 gc, gs, ge, gst = gene_coords.get(gid, (chrom, min(x[1] for x in segs), max(x[2] for x in segs), st))
                 cds_iv = sorted([(x[1], x[2]) for x in segs])
-                ex_iv = sorted(tx_exons.get(tid, cds_iv))
+                ex_iv = tx_exons[tid]
                 best_gene[gid] = {
                     "gene_id": gid, "official_symbol": gene_symbols.get(gid, ""), "tx_id": tid,
                     "chrom": gc, "start": gs, "end": ge, "strand": gst,
                     "cds": cds_seq, "protein": prot_seq, "cds_intervals": cds_iv, "exon_intervals": ex_iv,
+                    "exon_source": quality[tid][0], "metadata_conflicts": quality[tid][1],
                 }
 
         prot_fa = work_dir / "longest_proteins.fa"
@@ -641,7 +582,7 @@ def main() -> None:
         clean_prefix = re.sub(r"^PF_", "", str(prefix).strip() or "Family")
         tree_method = str(cfg.get("tree_method", "fasttree"))
         offline_cis_scan = bool(cfg.get("offline_cis_scan", True))
-        app_version = str(cfg.get("app_version", "0.5.0"))
+        app_version = str(cfg.get("app_version", "0.5.1"))
 
         members_tsv = results_dir / "family_members.tsv"
         phys_tsv = results_dir / "physicochemical_table.tsv"
@@ -683,6 +624,7 @@ def main() -> None:
                 "citations": [f"PhytoFlow v{app_version} (MIT License)", "Eddy SR (2011) Accelerated Profile HMM Searches (HMMER3). PLoS Comput Biol."],
             }
             (results_dir / "reproducibility_bundle.json").write_text(json.dumps(repro, indent=2), encoding="utf-8")
+            contract.write_result_manifest(results_dir)
             state.finish("completed")
             return
 
@@ -709,7 +651,8 @@ def main() -> None:
                 fam_cds[gid] = info["cds"]
                 fam_structs[gid] = {
                     "chrom": info["chrom"], "start": info["start"], "end": info["end"], "strand": info["strand"],
-                    "exon_intervals": info["exon_intervals"], "cds_intervals": info["cds_intervals"],
+                    "exon_source": info.get("exon_source", "unknown"), "metadata_conflicts": info.get("metadata_conflicts", ""),
+            "exon_intervals": info["exon_intervals"], "cds_intervals": info["cds_intervals"],
                 }
                 cseq = genome[info["chrom"]]
                 if info["strand"] == "+":
@@ -800,7 +743,7 @@ def main() -> None:
                 elif same_c and dist <= 1_000_000:
                     dtype = "Proximal"
                 else:
-                    dtype = "Dispersed / WGD-candidate"
+                    dtype = "Dispersed"
                 det = compute_kaks_detailed(aligned_prots[a_id], aligned_prots[b_id], fam_cds[a_id], fam_cds[b_id])
                 ratio = det["Ka_Ks"]
                 st_code = det["status"]
@@ -940,6 +883,7 @@ def main() -> None:
             ],
         }
         (results_dir / "reproducibility_bundle.json").write_text(json.dumps(repro, indent=2), encoding="utf-8")
+        contract.write_result_manifest(results_dir)
         state.finish("completed")
     except Exception as exc:
         traceback.print_exc()

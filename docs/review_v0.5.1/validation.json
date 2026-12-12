@@ -1,0 +1,947 @@
+{
+  "version": "0.5.1",
+  "refit": {
+    "engine_sha256": "e36cad25c4c907116584c2934478aef9124ec0996bbfe173047dfa21037f69d7",
+    "jobs": {
+      "e75a3e": {
+        "source": "pf_20261212_110225_e75a3e",
+        "input": "counts",
+        "archived_counts_sha256": "cbdc7bdd2ec51e06ea2549187b66df844d03609a240186606a4459e98302bb1c",
+        "counts_sha256": "cbdc7bdd2ec51e06ea2549187b66df844d03609a240186606a4459e98302bb1c",
+        "de_sha256": "c61fb719fd1a906b59cf63771c3eb90fe3991334138e0192765e46ffd6f88555",
+        "annotation_sha256": "de315cd8fe347a3f936cd7e15b301dd467ab0ade44521c3ea1f67eb9957d9e29"
+      },
+      "3441a0": {
+        "source": "pf_20261212_110313_3441a0",
+        "input": "counts",
+        "archived_counts_sha256": "cbdc7bdd2ec51e06ea2549187b66df844d03609a240186606a4459e98302bb1c",
+        "counts_sha256": "cbdc7bdd2ec51e06ea2549187b66df844d03609a240186606a4459e98302bb1c",
+        "de_sha256": "032bdf6a5c7c0460720d15934947f36526c18a4687bd9ecc6353bce5f0c00616",
+        "annotation_sha256": "de315cd8fe347a3f936cd7e15b301dd467ab0ade44521c3ea1f67eb9957d9e29"
+      },
+      "4299cd": {
+        "source": "pf_20261212_110337_4299cd",
+        "input": "counts",
+        "archived_counts_sha256": "b0e842e99a87d068ed1c129bcde975842b2c01213eafc0707c6ff4c7cdf6de02",
+        "counts_sha256": "b0e842e99a87d068ed1c129bcde975842b2c01213eafc0707c6ff4c7cdf6de02",
+        "de_sha256": "db6481c5160b4b6d6ac358851e487e97e9673d6c4f1669c0b14e9aa4fd4ef9e3",
+        "annotation_sha256": "de315cd8fe347a3f936cd7e15b301dd467ab0ade44521c3ea1f67eb9957d9e29"
+      },
+      "7c7a66": {
+        "source": "pf_20261212_113415_7c7a66",
+        "input": "scaledTPM",
+        "archived_counts_sha256": "575cdd2c283fb7311a9e0cfcd99d0f4bc9c481db17b4996e0eb1cb6889a15200",
+        "counts_sha256": "951b4a4abeb06b34d4abdc81ec1e282f50fc5e5addfc74afdf902720c3b9ad60",
+        "de_sha256": "871fd35af7cb059a8077c8c93cfe418afa55de61e5e1a024f8291d66de39d9b6",
+        "annotation_sha256": null
+      },
+      "ed41a2": {
+        "source": "pf_20261212_114559_ed41a2",
+        "input": "scaledTPM",
+        "archived_counts_sha256": "575cdd2c283fb7311a9e0cfcd99d0f4bc9c481db17b4996e0eb1cb6889a15200",
+        "counts_sha256": "951b4a4abeb06b34d4abdc81ec1e282f50fc5e5addfc74afdf902720c3b9ad60",
+        "de_sha256": "80274ace2b8ce47363986ffb871b7b327d2a4c7515b4bd023ffccca5b07ac1d9",
+        "annotation_sha256": null
+      },
+      "c7b73b": {
+        "source": "pf_20261212_113750_c7b73b",
+        "input": "counts",
+        "archived_counts_sha256": "c1cbf528e20bed62ac9f2d3b150db14a6baa16c6be193fb135a23a381b9c3a6c",
+        "counts_sha256": "c1cbf528e20bed62ac9f2d3b150db14a6baa16c6be193fb135a23a381b9c3a6c",
+        "de_sha256": "3df7a7401b2fd73665d670640b27cd6684f767f83bd76c99e76dbfd4468447c6",
+        "annotation_sha256": null
+      },
+      "4cf09a": {
+        "source": "pf_20261212_134754_4cf09a",
+        "input": "scaledTPM",
+        "archived_counts_sha256": "b7a9f21125e3448d61a3c791f4981d076a2a914169dcbcb9f9f0bcd2b8c4b2d6",
+        "counts_sha256": "70ccd531cd9a234ab80bb8f987e9240435c0dbde19a367aba8996bbd1bf82ff2",
+        "de_sha256": "8a8ed5ca60c5cd87c45c514712dc6ab620ae472334c713b3b7a73c4b08b37464",
+        "annotation_sha256": null
+      },
+      "0ab05e": {
+        "source": "pf_20261212_154545_0ab05e",
+        "input": "scaledTPM",
+        "archived_counts_sha256": "b7a9f21125e3448d61a3c791f4981d076a2a914169dcbcb9f9f0bcd2b8c4b2d6",
+        "counts_sha256": "70ccd531cd9a234ab80bb8f987e9240435c0dbde19a367aba8996bbd1bf82ff2",
+        "de_sha256": "762fa974af7a5554b6486bfa4aac798db31eea72bb79b3ba5c75f8c6f60dd9a1",
+        "annotation_sha256": null
+      },
+      "4bd7d6": {
+        "source": "pf_20261212_141329_4bd7d6",
+        "input": "counts",
+        "archived_counts_sha256": "131db8b7fa5301eca834988d52157713102df5f7266d7e54a06dbb4f0f255971",
+        "counts_sha256": "131db8b7fa5301eca834988d52157713102df5f7266d7e54a06dbb4f0f255971",
+        "de_sha256": "f5c18122e88d57417817553c0fe246af44a5c738cc1c2315948c415e4506dbf0",
+        "annotation_sha256": null
+      }
+    }
+  },
+  "de": {
+    "e75a3e": {
+      "rows": 37336,
+      "raw": 8870,
+      "valid": 20283,
+      "sig": 8870,
+      "up": 3984,
+      "down": 4886
+    },
+    "3441a0": {
+      "rows": 37336,
+      "raw": 9204,
+      "valid": 22860,
+      "sig": 9204,
+      "up": 4125,
+      "down": 5079
+    },
+    "4299cd": {
+      "rows": 37336,
+      "raw": 7162,
+      "valid": 18801,
+      "sig": 7162,
+      "up": 3216,
+      "down": 3946
+    },
+    "7c7a66": {
+      "rows": 47526,
+      "raw": 282,
+      "valid": 22513,
+      "sig": 257,
+      "up": 116,
+      "down": 141
+    },
+    "ed41a2": {
+      "rows": 47526,
+      "raw": 440,
+      "valid": 29789,
+      "sig": 121,
+      "up": 54,
+      "down": 67
+    },
+    "c7b73b": {
+      "rows": 47526,
+      "raw": 331,
+      "valid": 24831,
+      "sig": 331,
+      "up": 154,
+      "down": 177
+    },
+    "4cf09a": {
+      "rows": 108190,
+      "raw": 16917,
+      "valid": 60734,
+      "sig": 15489,
+      "up": 7768,
+      "down": 7721
+    },
+    "0ab05e": {
+      "rows": 108190,
+      "raw": 17875,
+      "valid": 71667,
+      "sig": 16506,
+      "up": 8142,
+      "down": 8364
+    },
+    "4bd7d6": {
+      "rows": 108190,
+      "raw": 16893,
+      "valid": 60642,
+      "sig": 16893,
+      "up": 8211,
+      "down": 8682
+    }
+  },
+  "compare": [
+    {
+      "species": "B. napus",
+      "route": "S/H",
+      "a": "4cf09a",
+      "b": "4bd7d6",
+      "shared": 13482,
+      "union": 18900,
+      "j": 0.7133333333333334,
+      "n": 56167,
+      "r": 0.9167707836908289,
+      "rho": 0.9442769780432484,
+      "opposite": 0
+    },
+    {
+      "species": "B. napus",
+      "route": "D/E",
+      "a": "4cf09a",
+      "b": "0ab05e",
+      "shared": 14988,
+      "union": 17007,
+      "j": 0.8812841771035456,
+      "n": 60734,
+      "r": 0.9980874220806863,
+      "rho": 0.9995598708231174,
+      "opposite": 0
+    },
+    {
+      "species": "B. rapa",
+      "route": "S/H",
+      "a": "7c7a66",
+      "b": "c7b73b",
+      "shared": 169,
+      "union": 419,
+      "j": 0.4033412887828162,
+      "n": 21863,
+      "r": 0.8827457073422266,
+      "rho": 0.9105894841022558,
+      "opposite": 0
+    },
+    {
+      "species": "B. rapa",
+      "route": "D/E",
+      "a": "7c7a66",
+      "b": "ed41a2",
+      "shared": 116,
+      "union": 262,
+      "j": 0.44274809160305345,
+      "n": 22513,
+      "r": 0.9973461028376593,
+      "rho": 0.9997772432506611,
+      "opposite": 0
+    },
+    {
+      "species": "A. thaliana",
+      "route": "D/E",
+      "a": "e75a3e",
+      "b": "3441a0",
+      "shared": 8815,
+      "union": 9259,
+      "j": 0.9520466573064046,
+      "n": 20283,
+      "r": 0.9963470638313945,
+      "rho": 0.9993183140562808,
+      "opposite": 0
+    }
+  ],
+  "family": [
+    {
+      "id": "4455d5",
+      "name": "BnaWRKY",
+      "sha256": "a19f02db268d75ee190eaa08b0892ff12bd04f004f60646312fc940a3f195599",
+      "members": 291,
+      "matched": 291,
+      "zero": 46,
+      "untested": 92,
+      "up": 65,
+      "down": 8
+    },
+    {
+      "id": "c8ff61",
+      "name": "BraWRKY",
+      "sha256": "708ecf9f0a403ab39881d0ae2b2307e1edfa444fb65942bc09708a4d8ad905b1",
+      "members": 150,
+      "matched": 150,
+      "zero": 46,
+      "untested": 93,
+      "up": 0,
+      "down": 0
+    },
+    {
+      "id": "406d47",
+      "name": "AtWRKY",
+      "sha256": "b941abb9464fecbbf57a4a1103331736f65831d454d310183044f934335f47e9",
+      "members": 72,
+      "matched": 72,
+      "zero": 9,
+      "untested": 13,
+      "up": 37,
+      "down": 1
+    },
+    {
+      "id": "a3e152",
+      "name": "AtNAC",
+      "sha256": "5686316b2017f049f8f993c3f900159e788cd5d16be1518de2927efc6752bf88",
+      "members": 114,
+      "matched": 114,
+      "zero": 31,
+      "untested": 47,
+      "up": 44,
+      "down": 9
+    }
+  ],
+  "samples": [
+    {
+      "part": "part3",
+      "sample": "T0-1",
+      "run": "SRR13197314",
+      "biosample": "SAMN16993239",
+      "pairs": "21789838",
+      "bytes": "3004192930",
+      "GB_or_MB": "3.0",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "1.0",
+      "pct_T2": "1.0"
+    },
+    {
+      "part": "part3",
+      "sample": "T0-2",
+      "run": "SRR13197313",
+      "biosample": "SAMN16993240",
+      "pairs": "18410955",
+      "bytes": "2530277753",
+      "GB_or_MB": "2.53",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.8",
+      "pct_T2": "0.65"
+    },
+    {
+      "part": "part3",
+      "sample": "T0-3",
+      "run": "SRR13197304",
+      "biosample": "SAMN16993241",
+      "pairs": "25767565",
+      "bytes": "3536484430",
+      "GB_or_MB": "3.54",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.6",
+      "pct_T2": "0.75"
+    },
+    {
+      "part": "part3",
+      "sample": "T24-1",
+      "run": "SRR13197300",
+      "biosample": "SAMN16993245",
+      "pairs": "23346667",
+      "bytes": "3181048936",
+      "GB_or_MB": "3.18",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.9",
+      "pct_T2": "0.75"
+    },
+    {
+      "part": "part3",
+      "sample": "T24-2",
+      "run": "SRR13197299",
+      "biosample": "SAMN16993246",
+      "pairs": "25503735",
+      "bytes": "3492193727",
+      "GB_or_MB": "3.49",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "1.45",
+      "pct_T2": "0.65"
+    },
+    {
+      "part": "part3",
+      "sample": "T24-3",
+      "run": "SRR13197298",
+      "biosample": "SAMN16993247",
+      "pairs": "25905916",
+      "bytes": "3649901169",
+      "GB_or_MB": "3.65",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.85",
+      "pct_T2": "1.25"
+    },
+    {
+      "part": "part4",
+      "sample": "BL3F3_CC_1",
+      "run": "DRR420813",
+      "biosample": "SAMD00560951",
+      "pairs": "1794185",
+      "bytes": "178595170",
+      "GB_or_MB": "178.6",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.5",
+      "pct_T2": "0.65"
+    },
+    {
+      "part": "part4",
+      "sample": "BL3F3_CC_2",
+      "run": "DRR420814",
+      "biosample": "SAMD00560952",
+      "pairs": "2158343",
+      "bytes": "216879800",
+      "GB_or_MB": "216.9",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.7",
+      "pct_T2": "0.8"
+    },
+    {
+      "part": "part4",
+      "sample": "BL3F3_CC_3",
+      "run": "DRR420815",
+      "biosample": "SAMD00560953",
+      "pairs": "1990151",
+      "bytes": "199334568",
+      "GB_or_MB": "199.3",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.35",
+      "pct_T2": "1.1"
+    },
+    {
+      "part": "part4",
+      "sample": "BL3F3_KK_1",
+      "run": "DRR420816",
+      "biosample": "SAMD00560954",
+      "pairs": "1630864",
+      "bytes": "158687078",
+      "GB_or_MB": "158.7",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.95",
+      "pct_T2": "0.9"
+    },
+    {
+      "part": "part4",
+      "sample": "BL3F3_KK_2",
+      "run": "DRR420817",
+      "biosample": "SAMD00560955",
+      "pairs": "1549672",
+      "bytes": "153243498",
+      "GB_or_MB": "153.2",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.65",
+      "pct_T2": "0.85"
+    },
+    {
+      "part": "part4",
+      "sample": "BL3F3_KK_3",
+      "run": "DRR420818",
+      "biosample": "SAMD00560956",
+      "pairs": "1439734",
+      "bytes": "142404446",
+      "GB_or_MB": "142.4",
+      "size_ok": "True",
+      "ena_md5_ok": "True",
+      "bundle_sha256_16_ok": "True",
+      "pct_T1": "0.75",
+      "pct_T2": "1.2"
+    }
+  ],
+  "wt": {
+    "WT_25d_1": [
+      "GSM8788316",
+      1986106,
+      true,
+      true,
+      [
+        "SRR32309067"
+      ]
+    ],
+    "WT_25d_2": [
+      "GSM8788317",
+      2343212,
+      true,
+      true,
+      [
+        "SRR32309066"
+      ]
+    ],
+    "WT_25d_3": [
+      "GSM8788318",
+      1549593,
+      true,
+      true,
+      [
+        "SRR32309065"
+      ]
+    ],
+    "WT_25d_4": [
+      "GSM8788319",
+      1827674,
+      true,
+      true,
+      [
+        "SRR32309064"
+      ]
+    ],
+    "WT_25d_5": [
+      "GSM8788320",
+      985639,
+      true,
+      true,
+      [
+        "SRR32309063"
+      ]
+    ],
+    "WT_45d_1": [
+      "GSM8788321",
+      963557,
+      true,
+      true,
+      [
+        "SRR32309062"
+      ]
+    ],
+    "WT_45d_2": [
+      "GSM8788322",
+      977910,
+      true,
+      true,
+      [
+        "SRR32309061"
+      ]
+    ],
+    "WT_45d_3": [
+      "GSM8788323",
+      637536,
+      true,
+      true,
+      [
+        "SRR32309060"
+      ]
+    ],
+    "WT_45d_4": [
+      "GSM8788324",
+      906980,
+      true,
+      true,
+      [
+        "SRR32309055"
+      ]
+    ],
+    "WT_45d_5": [
+      "GSM8788325",
+      1223813,
+      true,
+      true,
+      [
+        "SRR32309054"
+      ]
+    ]
+  },
+  "inputs": {
+    "part3": {
+      "pairs": 140724676,
+      "bytes": 19394098945,
+      "min_max_avg_bp_mate": [
+        149.5147938891393,
+        149.72184432945303
+      ],
+      "tx": 108190,
+      "gene": 108190,
+      "multi_tx_gene": 0,
+      "remote_md5_matches": 12,
+      "min_fc_length": 102
+    },
+    "part4": {
+      "pairs": 10562949,
+      "bytes": 1049144560,
+      "min_max_avg_bp_mate": [
+        150.0,
+        150.0
+      ],
+      "tx": 83470,
+      "gene": 47526,
+      "multi_tx_gene": 11810,
+      "remote_md5_matches": 12,
+      "min_fc_length": 150
+    }
+  },
+  "ora": {
+    "all": {
+      "M": 37336,
+      "N": 8870,
+      "eligible": 2607,
+      "zero": 117,
+      "sig": 615,
+      "shared_615": 615,
+      "exported": 2490,
+      "max_log10_fdr_diff": 4.263256414560601e-14
+    },
+    "ok": {
+      "M": 20283,
+      "N": 8870,
+      "eligible": 2382,
+      "zero": 70,
+      "sig": 117,
+      "shared_615": 114,
+      "exported": 2490
+    },
+    "ok_annotated": {
+      "M": 15487,
+      "N": 6960,
+      "eligible": 2382,
+      "zero": 70,
+      "sig": 103,
+      "shared_615": 101,
+      "exported": 2490
+    }
+  },
+  "go_sha256": "db224a352b918e294cd59d0e859ec080217c955f355940d2e5d7276a3438a93c",
+  "top_go": [
+    {
+      "term_id": "GO:0005840",
+      "term_name": "ribosome",
+      "count": 232,
+      "bg_count": 264,
+      "padj": 5.26628590010763e-48
+    },
+    {
+      "term_id": "GO:0003735",
+      "term_name": "structural constituent of ribosome",
+      "count": 275,
+      "bg_count": 331,
+      "padj": 5.60018787236738e-47
+    },
+    {
+      "term_id": "GO:0006412",
+      "term_name": "translation",
+      "count": 246,
+      "bg_count": 292,
+      "padj": 3.4584811061765e-44
+    },
+    {
+      "term_id": "GO:0009535",
+      "term_name": "chloroplast thylakoid membrane",
+      "count": 286,
+      "bg_count": 364,
+      "padj": 6.26108644627948e-40
+    },
+    {
+      "term_id": "GO:0009570",
+      "term_name": "chloroplast stroma",
+      "count": 430,
+      "bg_count": 617,
+      "padj": 2.87021819154601e-37
+    },
+    {
+      "term_id": "GO:0009941",
+      "term_name": "chloroplast envelope",
+      "count": 354,
+      "bg_count": 485,
+      "padj": 2.87021819154601e-37
+    },
+    {
+      "term_id": "GO:0009579",
+      "term_name": "thylakoid",
+      "count": 183,
+      "bg_count": 217,
+      "padj": 6.55588456022668e-33
+    },
+    {
+      "term_id": "GO:0022626",
+      "term_name": "cytosolic ribosome",
+      "count": 164,
+      "bg_count": 195,
+      "padj": 3.98775220549084e-29
+    }
+  ],
+  "markers": [
+    {
+      "gene": "AT5G45890",
+      "name": "SAG12",
+      "e75a3e": [
+        13.8900058995283,
+        7.75702671834864e-23
+      ],
+      "3441a0": [
+        13.5492403652992,
+        2.83297958441049e-09
+      ]
+    },
+    {
+      "gene": "AT5G13080",
+      "name": "WRKY75",
+      "e75a3e": [
+        8.36409663654145,
+        7.3420546722967e-16
+      ],
+      "3441a0": [
+        8.09624639026592,
+        6.55447970671124e-09
+      ]
+    },
+    {
+      "gene": "AT5G39610",
+      "name": "ORE1",
+      "e75a3e": [
+        5.50672869571786,
+        8.34784592189504e-29
+      ],
+      "3441a0": [
+        5.45162198881694,
+        6.68050902726323e-09
+      ]
+    },
+    {
+      "gene": "AT1G69490",
+      "name": "NAP",
+      "e75a3e": [
+        3.5426705492159,
+        9.40251658685235e-15
+      ],
+      "3441a0": [
+        3.50595171521314,
+        1.57595546243892e-06
+      ]
+    },
+    {
+      "gene": "AT4G23810",
+      "name": "WRKY53",
+      "e75a3e": [
+        2.35325309710261,
+        0.000631670836658743
+      ],
+      "3441a0": [
+        2.34520847231752,
+        0.00426262417620591
+      ]
+    },
+    {
+      "gene": "AT1G62300",
+      "name": "WRKY6",
+      "e75a3e": [
+        1.59659081991693,
+        0.000785596103583115
+      ],
+      "3441a0": [
+        1.6095892871344,
+        0.00220553844839774
+      ]
+    },
+    {
+      "gene": "AT1G67090",
+      "name": "RBCS1A",
+      "e75a3e": [
+        -5.15330481670926,
+        1.4570474785804e-36
+      ],
+      "3441a0": [
+        -5.15871699742943,
+        6.64269016526512e-08
+      ]
+    },
+    {
+      "gene": "AT1G29930",
+      "name": "CAB1",
+      "e75a3e": [
+        -5.66519345142703,
+        2.17110319803548e-28
+      ],
+      "3441a0": [
+        -5.67395507262593,
+        2.00443836107474e-07
+      ]
+    }
+  ],
+  "ng86": {
+    "n": 127,
+    "joint_1e3": 127,
+    "joint_1e4": 65,
+    "maximum": 0.0003,
+    "valid": 68,
+    "r": 0.9989490807199206
+  },
+  "history": {
+    "e75a3e": {
+      "threads": 4,
+      "seconds": 48.0,
+      "method": "matrix_only/deseq2"
+    },
+    "3441a0": {
+      "threads": 4,
+      "seconds": 24.0,
+      "method": "matrix_only/edger"
+    },
+    "4299cd": {
+      "threads": 4,
+      "seconds": 40.0,
+      "method": "matrix_only/deseq2"
+    },
+    "406d47": {
+      "threads": 4,
+      "seconds": 74.2,
+      "method": "AtWRKY"
+    },
+    "a3e152": {
+      "threads": 4,
+      "seconds": 66.0,
+      "method": "AtNAC"
+    },
+    "fd78c1": {
+      "threads": 4,
+      "seconds": 75.0,
+      "method": "AtWRKY"
+    },
+    "ae956b": {
+      "threads": 4,
+      "seconds": 105.1,
+      "method": "BjuEnWRKY"
+    },
+    "9931f8": {
+      "threads": 4,
+      "seconds": 132.2,
+      "method": "BcaWRKY"
+    },
+    "b592ec": {
+      "threads": 4,
+      "seconds": 120.1,
+      "method": "BjuBrWRKY"
+    },
+    "d152a2": {
+      "threads": 4,
+      "seconds": 135.3,
+      "method": "BnaWRKY"
+    },
+    "7c7a66": {
+      "threads": 8,
+      "seconds": 174.1,
+      "method": "salmon/deseq2"
+    },
+    "c7b73b": {
+      "threads": 8,
+      "seconds": 489.1,
+      "method": "hisat2_featurecounts/deseq2"
+    },
+    "ed41a2": {
+      "threads": 8,
+      "seconds": 141.0,
+      "method": "salmon/edger"
+    },
+    "c8ff61": {
+      "threads": 8,
+      "seconds": 66.0,
+      "method": "BraWRKY"
+    },
+    "4cf09a": {
+      "threads": 8,
+      "seconds": 1535.2,
+      "method": "salmon/deseq2"
+    },
+    "4bd7d6": {
+      "threads": 8,
+      "seconds": 5535.6,
+      "method": "hisat2_featurecounts/deseq2"
+    },
+    "0ab05e": {
+      "threads": 4,
+      "seconds": 2890.3,
+      "method": "salmon/edger"
+    },
+    "4455d5": {
+      "threads": 8,
+      "seconds": 155.0,
+      "method": "BnaWRKY"
+    }
+  },
+  "family_history": {
+    "406d47": {
+      "n": 72,
+      "ok": 25,
+      "pairs": 51,
+      "median": 0.317449,
+      "cis": [
+        1444,
+        1304
+      ]
+    },
+    "a3e152": {
+      "n": 114,
+      "ok": 46,
+      "pairs": 75,
+      "median": 0.30111699999999997,
+      "cis": [
+        2186,
+        1965
+      ]
+    },
+    "fd78c1": {
+      "n": 72,
+      "ok": 27,
+      "pairs": 50,
+      "median": 0.30265,
+      "cis": [
+        1444,
+        1304
+      ]
+    },
+    "ae956b": {
+      "n": 175,
+      "ok": 99,
+      "pairs": 105,
+      "median": 0.256235,
+      "cis": [
+        3393,
+        3069
+      ]
+    },
+    "9931f8": {
+      "n": 288,
+      "ok": 158,
+      "pairs": 163,
+      "median": 0.270835,
+      "cis": [
+        5775,
+        5246
+      ]
+    },
+    "b592ec": {
+      "n": 297,
+      "ok": 161,
+      "pairs": 163,
+      "median": 0.275252,
+      "cis": [
+        5831,
+        5287
+      ]
+    },
+    "d152a2": {
+      "n": 291,
+      "ok": 149,
+      "pairs": 153,
+      "median": 0.265128,
+      "cis": [
+        5693,
+        5166
+      ]
+    },
+    "c8ff61": {
+      "n": 150,
+      "ok": 89,
+      "pairs": 97,
+      "median": 0.259011,
+      "cis": [
+        2848,
+        2598
+      ]
+    },
+    "4455d5": {
+      "n": 291,
+      "ok": 149,
+      "pairs": 153,
+      "median": 0.265128,
+      "cis": [
+        5693,
+        5166
+      ]
+    }
+  },
+  "gmove": {
+    "models": 108190,
+    "mismatch": {
+      "exon_count": 2411,
+      "spliced_length_gtf": 5653,
+      "spliced_length_fa": 5653,
+      "cds_length": 0,
+      "contig_strand": 0
+    },
+    "M2_exons_ne_union": 186
+  }
+}

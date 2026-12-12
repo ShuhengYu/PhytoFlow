@@ -2,7 +2,7 @@
 
 Provides:
 - Built-in Brassicaceae synthetic plant demo generator & end-to-end execution
-- Expression matrix normalization (CPM/TPM/size-factor), PCA, Negative-Binomial/Wald DE + BH FDR
+- Expression matrix normalization (CPM/TPM/size-factor), PCA, Python moderated t test + BH FDR
 - Exact hypergeometric GO / KEGG enrichment for ANY non-model plant custom annotation table
 - Native Kallisto/Salmon detection for local FASTQ runs, plus exact k-mer quantifier strictly
   for small demo-scale FASTQ (<= 50,000 reads, clearly labeled in reproducibility_bundle.json)
@@ -20,6 +20,8 @@ import shutil
 import subprocess
 from collections import defaultdict
 from pathlib import Path
+
+from phytoflow.core import worker_contract as contract
 from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -310,7 +312,7 @@ def _kmer_quantify_small_fastq(
                 if total_reads > max_reads_per_sample:
                     raise RuntimeError(
                         f"Sample {s_name} exceeds {max_reads_per_sample} reads for built-in demo quantifier. "
-                        "Install native Kallisto/Salmon or use Remote SSH Mode (e.g. gls server) for real sequencing data."
+                        "Install native Kallisto/Salmon or use Remote SSH Mode for real sequencing data."
                     )
                 total_bases += len(qual)
                 q30_bases += sum(1 for c in qual if ord(c) - 33 >= 30)
@@ -365,6 +367,9 @@ def run_differential_expression_python(
     - Never fabricates p-values or FDR when either group has fewer than 2 biological replicates.
     - Leaves untested all-zero / very-low-count genes as NaN rather than backfilling synthetic values.
     """
+    contract.validate_samples(list(sample_groups), sample_groups.values(), control_group, treatment_group)
+    if set(counts_df.columns) != {"gene_id", *sample_groups} or counts_df.columns.has_duplicates:
+        raise ValueError("Sample sheet and count matrix must match exactly")
     avail_groups = sorted(set(sample_groups.values()))
     ctrl_cols = [s for s, g in sample_groups.items() if g == control_group and s in counts_df.columns]
     trt_cols = [s for s, g in sample_groups.items() if g == treatment_group and s in counts_df.columns]
@@ -414,10 +419,10 @@ def run_differential_expression_python(
         res = pd.DataFrame(
             {
                 "gene_id": genes,
-                "baseMean": np.round(base_mean, 3),
-                "control_mean": np.round(mean_c, 3),
-                "treatment_mean": np.round(mean_t, 3),
-                "log2FoldChange": np.round(log2fc, 4),
+                "baseMean": base_mean,
+                "control_mean": mean_c,
+                "treatment_mean": mean_t,
+                "log2FoldChange": log2fc,
                 "stat": np.full(len(genes), np.nan),
                 "pvalue": np.full(len(genes), np.nan),
                 "padj": np.full(len(genes), np.nan),
@@ -444,7 +449,7 @@ def run_differential_expression_python(
 
     tested = base_mean >= 1.0
     pvals = np.where(tested, raw_pvals, np.nan)
-    stat_out = np.where(tested, np.round(t_stat, 4), np.nan)
+    stat_out = np.where(tested, t_stat, np.nan)
     padj = np.full(len(genes), np.nan, dtype=float)
     if np.any(tested):
         padj[tested] = _bh_adjust(pvals[tested])
@@ -453,10 +458,10 @@ def run_differential_expression_python(
     res = pd.DataFrame(
         {
             "gene_id": genes,
-            "baseMean": np.round(base_mean, 3),
-            "control_mean": np.round(mean_c, 3),
-            "treatment_mean": np.round(mean_t, 3),
-            "log2FoldChange": np.round(log2fc, 4),
+            "baseMean": base_mean,
+            "control_mean": mean_c,
+            "treatment_mean": mean_t,
+            "log2FoldChange": log2fc,
             "stat": stat_out,
             "pvalue": pvals,
             "padj": padj,
@@ -470,6 +475,7 @@ def run_hypergeometric_enrichment(
     deg_genes: List[str],
     background_genes: List[str],
     annotation_table: Optional[Path],
+    *, all_terms: bool = False,
 ) -> pd.DataFrame:
     """Exact hypergeometric GO/KEGG enrichment with full-universe BH FDR (including k=0 eligible terms in m)."""
     cols = [
@@ -477,28 +483,34 @@ def run_hypergeometric_enrichment(
         "M", "N", "expected", "fold_enrichment", "rich_factor",
         "eligible_terms_tested", "pvalue", "padj", "genes",
     ]
-    if not annotation_table or not annotation_table.exists() or not deg_genes:
+    if not annotation_table or not background_genes:
         return pd.DataFrame(columns=cols)
 
     bg_set = set(background_genes)
     deg_set = set(deg_genes) & bg_set
-    if not deg_set:
-        return pd.DataFrame(columns=cols)
+
 
     root_terms = {"GO:0008150", "GO:0003674", "GO:0005575"}
     term_genes: Dict[Tuple[str, str, str], set] = defaultdict(set)
-    with annotation_table.open("r", encoding="utf-8-sig", errors="replace") as fh:
-        header = fh.readline().strip()
+    metadata = {}
+    with annotation_table.open("r", encoding="utf-8-sig") as fh:
+        header = fh.readline().rstrip("\r\n")
         delim = "\t" if "\t" in header else ","
-        for line in fh:
-            parts = [p.strip() for p in line.strip().split(delim)]
-            if len(parts) < 3:
+        fields = header.split(delim)
+        required = ["gene_id", "term_id", "term_name"]
+        if fields not in (required, required + ["ontology"]):
+            raise ValueError("Expected gene_id, term_id, term_name and optional ontology columns")
+        for i, line in enumerate(fh, 2):
+            if not line.strip():
                 continue
-            gid, tid, tname = parts[0], parts[1], parts[2]
-            if tid in root_terms:
-                continue
-            ont = parts[3] if len(parts) >= 4 else ("KEGG" if tid.lower().startswith(("ko", "map")) else "GO")
-            if gid in bg_set:
+            parts = [p.strip() for p in line.split(delim)]
+            if len(parts) != len(fields) or not all(parts):
+                raise ValueError(f"Missing annotation field on line {i}")
+            gid, tid, tname = parts[:3]
+            ont = parts[3] if len(parts) == 4 else ("KEGG" if tid.lower().startswith(("ko", "map")) else "GO")
+            if metadata.setdefault(tid, (ont, tname)) != (ont, tname):
+                raise ValueError(f"Conflicting metadata for term {tid}")
+            if gid in bg_set and tid not in root_terms:
                 term_genes[(ont, tid, tname)].add(gid)
 
     M = len(bg_set)
@@ -542,6 +554,8 @@ def run_hypergeometric_enrichment(
     df_all = pd.DataFrame(all_rows, columns=cols)
     df_all["eligible_terms_tested"] = len(df_all)
     df_all["padj"] = _bh_adjust(df_all["pvalue"].to_numpy(dtype=float))
+    if all_terms:
+        return df_all
     df_hit = df_all[df_all["count"] > 0].copy()
     if df_hit.empty:
         return pd.DataFrame(columns=cols)
@@ -556,6 +570,7 @@ def run_local_rnaseq_job(
     on_step: StepFn,
 ) -> Dict[str, object]:
     """Execute the complete one-click plant RNA-seq pipeline locally."""
+    config.validate_methods()
     work_dir.mkdir(parents=True, exist_ok=True)
     results_dir = work_dir / "results"
     results_dir.mkdir(exist_ok=True)
@@ -590,7 +605,12 @@ def run_local_rnaseq_job(
         counts_path = Path(config.counts_matrix) if config.counts_matrix else None
 
     if sample_sheet and sample_sheet.exists():
-        samples, _ = load_sample_sheet(sample_sheet)
+        samples, checks = load_sample_sheet(sample_sheet)
+        errors = [x.detail for x in checks if x.severity == "error"]
+        if errors:
+            raise ValueError("; ".join(errors))
+        contract.validate_samples([s.sample for s in samples], [s.condition for s in samples],
+                                  config.control_group, config.treatment_group)
         sample_groups = {s.sample: s.condition for s in samples}
         checksums[sample_sheet.name] = _sha256_short(sample_sheet)
     else:
@@ -600,6 +620,7 @@ def run_local_rnaseq_job(
     if config.input_type in ("demo", "fastq") and genome_fa and gff_path and genome_fa.exists() and gff_path.exists():
         log(f"[preflight] Cleaning plant GFF3 & extracting transcripts from {genome_fa.name}...")
         cleaned_meta = clean_plant_gff_and_extract_transcripts(genome_fa, gff_path, work_dir / "cleaned_ref")
+        shutil.copyfile(work_dir / "cleaned_ref/transcript_audit.tsv", results_dir / "transcript_audit.tsv")
         checksums[genome_fa.name] = _sha256_short(genome_fa)
         checksums[gff_path.name] = _sha256_short(gff_path)
         log(
@@ -614,9 +635,8 @@ def run_local_rnaseq_job(
         on_step("quant", "running", 45, "Loading and validating expression matrix")
         if not counts_path or not counts_path.exists():
             raise RuntimeError(f"Count matrix not found: {counts_path}")
-        delim = "\t" if "\t" in counts_path.read_text(encoding="utf-8-sig").splitlines()[0] else ","
-        counts_df = pd.read_csv(counts_path, sep=delim)
-        counts_df = counts_df.rename(columns={counts_df.columns[0]: "gene_id"})
+        cols, rows, _ = contract.read_counts(counts_path, sample_groups)
+        counts_df = pd.DataFrame([[g, *v] for g, v in rows], columns=["gene_id", *cols])
         # Without gene lengths, normalized values are CPM (never mislabeled as length-normalized TPM!)
         tpm_df = compute_tpm_from_counts(counts_df, gene_lengths=None)
         expression_unit = "CPM"
@@ -632,9 +652,15 @@ def run_local_rnaseq_job(
             ]
         if not fq_samples:
             raise RuntimeError("No FASTQ files found for FASTQ quantification.")
-        for s_name, fq1, fq2 in fq_samples[:3]:
+        if len({bool(row[2]) for row in fq_samples}) != 1 or {r[0] for r in fq_samples} != set(sample_groups):
+            raise ValueError("Mixed layouts or mismatched FASTQ samples")
+        for s_name, fq1, fq2 in fq_samples:
+            if not fq1.is_file() or (fq2 and not fq2.is_file()):
+                raise ValueError(f"Missing FASTQ file for {s_name}")
             if fq2 and fq1.exists() and fq2.exists():
                 proto = check_pe_library_protocol(fq1, fq2)
+                if not proto["ok"] and not proto["suspicious_3prime"]:
+                    raise ValueError(f"Invalid FASTQ {s_name}: {proto['reason']}")
                 if proto["suspicious_3prime"]:
                     raise RuntimeError(
                         f"PROTOCOL_3PRIME_MISMATCH on sample '{s_name}': {proto['reason']}. "
@@ -644,7 +670,7 @@ def run_local_rnaseq_job(
 
         on_step("quant", "running", 48, "Quantifying plant transcripts to gene-level Counts & TPM")
         kallisto_bin = shutil.which("kallisto")
-        if kallisto_bin and config.aligner == "kallisto" and cleaned_meta.get("transcripts_fa"):
+        if config.input_type != "demo" and kallisto_bin and config.aligner == "kallisto" and cleaned_meta.get("transcripts_fa"):
             log(f"[quant] Found native Kallisto at {kallisto_bin}; indexing and quantifying...")
             idx_path = work_dir / "kallisto.idx"
             cmd_idx = [kallisto_bin, "index", "-i", str(idx_path), cleaned_meta["transcripts_fa"]]
@@ -707,9 +733,9 @@ def run_local_rnaseq_job(
     )
     deg_out = results_dir / "deg_results.tsv"
     deg_df.to_csv(deg_out, sep="\t", index=False)
-    valid_de = deg_df["padj"].notna() & deg_df["log2FoldChange"].notna()
-    sig_up = deg_df[valid_de & (deg_df["padj"] < config.padj_threshold) & (deg_df["log2FoldChange"] >= config.log2fc_threshold)]
-    sig_down = deg_df[valid_de & (deg_df["padj"] < config.padj_threshold) & (deg_df["log2FoldChange"] <= -config.log2fc_threshold)]
+    valid_de = np.isfinite(deg_df["padj"]) & np.isfinite(deg_df["log2FoldChange"])
+    sig_up = deg_df[valid_de & (deg_df["log2FoldChange"] != 0) & (deg_df["padj"] < config.padj_threshold) & (deg_df["log2FoldChange"] >= config.log2fc_threshold)]
+    sig_down = deg_df[valid_de & (deg_df["log2FoldChange"] != 0) & (deg_df["padj"] < config.padj_threshold) & (deg_df["log2FoldChange"] <= -config.log2fc_threshold)]
     sig_genes = pd.concat([sig_up, sig_down])["gene_id"].astype(str).tolist()
     if deg_df["padj"].isna().all():
         log("[de] Insufficient biological replicates (<2 per group): computed descriptive log2FoldChange only; significance testing disabled.")
@@ -720,6 +746,8 @@ def run_local_rnaseq_job(
 
     # Step 5: Functional Enrichment (Non-model plant GO/KEGG)
     enrich_out = results_dir / "enrichment_results.tsv"
+    if annot_table:
+        shutil.copyfile(annot_table, results_dir / "annotation_input.tsv")
     if deg_df["padj"].isna().all():
         enrich_df = run_hypergeometric_enrichment([], [], None)
         enrich_df.to_csv(enrich_out, sep="\t", index=False)
@@ -728,9 +756,11 @@ def run_local_rnaseq_job(
         on_step("enrich", "running", 86, "Running non-model plant GO/KEGG hypergeometric enrichment (full-universe BH)")
         enrich_df = run_hypergeometric_enrichment(
             deg_genes=sig_genes,
-            background_genes=counts_df["gene_id"].astype(str).tolist(),
-            annotation_table=annot_table,
+            background_genes=deg_df.loc[valid_de, "gene_id"].astype(str).tolist(),
+            annotation_table=annot_table, all_terms=True,
         )
+        enrich_df.to_csv(str(enrich_out) + ".all.tsv", sep="\t", index=False)
+        enrich_df = enrich_df[enrich_df["count"] > 0].sort_values(["padj", "pvalue"])
         enrich_df.to_csv(enrich_out, sep="\t", index=False)
         if annot_table and annot_table.exists():
             checksums[annot_table.name] = _sha256_short(annot_table)

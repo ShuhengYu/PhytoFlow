@@ -15,6 +15,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from phytoflow.core.de_table import read_de_table, significant, read_gene_table
 from phytoflow.core.mpl_lock import MPL_RENDER_LOCK
 
 PALETTES: Dict[str, Dict[str, str]] = {
@@ -128,12 +129,9 @@ def plot_volcano(
     floor_p = max(1e-100, float(pos_padj.min()) * 0.1) if len(pos_padj) > 0 else 1e-100
     df["neg_log10_padj"] = -np.log10(np.clip(padj_num, floor_p, 1.0))
 
-    if log2fc_threshold == 0.0:
-        up = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] > 0.0)]
-        down = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] < 0.0)]
-    else:
-        up = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] >= log2fc_threshold)]
-        down = df[(df["padj"] < padj_threshold) & (df["log2FoldChange"] <= -log2fc_threshold)]
+    selected = significant(df, log2fc_threshold, padj_threshold)
+    up = df[selected & (df["log2FoldChange"] > 0)]
+    down = df[selected & (df["log2FoldChange"] < 0)]
     ns = df.drop(up.index).drop(down.index)
 
     is_large = len(df) > 2000
@@ -233,6 +231,11 @@ def plot_deg_heatmap(
         key=lambda s: (sample_groups.get(s, ""), s),
     )
     sub = tpm_df.set_index("gene_id").loc[[g for g in top_genes if g in set(tpm_df["gene_id"])], sample_cols]
+    if sub.empty:
+        fig, ax = plt.subplots(figsize=(6, 3))
+        ax.axis("off")
+        ax.text(0.5, 0.5, "No significant genes with expression data", ha="center")
+        return _save_fig(fig, out_base)
     log_sub = np.log2(sub.astype(float) + 1.0)
     z = log_sub.sub(log_sub.mean(axis=1), axis=0).div(log_sub.std(axis=1).replace(0, 1.0), axis=0).clip(-2.5, 2.5)
 
@@ -314,42 +317,40 @@ def build_all_plots_and_report(
     top_n_enrich: int = 15,
     qc_summary: Optional[Dict[str, Any]] = None,
     repro_bundle: Optional[Dict[str, Any]] = None,
+    expression_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Generate all SVG+PNG plots and render a self-contained bilingual (ZH/EN) HTML report."""
     plots_dir = results_dir / "plots"
     plots_dir.mkdir(parents=True, exist_ok=True)
 
-    tpm_path = results_dir / "tpm_matrix.tsv"
-    cpm_path = results_dir / "cpm_matrix.tsv"
+    expression_dir = expression_dir or results_dir
+    tpm_path = expression_dir / "tpm_matrix.tsv"
+    cpm_path = expression_dir / "cpm_matrix.tsv"
     if tpm_path.exists():
-        tpm_df = pd.read_csv(tpm_path, sep="\t")
+        tpm_df = read_gene_table(tpm_path)
         expr_unit = "TPM"
     elif cpm_path.exists():
-        tpm_df = pd.read_csv(cpm_path, sep="\t")
+        tpm_df = read_gene_table(cpm_path)
         expr_unit = "CPM"
     else:
-        tpm_df = pd.read_csv(results_dir / "counts_matrix.tsv", sep="\t")
+        tpm_df = read_gene_table(expression_dir / "counts_matrix.tsv")
         expr_unit = "Counts"
-    deg_df = pd.read_csv(results_dir / "deg_results.tsv", sep="\t")
+    deg_df = read_de_table(results_dir / "deg_results.tsv")
     deg_df["padj"] = pd.to_numeric(deg_df["padj"], errors="coerce")
     deg_df["log2FoldChange"] = pd.to_numeric(deg_df["log2FoldChange"], errors="coerce")
     enrich_path = results_dir / "enrichment_results.tsv"
     enrich_df = pd.read_csv(enrich_path, sep="\t") if enrich_path.exists() else pd.DataFrame()
 
+    sig = deg_df.loc[significant(deg_df, log2fc_threshold, padj_threshold)].sort_values("padj")
     with MPL_RENDER_LOCK:
         pca_files = plot_pca(tpm_df, sample_groups, plots_dir / "pca_plot", palette, expr_unit=expr_unit)
         volcano_files = plot_volcano(deg_df, plots_dir / "volcano_plot", log2fc_threshold, padj_threshold, palette, highlight_genes)
-        heatmap_files = plot_deg_heatmap(tpm_df, deg_df, sample_groups, plots_dir / "deg_heatmap", top_n_heatmap, palette)
+        heatmap_files = plot_deg_heatmap(tpm_df, sig, sample_groups, plots_dir / "deg_heatmap", top_n_heatmap, palette)
         enrich_files = plot_enrichment_bubble(enrich_df, plots_dir / "enrichment_bubble", top_n_enrich, palette)
 
-    valid_de = deg_df["padj"].notna() & deg_df["log2FoldChange"].notna()
-    if log2fc_threshold == 0.0:
-        up_df = deg_df[valid_de & (deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] > 0.0)]
-        down_df = deg_df[valid_de & (deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] < 0.0)]
-    else:
-        up_df = deg_df[valid_de & (deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] >= log2fc_threshold)]
-        down_df = deg_df[valid_de & (deg_df["padj"] < padj_threshold) & (deg_df["log2FoldChange"] <= -log2fc_threshold)]
-    top_deg_rows = deg_df.head(20).to_dict(orient="records")
+    up_df = sig[sig["log2FoldChange"] > 0]
+    down_df = sig[sig["log2FoldChange"] < 0]
+    top_deg_rows = sig.head(20).to_dict(orient="records")
     top_enrich_rows = enrich_df.head(15).to_dict(orient="records") if not enrich_df.empty else []
 
     def _deg_table_html() -> str:

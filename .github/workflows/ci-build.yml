@@ -66,6 +66,8 @@ jobs:
           pip install -r requirements.txt pyinstaller
       - name: Build desktop package
         run: pyinstaller --clean --noconfirm phytoflow.spec
+      - name: Smoke-test packaged local service
+        run: python scripts/smoke_desktop.py
       - name: Package release archive (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -106,6 +108,8 @@ jobs:
         run: pytest -v
       - name: Build desktop package (x86_64)
         run: pyinstaller --clean --noconfirm phytoflow.spec
+      - name: Smoke-test packaged Intel service
+        run: python scripts/smoke_desktop.py
       - name: Package release archive (macOS x86_64)
         run: |
           ditto -c -k --sequesterRsrc --keepParent dist/PhytoFlow.app PhytoFlow-macOS-x86_64.zip
@@ -126,6 +130,9 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+      - name: Compute checksums for release archives
+        working-directory: release-assets
+        run: sha256sum *.zip *.tar.gz > SHA256SUMS.txt
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:

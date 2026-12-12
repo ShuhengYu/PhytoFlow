@@ -61,6 +61,8 @@ def test_local_demo_pipeline_and_interactive_replot_e2e(tmp_path: Path) -> None:
     assert client.get(f"/api/jobs/{job_id}/file/reproducibility_bundle").status_code == 200
 
     # Verify interactive plot studio re-rendering without re-running upstream
+    original = Path(final["outputs"]["enrichment_results"])
+    old = original.read_bytes()
     replot_resp = client.post(
         f"/api/jobs/{job_id}/replot",
         json={
@@ -73,3 +75,13 @@ def test_local_demo_pipeline_and_interactive_replot_e2e(tmp_path: Path) -> None:
     )
     assert replot_resp.status_code == 200
     assert Path(replot_resp.json()["report_html"]).exists()
+    changed = client.get(f"/api/jobs/{job_id}").json()
+    first = Path(changed["outputs"]["enrichment_results"])
+    assert first != original and first.is_file() and original.read_bytes() == old
+    reset = client.post(f"/api/jobs/{job_id}/replot", json={"log2fc_threshold": 1, "padj_threshold": 0.05})
+    assert reset.status_code == 200
+    restored = client.get(f"/api/jobs/{job_id}").json()
+    current = Path(restored["outputs"]["enrichment_results"])
+    assert current != first and current.read_bytes() == old
+    assert original.read_bytes() == old and first.exists()
+    assert client.get(f"/api/jobs/{job_id}/file/report_html").status_code == 200

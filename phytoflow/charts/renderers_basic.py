@@ -74,7 +74,7 @@ def render_grouped_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         means, errs = [], []
         for ci, cat in enumerate(cats):
             vals = work[(work["x"] == cat) & (work["g"] == grp)]["y"].to_numpy(dtype=float)
-            m = float(np.mean(vals)) if len(vals) else 0.0
+            m = float(np.mean(vals)) if len(vals) else np.nan
             if err_type == "sd" and len(vals) > 1:
                 e = float(np.std(vals, ddof=1))
             elif err_type == "se" and len(vals) > 1:

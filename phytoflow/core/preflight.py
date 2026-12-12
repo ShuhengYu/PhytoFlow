@@ -15,6 +15,8 @@ import gzip
 import re
 from collections import defaultdict
 from pathlib import Path
+
+from phytoflow.core import worker_contract as contract
 from typing import Dict, List, Optional, Set, Tuple
 
 from phytoflow.core.models import CheckItem, PreflightReport, PreflightRequest, SampleEntry
@@ -134,44 +136,10 @@ def validate_fastq_header(path: Path) -> Tuple[bool, str]:
 def check_pe_library_protocol(fq1: Path, fq2: Path, max_reads: int = 2000) -> Dict[str, object]:
     """Screen paired-end FASTQs for 3'-tag/UMI/BRB-seq mate asymmetry incompatible with standard PE alignment."""
 
-    def _scan_mate(path: Path) -> Tuple[int, float, float]:
-        n = 0
-        poly_t = 0
-        lengths: List[int] = []
-        with _open_maybe_gz(path) as fh:
-            while n < max_reads:
-                h = fh.readline()
-                if not h:
-                    break
-                seq = fh.readline().strip().upper()
-                fh.readline()
-                fh.readline()
-                if not seq:
-                    break
-                n += 1
-                lengths.append(len(seq))
-                if "TTTTTTTTTT" in seq:
-                    poly_t += 1
-        if n == 0:
-            return 0, 0.0, 0.0
-        lengths.sort()
-        med_len = float(lengths[len(lengths) // 2])
-        return n, round(poly_t / n * 100.0, 2), med_len
-
-    n1, pt1, len1 = _scan_mate(fq1)
-    n2, pt2, len2 = _scan_mate(fq2)
-    if n1 == 0 or n2 == 0:
-        return {
-            "ok": True,
-            "suspicious_3prime": False,
-            "reads_checked": min(n1, n2),
-            "r1_poly_t_pct": pt1,
-            "r2_poly_t_pct": pt2,
-            "r1_median_len": len1,
-            "r2_median_len": len2,
-            "reason": "",
-        }
-
+    try:
+        (n1, pt1, len1), (n2, pt2, len2) = contract.paired_profile(fq1, fq2, max_reads)
+    except (ValueError, OSError, EOFError) as exc:
+        return {"ok": False, "suspicious_3prime": False, "reads_checked": 0, "reason": str(exc)}
     asym_poly_t = (pt1 >= 25.0 and pt2 < 10.0) or (pt2 >= 25.0 and pt1 < 10.0)
     asym_len = (len1 <= 32.0 and len2 >= 50.0) or (len2 <= 32.0 and len1 >= 50.0)
     suspicious = asym_poly_t or asym_len
@@ -356,92 +324,13 @@ def clean_plant_gff_and_extract_transcripts(
             genome_seqs[cur_name] = "".join(chunks).upper()
 
     # Build forgiving chrom name lookup (handles Chr1 <-> chr1 <-> 1)
-    chrom_map: Dict[str, str] = {}
-    for c in genome_seqs:
-        chrom_map[c] = c
-        chrom_map[c.lower()] = c
-        stripped = re.sub(r"^chr", "", c, flags=re.IGNORECASE)
-        chrom_map.setdefault(stripped.lower(), c)
-
-    def resolve_chrom(raw_c: str) -> Optional[str]:
-        if raw_c in genome_seqs:
-            return raw_c
-        if raw_c.lower() in chrom_map:
-            return chrom_map[raw_c.lower()]
-        stripped = re.sub(r"^chr", "", raw_c, flags=re.IGNORECASE).lower()
-        return chrom_map.get(stripped)
-
-    tx_to_gene: Dict[str, str] = {}
-    tx_exons: Dict[str, List[Tuple[str, int, int, str]]] = defaultdict(list)
-    tx_cds_utr: Dict[str, List[Tuple[str, int, int, str]]] = defaultdict(list)
-    cleaned_lines: List[str] = ["##gff-version 3"]
-
+    cleaned_lines = ["##gff-version 3"]
     with _open_maybe_gz(gff_path) as fh:
-        for raw in fh:
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            cols = line.split("\t")
-            if len(cols) < 9:
-                continue
-            resolved = resolve_chrom(cols[0])
-            if resolved is None:
-                continue
-            cols[0] = resolved
-            ftype = cols[2].lower()
-            attrs = _parse_gff_attrs(cols[8])
-            if ftype in ("mrna", "transcript", "lnc_rna", "ncrna", "primary_transcript"):
-                tid = attrs.get("ID") or attrs.get("transcript_id")
-                raw_gid = attrs.get("Parent") or attrs.get("gene_id") or attrs.get("locus_tag") or tid
-                if tid and raw_gid:
-                    tx_to_gene[tid] = _normalize_plant_gene_id(raw_gid, attrs)
-            elif ftype in ("exon", "cds", "utr", "five_prime_utr", "three_prime_utr", "5'-utr", "3'-utr"):
-                parent = attrs.get("Parent") or attrs.get("transcript_id")
-                if not parent:
-                    continue
-                try:
-                    start = int(cols[3])
-                    end = int(cols[4])
-                except ValueError:
-                    continue
-                if end < start:
-                    start, end = end, start
-                strand = cols[6] if cols[6] in ("+", "-") else "+"
-                raw_gid = attrs.get("gene_id") or attrs.get("locus_tag")
-                target = tx_exons if ftype == "exon" else tx_cds_utr
-                for tid in parent.split(","):
-                    if tid not in tx_to_gene and raw_gid:
-                        tx_to_gene[tid] = _normalize_plant_gene_id(raw_gid, attrs)
-                    target[tid].append((resolved, start, end, strand))
-            cleaned_lines.append("\t".join(cols))
+        tx_to_gene, tx_exons, *_ = contract.parse_models(
+            fh, genome_seqs, _parse_gff_attrs, _normalize_plant_gene_id,
+            cleaned=cleaned_lines, audit=out_dir / "transcript_audit.tsv",
+        )
 
-    # Reconstruct merged exon intervals for exon-less Gmove/Genoscope GFF3s (CDS + UTR only, e.g., BnaOmics Darmor v10)
-    for tid, parts in tx_cds_utr.items():
-        if tid in tx_exons:
-            continue
-        by_chrom: Dict[Tuple[str, str], List[Tuple[int, int]]] = defaultdict(list)
-        for chrom, s, e, st in parts:
-            by_chrom[(chrom, st)].append((s, e))
-        merged: List[Tuple[str, int, int, str]] = []
-        for (chrom, st), ivs in by_chrom.items():
-            ivs.sort()
-            cur_s, cur_e = ivs[0]
-            for s, e in ivs[1:]:
-                if s <= cur_e + 1:
-                    if e > cur_e:
-                        cur_e = e
-                else:
-                    merged.append((chrom, cur_s, cur_e, st))
-                    cur_s, cur_e = s, e
-            merged.append((chrom, cur_s, cur_e, st))
-        merged.sort(key=lambda x: x[1])
-        tx_exons[tid] = merged
-        for idx_ex, (chrom, s, e, st) in enumerate(merged, start=1):
-            cleaned_lines.append(
-                f"{chrom}\tPhytoFlow\texon\t{s}\t{e}\t.\t{st}\t.\tID={tid}.exon{idx_ex};Parent={tid}"
-            )
-
-    # Determine longest transcript per gene
     gene_best_tx: Dict[str, Tuple[str, int]] = {}
     for tid, exons in tx_exons.items():
         gid = tx_to_gene.get(tid, tid)
@@ -513,10 +402,10 @@ def load_sample_sheet(path: Path) -> Tuple[List[SampleEntry], List[CheckItem]]:
         return [], checks
 
     text = path.read_text(encoding="utf-8-sig", errors="replace")
-    delim = "\t" if "\t" in text.splitlines()[0] else ","
+    delim = "\t" if "\t" in text.partition("\n")[0] else ","
     reader = csv.DictReader(text.splitlines(), delimiter=delim)
     headers = {h.strip().lower(): h for h in (reader.fieldnames or [])}
-    if "sample" not in headers or "condition" not in headers:
+    if "sample" not in headers or "condition" not in headers or len(headers) != len(reader.fieldnames or []):
         checks.append(
             CheckItem(
                 code="SAMPLE_SHEET_COLS",
@@ -535,7 +424,9 @@ def load_sample_sheet(path: Path) -> Tuple[List[SampleEntry], List[CheckItem]]:
     for row in reader:
         s = (row.get(headers["sample"]) or "").strip()
         c = (row.get(headers["condition"]) or "").strip()
-        if not s:
+        if not s or not c or None in row or None in row.values():
+            checks.append(CheckItem(code="INVALID_SAMPLE", severity="error", title="Invalid sample sheet row",
+                                    title_zh="分组表行格式错误", detail=f"Row {reader.line_num}"))
             continue
         if s in seen:
             checks.append(
@@ -597,7 +488,7 @@ def run_preflight(req: PreflightRequest) -> PreflightReport:
     detected_samples: List[SampleEntry] = []
     genome_stats: Dict[str, object] = {}
     gff_stats: Dict[str, object] = {}
-    recommended_engine = "salmon"
+    recommended_engine = "kallisto" if req.mode == "local" else "salmon"
 
     if req.input_type == "demo":
         checks.append(
@@ -614,14 +505,28 @@ def run_preflight(req: PreflightRequest) -> PreflightReport:
             summary="Demo dataset ready for one-click validation.",
             summary_zh="内置十字花科演示数据已就绪，可直接一键运行全流程。",
             checks=checks,
-            recommended_engine="salmon",
+            recommended_engine="demo_kmer" if req.mode == "local" else "salmon",
         )
+
+    if req.mode == "remote_ssh" and not req.upload_local_inputs:
+        return PreflightReport(ok=True, summary="Remote files will be checked on the server.",
+            summary_zh="尚未读取远端文件，任务将在服务器上校验输入。",
+            checks=[CheckItem(code="REMOTE_PATHS_DEFERRED", severity="warn", title="Remote validation pending",
+                              title_zh="等待远端检查", detail="Sample groups, file contents and library layout are pending validation.")],
+            recommended_engine="matrix_only" if req.input_type == "matrix" else "salmon")
 
     # 1. Sample sheet check (if provided)
     if req.sample_sheet:
         ss_samples, ss_checks = load_sample_sheet(Path(req.sample_sheet))
         checks.extend(ss_checks)
         detected_samples = ss_samples
+        if req.control_group or req.treatment_group:
+            try:
+                contract.validate_samples([s.sample for s in ss_samples], [s.condition for s in ss_samples],
+                                          req.control_group, req.treatment_group)
+            except ValueError as exc:
+                checks.append(CheckItem(code="INVALID_CONTRAST", severity="error", title="Invalid contrast",
+                                        title_zh="对比分组不匹配", detail=str(exc)))
 
     # 2. Matrix-only mode check
     if req.input_type == "matrix":
@@ -638,44 +543,18 @@ def run_preflight(req: PreflightRequest) -> PreflightReport:
                 )
             )
         else:
-            with mpath.open("r", encoding="utf-8-sig", errors="replace") as fh:
-                header = fh.readline().strip()
-                first_row = fh.readline().strip()
-            delim = "\t" if "\t" in header else ","
-            cols = [c.strip() for c in header.split(delim)]
-            if len(cols) < 3 or not first_row:
-                checks.append(
-                    CheckItem(
-                        code="MATRIX_FORMAT",
-                        severity="error",
-                        title="Malformed count matrix",
-                        title_zh="表达矩阵格式异常",
-                        detail=f"Header columns: {cols}",
-                    )
-                )
-            else:
-                checks.append(
-                    CheckItem(
-                        code="MATRIX_OK",
-                        severity="pass",
-                        title="Count matrix validated",
-                        title_zh="表达矩阵格式正常",
-                        detail=f"Detected {len(cols) - 1} sample columns ({', '.join(cols[1:7])}).",
-                    )
-                )
-                if detected_samples:
-                    matrix_sample_set = set(cols[1:])
-                    missing_in_matrix = [s.sample for s in detected_samples if s.sample not in matrix_sample_set]
-                    if missing_in_matrix:
-                        checks.append(
-                            CheckItem(
-                                code="SAMPLE_MATRIX_MISMATCH",
-                                severity="error",
-                                title="Sample sheet IDs missing in count matrix",
-                                title_zh="样本分组表与表达矩阵列名不匹配",
-                                detail=f"Missing columns: {missing_in_matrix}",
-                            )
-                        )
+            try:
+                names = [s.sample for s in detected_samples]
+                if not names:
+                    with mpath.open(encoding="utf-8-sig") as stream:
+                        line = stream.readline()
+                        names = next(csv.reader([line], delimiter="\t" if "\t" in line else ","))[1:]
+                cols, rows, _ = contract.read_counts(mpath, names)
+                checks.append(CheckItem(code="MATRIX_OK", severity="pass", title="Count matrix validated",
+                                        title_zh="计数矩阵校验通过", detail=f"{len(rows)} genes, {len(cols)} samples"))
+            except (ValueError, csv.Error, OSError, StopIteration) as exc:
+                checks.append(CheckItem(code="SAMPLE_MATRIX_MISMATCH" if "differ" in str(exc) else "MATRIX_FORMAT",
+                                        severity="error", title="Invalid matrix", title_zh="计数矩阵校验失败", detail=str(exc)))
     else:
         # 3. Raw FASTQ mode check
         if req.mode == "local" or (req.fastq_dir and Path(req.fastq_dir).exists()):
@@ -692,22 +571,22 @@ def run_preflight(req: PreflightRequest) -> PreflightReport:
                     )
                 )
             if fq_samples:
-                # Validate first sample header
-                ok_hdr, hdr_msg = validate_fastq_header(Path(fq_samples[0].fastq_1))
-                checks.append(
-                    CheckItem(
-                        code="FASTQ_INTEGRITY",
-                        severity="pass" if ok_hdr else "error",
-                        title="FASTQ header integrity check",
-                        title_zh="FASTQ 测序文件完整性校验",
-                        detail=f"Detected {len(fq_samples)} samples ({fq_samples[0].layout}). {hdr_msg}",
-                    )
-                )
+                if len({s.layout for s in fq_samples}) != 1:
+                    checks.append(CheckItem(code="MIXED_LAYOUT", severity="error", title="Mixed SE/PE libraries",
+                                            title_zh="单端和双端文库不能混用", detail="Use a single library layout."))
+                for s in fq_samples:
+                    ok_hdr, hdr_msg = validate_fastq_header(Path(s.fastq_1))
+                    if not ok_hdr:
+                        checks.append(CheckItem(code="FASTQ_INTEGRITY", severity="error", title="FASTQ header integrity",
+                                                title_zh="FASTQ 文件头异常", detail=f"{s.sample}: {hdr_msg}"))
                 # Screen PE samples for 3'-tag/UMI/BRB-seq protocol incompatibility
                 pe_samples = [s for s in fq_samples if s.layout == "PE" and s.fastq_1 and s.fastq_2]
                 flagged_3p: List[str] = []
-                for s in pe_samples[:3]:
+                for s in pe_samples:
                     proto = check_pe_library_protocol(Path(s.fastq_1), Path(s.fastq_2))
+                    if not proto["ok"] and not proto["suspicious_3prime"]:
+                        checks.append(CheckItem(code="FASTQ_INVALID", severity="error", title="Malformed paired FASTQ",
+                                                title_zh="双端 FASTQ 格式错误", detail=f"{s.sample}: {proto['reason']}"))
                     if proto["suspicious_3prime"]:
                         flagged_3p.append(f"{s.sample} ({proto['reason']})")
                 if flagged_3p:
@@ -725,14 +604,14 @@ def run_preflight(req: PreflightRequest) -> PreflightReport:
                             ),
                         )
                     )
-                elif pe_samples:
+                elif pe_samples and not any(c.code == "FASTQ_INVALID" for c in checks):
                     checks.append(
                         CheckItem(
                             code="PROTOCOL_PE_OK",
                             severity="pass",
                             title="Paired-end library symmetry check passed",
                             title_zh="双端文库读段对称性检查通过",
-                            detail=f"Screened {min(3, len(pe_samples))} PE sample(s); no 3'-UMI poly(T) mate asymmetry detected.",
+                            detail=f"Screened {len(pe_samples)} PE sample(s); no 3'-UMI poly(T) mate asymmetry detected.",
                         )
                     )
                 if not detected_samples:
@@ -759,10 +638,10 @@ def run_preflight(req: PreflightRequest) -> PreflightReport:
                             title="Large plant genome detected (>500 Mb)",
                             title_zh="检测到大型植物基因组 (>500 Mb)",
                             detail=f"Genome size is {size_mb} Mb; classical alignment (HISAT2/STAR) may exhaust laptop RAM.",
-                            suggestion="Switch to Remote SSH Mode (e.g. gls server) or use lightweight Salmon/Kallisto quantification.",
+                            suggestion="Switch to Remote SSH Mode or use lightweight Salmon/Kallisto quantification.",
                         )
                     )
-                    recommended_engine = "kallisto"
+                    recommended_engine = "kallisto" if req.mode == "local" else "salmon"
             elif req.mode == "local":
                 checks.append(
                     CheckItem(
@@ -883,7 +762,7 @@ def run_preflight(req: PreflightRequest) -> PreflightReport:
                                     ),
                                     suggestion=(
                                         "Check whether FASTA and GFF come from the same assembly release; "
-                                        "genes on missing contigs will be excluded during transcript/CDS extraction."
+                                        "transcript features on missing contigs will stop extraction."
                                     ),
                                 )
                             )
@@ -915,7 +794,7 @@ def run_preflight(req: PreflightRequest) -> PreflightReport:
                 severity="warn",
                 title="High thread count requested",
                 title_zh="请求线程数较高",
-                detail=f"Requested {req.threads} threads; shared servers (like gls) will cap this according to server profile.",
+                detail=f"Requested {req.threads} threads; shared servers will cap this according to server profile.",
             )
         )
 

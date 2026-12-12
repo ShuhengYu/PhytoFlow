@@ -23,46 +23,38 @@ deg_out <- args[9]
 enrich_out <- args[10]
 
 # Read counts matrix
-counts_df <- read.delim(counts_path, check.names = FALSE, stringsAsFactors = FALSE)
-gene_ids <- as.character(counts_df[[1]])
+counts_df <- read.delim(counts_path, check.names = FALSE, colClasses = "character",
+                        fill = FALSE, quote = "", na.strings = NULL, row.names = NULL)
+gene_ids <- trimws(counts_df[[1]])
+if (!length(gene_ids) || any(!nzchar(gene_ids)) || anyDuplicated(gene_ids)) stop("Invalid or duplicate gene ID")
 count_mat <- as.matrix(counts_df[, -1, drop = FALSE])
+if (anyDuplicated(colnames(count_mat)) || any(!nzchar(colnames(count_mat)))) stop("Invalid or duplicate sample column")
 rownames(count_mat) <- gene_ids
 storage.mode(count_mat) <- "numeric"
-if (any(is.na(count_mat)) || any(count_mat < 0)) {
-  stop("Count matrix contains NA or negative values.")
+if (any(!is.finite(count_mat)) || any(count_mat < 0) || any(count_mat != trunc(count_mat)) ||
+    any(count_mat > .Machine$integer.max) || any(colSums(count_mat) == 0)) {
+  stop("Expected finite nonnegative integer counts and nonempty libraries")
 }
-count_mat <- round(count_mat)
+if (!de_method %in% c("deseq2", "edger") || ctrl_group == trt_group ||
+    !is.finite(lfc_cut) || lfc_cut < 0 || !is.finite(padj_cut) || padj_cut <= 0 || padj_cut > 1) {
+  stop("Invalid analysis method, contrast or threshold")
+}
+options(digits = 17)
 
 # Read sample sheet (auto-detect comma vs tab)
 first_line <- readLines(sample_sheet_path, n = 1)
 sep_char <- if (grepl("\t", first_line)) "\t" else ","
-meta <- read.table(sample_sheet_path, header = TRUE, sep = sep_char, stringsAsFactors = FALSE, check.names = FALSE)
+meta <- read.table(sample_sheet_path, header = TRUE, sep = sep_char, colClasses = "character", na.strings = NULL, comment.char = "", check.names = FALSE)
 colnames(meta) <- tolower(trimws(colnames(meta)))
 if (!all(c("sample", "condition") %in% colnames(meta))) {
   stop("Sample sheet must contain 'sample' and 'condition' columns.")
 }
 meta$sample <- trimws(as.character(meta$sample))
 meta$condition <- trimws(as.character(meta$condition))
-meta <- meta[nzchar(meta$sample), , drop = FALSE]
-
-# Strict contrast check — NEVER silently switch misspelled group names
-avail_groups <- unique(meta$condition)
-if (!(ctrl_group %in% avail_groups && trt_group %in% avail_groups)) {
-  stop(sprintf(
-    "Requested contrast '%s' vs '%s' not found in sample sheet. Available groups: %s",
-    trt_group, ctrl_group, paste(avail_groups, collapse = ", ")
-  ))
-}
-keep_idx <- meta$condition %in% c(ctrl_group, trt_group)
-meta <- meta[keep_idx, , drop = FALSE]
-
-# Strict sample consistency check between sample sheet and count matrix
-missing_in_counts <- setdiff(meta$sample, colnames(count_mat))
-if (length(missing_in_counts) > 0) {
-  stop(sprintf(
-    "Sample sheet samples missing from count matrix: %s",
-    paste(missing_in_counts, collapse = ", ")
-  ))
+if (anyDuplicated(names(meta)) || anyDuplicated(meta$sample) || any(!nzchar(meta$sample)) ||
+    any(!nzchar(meta$condition)) || !setequal(meta$condition, c(ctrl_group, trt_group)) ||
+    !setequal(meta$sample, colnames(count_mat))) {
+  stop("Expected one unique sample per count column and exactly the two requested conditions")
 }
 count_mat <- count_mat[, meta$sample, drop = FALSE]
 meta$condition <- factor(meta$condition, levels = c(ctrl_group, trt_group))
@@ -81,10 +73,10 @@ if (n_ctrl < 2 || n_trt < 2) {
   lfc_desc <- log2((t_mean + 0.5) / (c_mean + 0.5))
   res_df <- data.frame(
     gene_id = rownames(count_mat),
-    baseMean = round(b_mean, 3),
-    control_mean = round(c_mean, 3),
-    treatment_mean = round(t_mean, 3),
-    log2FoldChange = round(lfc_desc, 4),
+    baseMean = b_mean,
+    control_mean = c_mean,
+    treatment_mean = t_mean,
+    log2FoldChange = lfc_desc,
     stat = NA_real_,
     pvalue = NA_real_,
     padj = NA_real_,
@@ -107,11 +99,11 @@ if (n_ctrl < 2 || n_trt < 2) {
   all_zero <- rowSums(count_mat[rownames(tab), , drop = FALSE]) == 0
   res_df <- data.frame(
     gene_id = rownames(tab),
-    baseMean = round(rowMeans(norm_cpm[rownames(tab), , drop = FALSE]), 3),
-    control_mean = round(rowMeans(norm_cpm[rownames(tab), meta$condition == ctrl_group, drop = FALSE]), 3),
-    treatment_mean = round(rowMeans(norm_cpm[rownames(tab), meta$condition == trt_group, drop = FALSE]), 3),
-    log2FoldChange = ifelse(all_zero, NA_real_, round(tab$logFC, 4)),
-    stat = ifelse(all_zero, NA_real_, round(tab$F, 4)),
+    baseMean = rowMeans(norm_cpm[rownames(tab), , drop = FALSE]),
+    control_mean = rowMeans(norm_cpm[rownames(tab), meta$condition == ctrl_group, drop = FALSE]),
+    treatment_mean = rowMeans(norm_cpm[rownames(tab), meta$condition == trt_group, drop = FALSE]),
+    log2FoldChange = ifelse(all_zero, NA_real_, tab$logFC),
+    stat = ifelse(all_zero, NA_real_, tab$F),
     pvalue = ifelse(all_zero, NA_real_, tab$PValue),
     padj = ifelse(all_zero, NA_real_, tab$FDR),
     de_status = ifelse(all_zero, "all_zero", "ok"),
@@ -123,20 +115,7 @@ if (n_ctrl < 2 || n_trt < 2) {
   }
   suppressPackageStartupMessages(library(DESeq2))
   dds <- DESeqDataSetFromMatrix(countData = count_mat, colData = meta, design = ~ condition)
-  # Only allow gene-wise dispersion fallback on tiny synthetic demo genomes (< 200 genes)
-  if (nrow(count_mat) < 200) {
-    dds <- tryCatch(
-      DESeq(dds, quiet = TRUE),
-      error = function(e) {
-        dds2 <- estimateSizeFactors(dds)
-        dds2 <- estimateDispersionsGeneEst(dds2)
-        dispersions(dds2) <- mcols(dds2)$dispGeneEst
-        nbinomWaldTest(dds2)
-      }
-    )
-  } else {
-    dds <- DESeq(dds, quiet = TRUE)
-  }
+  dds <- DESeq(dds, quiet = TRUE)
   res <- results(dds, contrast = c("condition", trt_group, ctrl_group), alpha = padj_cut)
   norm_cnt <- counts(dds, normalized = TRUE)
   all_zero <- rowSums(count_mat[rownames(res), , drop = FALSE]) == 0
@@ -148,11 +127,11 @@ if (n_ctrl < 2 || n_trt < 2) {
   # Strictly preserve NA values from DESeq2 (no synthetic p=1 or BH backfill!)
   res_df <- data.frame(
     gene_id = rownames(res),
-    baseMean = round(res$baseMean, 3),
-    control_mean = round(rowMeans(norm_cnt[rownames(res), meta$condition == ctrl_group, drop = FALSE]), 3),
-    treatment_mean = round(rowMeans(norm_cnt[rownames(res), meta$condition == trt_group, drop = FALSE]), 3),
-    log2FoldChange = ifelse(is.na(res$log2FoldChange), NA_real_, round(res$log2FoldChange, 4)),
-    stat = ifelse(is.na(res$stat), NA_real_, round(res$stat, 4)),
+    baseMean = res$baseMean,
+    control_mean = rowMeans(norm_cnt[rownames(res), meta$condition == ctrl_group, drop = FALSE]),
+    treatment_mean = rowMeans(norm_cnt[rownames(res), meta$condition == trt_group, drop = FALSE]),
+    log2FoldChange = ifelse(is.na(res$log2FoldChange), NA_real_, res$log2FoldChange),
+    stat = ifelse(is.na(res$stat), NA_real_, res$stat),
     pvalue = res$pvalue,
     padj = res$padj,
     de_status = st_label,
@@ -162,6 +141,7 @@ if (n_ctrl < 2 || n_trt < 2) {
   stop(sprintf("Unsupported de_method '%s'. Supported R methods: 'deseq2', 'edger'.", de_method))
 }
 
+res_df$mean_unit <- if (n_ctrl < 2 || n_trt < 2) "CPM" else if (de_method == "edger") "TMM_CPM" else "DESeq2_normalized_count"
 res_df <- res_df[order(res_df$padj, res_df$pvalue, na.last = TRUE), , drop = FALSE]
 write.table(res_df, file = deg_out, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
 
@@ -174,21 +154,26 @@ enrich_cols <- c(
 enrich_df <- as.data.frame(matrix(ncol = length(enrich_cols), nrow = 0))
 colnames(enrich_df) <- enrich_cols
 
-valid_sig <- !is.na(res_df$padj) & !is.na(res_df$log2FoldChange) & (res_df$padj < padj_cut) & (abs(res_df$log2FoldChange) >= lfc_cut)
+tested <- res_df$de_status == "ok" & is.finite(res_df$padj) & is.finite(res_df$log2FoldChange)
+valid_sig <- tested & res_df$padj < padj_cut & abs(res_df$log2FoldChange) >= lfc_cut & res_df$log2FoldChange != 0
 deg_genes <- res_df$gene_id[valid_sig]
-bg_genes <- res_df$gene_id
-
-if (annot_path != "NONE" && file.exists(annot_path) && length(deg_genes) > 0) {
+bg_genes <- res_df$gene_id[tested]
+all_df <- enrich_df
+if (annot_path != "NONE") {
+  if (!file.exists(annot_path)) stop("Missing requested annotation table")
   a_first <- readLines(annot_path, n = 1)
   a_sep <- if (grepl("\t", a_first)) "\t" else ","
-  annot <- read.table(annot_path, header = TRUE, sep = a_sep, quote = "", comment.char = "", stringsAsFactors = FALSE)
-  if (ncol(annot) >= 3) {
-    colnames(annot)[1:3] <- c("gene_id", "term_id", "term_name")
-    if (ncol(annot) >= 4) {
-      colnames(annot)[4] <- "ontology"
-    } else {
-      annot$ontology <- ifelse(grepl("^(ko|map)", annot$term_id, ignore.case = TRUE), "KEGG", "GO")
-    }
+  annot <- read.table(annot_path, header = TRUE, sep = a_sep, quote = "", comment.char = "",
+                      colClasses = "character", na.strings = NULL, check.names = FALSE)
+  if (!ncol(annot) %in% 3:4 || !identical(names(annot)[1:3], c("gene_id", "term_id", "term_name")) ||
+      (ncol(annot) == 4 && names(annot)[4] != "ontology")) {
+    stop("Expected gene_id, term_id, term_name and optional ontology columns")
+  }
+  if (ncol(annot) == 3) annot$ontology <- ifelse(grepl("^(ko|map)", annot$term_id, ignore.case = TRUE), "KEGG", "GO")
+  annot[] <- lapply(annot, trimws)
+  if (any(!nzchar(as.matrix(annot))) || anyDuplicated(unique(annot[, -1])$term_id)) stop("Missing annotation or conflicting term metadata")
+  if (!any(annot$gene_id %in% gene_ids)) stop("No annotation gene IDs match the matrix")
+  if (length(bg_genes)) {
     annot <- annot[annot$gene_id %in% bg_genes, , drop = FALSE]
     annot <- unique(annot[, c("gene_id", "term_id", "term_name", "ontology")])
     root_terms <- c("GO:0008150", "GO:0003674", "GO:0005575")
@@ -223,9 +208,9 @@ if (annot_path != "NONE" && file.exists(annot_path) && length(deg_genes) > 0) {
         bg_count = K,
         M = M,
         N = N,
-        expected = round(exp_n, 4),
-        fold_enrichment = round(fe, 4),
-        rich_factor = round(k / max(1, K), 4),
+        expected = exp_n,
+        fold_enrichment = fe,
+        rich_factor = k / max(1, K),
         eligible_terms_tested = 0L,
         pvalue = pv,
         padj = 1.0,
@@ -245,5 +230,6 @@ if (annot_path != "NONE" && file.exists(annot_path) && length(deg_genes) > 0) {
   }
 }
 
+write.table(all_df, paste0(enrich_out, ".all.tsv"), sep = "\t", quote = FALSE, row.names = FALSE, na = "")
 write.table(enrich_df, file = enrich_out, sep = "\t", quote = FALSE, row.names = FALSE, na = "")
-cat(sprintf("PhytoFlow R completed: %d genes tested, %d DEGs, %d hit enriched terms.\n", nrow(res_df), length(deg_genes), nrow(enrich_df)))
+cat(sprintf("PhytoFlow R completed: %d genes tested, %d DEGs, %d hit enriched terms.\n", length(bg_genes), length(deg_genes), nrow(enrich_df)))

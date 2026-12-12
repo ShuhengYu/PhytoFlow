@@ -1,6 +1,18 @@
 # PhytoFlow Technical Pipeline Specification (`PIPELINE.md`)
 
-This document defines the exact end-to-end scientific workflows, data contracts, statistical methods, shared-server guardrails, and reproducibility standards implemented across PhytoFlow.
+## Version 0.5.1
+
+The [current usage guide](README.md) and [validation record](docs/review_v0.5.1/VALIDATION_zh.md) describe the supported combinations. Existing results retain their original methods.
+
+- All four execution paths use the shared transcript reader. Explicit, inferred and CDS-only structures are distinguished in `transcript_audit.tsv`. Incomplete explicit coverage and incompatible contigs or strands stop extraction.
+- Local RNA analysis uses a Python moderated t test. Remote RNA analysis uses R. Each sample must belong to one of exactly two declared groups. All paired libraries undergo prefix screening. Matrix input must be integer gene counts with matching sample names.
+- Salmon gene counts use the sum of gene TPM scaled to the estimated fragment library size. Preserve missing adjusted P values. For over-representation, take the population of genes with finite adjusted P and effect and include zero-hit terms in BH correction. The full term table is `enrichment_results.tsv.all.tsv` when tests are available.
+- Replots use the original annotation snapshot and fixed statistical fit. Each report goes in a separate subdirectory. A linked family job reads the selected thresholds. Use physical distance labels for candidate pairs and review the alignment before interpreting ratios.
+- Verify a host before adding it. New workers write `transfer_manifest.json`. Downloaded files must match the transfer record before replacing the local results. Reconnect monitors an existing job. A new submission always has a new work directory.
+
+## Historical workflow outline
+
+The following outline predates 0.5.1 and describes the original components. Use the versioned rules above for current analyses.
 
 ---
 
@@ -26,7 +38,7 @@ User Inputs (Raw FASTQ / Matrix + Genome FASTA + GFF3 + Sample Sheet + Optional 
               ├─ Shared-server load guardrail: threads = min(req, max_threads, 4 if load>=ratio*cores)
               ├─ LF-normalized script & JSON staging + detached `setsid nohup` execution
               ├─ Step 1: fastp QC & adapter trimming (per-sample resumable .done checkpoints)
-              ├─ Step 2a (Salmon): salmon index + salmon quant --validateMappings -> tx2gene sum
+              ├─ Step 2a (Salmon): salmon index + salmon quant --validateMappings -> gene TPM -> library scaling
               ├─ Step 2b (HISAT2): hisat2-build + hisat2 | samtools sort (zero SAM on disk) + featureCounts
               ├─ Step 3: Rscript run_deseq2_enrich.R (DESeq2 or edgeR + exact phyper GO/KEGG + BH FDR)
               └─ Pull compact results/ back to local desktop workspace

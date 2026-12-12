@@ -26,6 +26,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from phytoflow.core.de_table import read_de_table, read_gene_table
 from phytoflow.core.gene_family import PLANT_CIS_LIBRARY
 from phytoflow.core.mpl_lock import MPL_RENDER_LOCK
 
@@ -377,7 +378,7 @@ def plot_cis_elements_heatmap(
     ax.set_xticklabels(elem_order, rotation=40, ha="right", fontsize=8.5)
     ax.set_yticks(range(len(ylabels)))
     ax.set_yticklabels(ylabels, fontsize=max(5.5, min(8.0, 210 / max(len(keep), 20))))
-    ax.set_title("Offline 2000 bp Promoter Cis-Regulatory Elements (Hormone / Stress / Defense / Light)", fontsize=11.5, fontweight="bold", pad=12)
+    ax.set_title("Offline Promoter Cis-Regulatory Elements (Hormone / Stress / Defense / Light)", fontsize=11.5, fontweight="bold", pad=12)
     cbar = fig.colorbar(im, ax=ax, shrink=0.55)
     cbar.set_label("Element Count per Promoter", fontsize=9)
     return _save_fig(fig, out_base)
@@ -413,6 +414,7 @@ def plot_kaks_selection(kaks_df: pd.DataFrame, out_base: Path) -> Dict[str, str]
     colors = {
         "Tandem": "#DC2626",
         "Proximal": "#F59E0B",
+        "Dispersed": "#0F766E",
         "Dispersed / WGD-candidate": "#0F766E",
         "WGD/Segmental": "#0F766E",
     }
@@ -463,8 +465,8 @@ def plot_linked_expression_heatmap(
         ax.axis("off")
         return _save_fig(fig, out_base), {"linked": False}
 
-    tpm_df = pd.read_csv(tpm_path, sep="\t").set_index("gene_id")
-    deg_df = pd.read_csv(deg_path, sep="\t").set_index("gene_id") if (deg_path and deg_path.exists()) else pd.DataFrame()
+    tpm_df = read_gene_table(tpm_path).set_index("gene_id")
+    deg_df = read_de_table(deg_path).set_index("gene_id") if (deg_path and deg_path.exists()) else pd.DataFrame()
     name_map = dict(zip(members_df["gene_id"], members_df["family_name"]))
 
     matched = [g for g in ordered_ids if g in tpm_df.index]
@@ -472,14 +474,20 @@ def plot_linked_expression_heatmap(
         fig, ax = plt.subplots(figsize=(7, 3.8))
         ax.text(0.5, 0.5, "Zero gene ID overlap between Gene Family and linked RNA-seq matrix.", ha="center", va="center")
         ax.axis("off")
-        return _save_fig(fig, out_base), {"linked": True, "matched_genes": 0}
+        return _save_fig(fig, out_base), {"linked": False, "matched_genes": 0, "unmatched_genes": len(ordered_ids)}
 
     sample_cols = sorted(tpm_df.columns.tolist(), key=lambda s: (sample_groups.get(s, ""), s))
     sub = tpm_df.loc[matched, sample_cols].astype(float)
     # Keep expressed members (sum TPM > 0) for crisp Z-score visualization
-    expressed = sub[sub.sum(axis=1) > 0]
-    if expressed.empty:
-        expressed = sub
+    params = {}
+    if deg_path:
+        record = deg_path.parent / "reproducibility_bundle.json"
+        if record.exists():
+            params = json.loads(record.read_text(encoding="utf-8")).get("parameters") or {}
+    cutoff = float(params.get("log2fc_threshold", 1.0))
+    alpha = float(params.get("padj_threshold", 0.05))
+    expressed = sub
+    untested_n = len(sub)
     log_mat = np.log2(expressed + 1.0)
     z = log_mat.sub(log_mat.mean(axis=1), axis=0).div(log_mat.std(axis=1).replace(0, 1.0), axis=0).clip(-2.5, 2.5)
 
@@ -511,8 +519,8 @@ def plot_linked_expression_heatmap(
             if g in deg_df.index:
                 raw_lfc = pd.to_numeric(deg_df.loc[g, "log2FoldChange"], errors="coerce")
                 raw_padj = pd.to_numeric(deg_df.loc[g, "padj"], errors="coerce")
-                has_stat = pd.notna(raw_lfc) and pd.notna(raw_padj)
-                lfc = float(raw_lfc) if pd.notna(raw_lfc) else 0.0
+                has_stat = np.isfinite(raw_lfc) and np.isfinite(raw_padj)
+                lfc = float(raw_lfc) if np.isfinite(raw_lfc) else 0.0
                 padj = float(raw_padj) if pd.notna(raw_padj) else float("nan")
             else:
                 has_stat = False
@@ -523,8 +531,8 @@ def plot_linked_expression_heatmap(
                 bar_cols.append("#E2E8F0")
                 stars.append("NA")
                 continue
-            is_up = padj < 0.05 and lfc >= 1.0
-            is_dn = padj < 0.05 and lfc <= -1.0
+            is_up = padj < alpha and lfc > 0 and lfc >= cutoff
+            is_dn = padj < alpha and lfc < 0 and lfc <= -cutoff
             if is_up:
                 sig_up += 1
                 bar_cols.append("#E64B35")
@@ -541,8 +549,8 @@ def plot_linked_expression_heatmap(
         ys = np.arange(len(z.index))
         ax_fc.barh(ys, lfcs, color=bar_cols, height=0.72, edgecolor="none")
         ax_fc.axvline(0, color="#334155", lw=0.8)
-        ax_fc.axvline(1.0, color="#94A3B8", lw=0.6, ls="--")
-        ax_fc.axvline(-1.0, color="#94A3B8", lw=0.6, ls="--")
+        ax_fc.axvline(cutoff, color="#94A3B8", lw=0.6, ls="--")
+        ax_fc.axvline(-cutoff, color="#94A3B8", lw=0.6, ls="--")
         max_abs = max(2.5, max((abs(v) for v in lfcs), default=2.0) * 1.2)
         ax_fc.set_xlim(-max_abs, max_abs)
         for y, lfc, st in zip(ys, lfcs, stars):
@@ -557,7 +565,11 @@ def plot_linked_expression_heatmap(
     return _save_fig(fig, out_base), {
         "linked": True,
         "matched_genes": len(matched),
-        "expressed_genes": len(z),
+        "expressed_genes": int((sub.sum(axis=1) > 0).sum()),
+        "all_zero_genes": int((sub.sum(axis=1) == 0).sum()),
+        "unmatched_genes": len(ordered_ids) - len(matched),
+        "untested_genes": untested_n,
+        "log2fc_threshold": cutoff, "padj_threshold": alpha,
         "family_deg_up": sig_up,
         "family_deg_down": sig_down,
         "top_family_degs": top_degs[:15],
@@ -584,7 +596,7 @@ def build_gene_family_report(
     plots_dir = results_dir / "plots"
     plots_dir.mkdir(parents=True, exist_ok=True)
 
-    members_df = pd.read_csv(results_dir / "family_members.tsv", sep="\t")
+    members_df = read_gene_table(results_dir / "family_members.tsv")
     phys_df = pd.read_csv(results_dir / "physicochemical_table.tsv", sep="\t")
     kaks_path = results_dir / "kaks_pairs.tsv"
     kaks_df = pd.read_csv(kaks_path, sep="\t") if kaks_path.exists() else pd.DataFrame()
@@ -594,6 +606,10 @@ def build_gene_family_report(
     repro_path = results_dir / "reproducibility_bundle.json"
     repro_bundle = json.loads(repro_path.read_text(encoding="utf-8")) if repro_path.exists() else {}
 
+    structures = list(meta_bundle.get("structures", {}).values())
+    incomplete = sum(s.get("exon_source") in (None, "unknown", "cds_only", "utr_only") for s in structures)
+    conflicts = sum(bool(s.get("metadata_conflicts")) for s in structures)
+    inferred = sum(s.get("exon_source") == "cds_utr_union" for s in structures)
     with MPL_RENDER_LOCK:
         f1, ordered_ids = plot_four_in_one_structure(
             newick_str=nwk_str,
@@ -694,6 +710,8 @@ def build_gene_family_report(
 
     <div class="card">
       <h2>1. 进化树-结构域-Motif-基因结构四合一联图 / 4-in-1 Integrated Family Figure</h2>
+      <p>CDS / UTR union inferred for {inferred} models. Incomplete or unknown boundaries for {incomplete}.
+      Source metadata conflicts for {conflicts}. Inspect structure_metadata.json before interpreting exon structure.</p>
       <img class="fig" src="{_img_uri(f1['png'])}" alt="4-in-1 Structure" />
     </div>
 
@@ -703,18 +721,21 @@ def build_gene_family_report(
     </div>
 
     <div class="card">
-      <h2>3. 上游 2000 bp 启动子离线顺式作用元件热图 / Offline Plant Cis-Element Analysis</h2>
+      <h2>3. 上游启动子离线顺式作用元件热图 / Offline Plant Cis-Element Analysis</h2>
       <img class="fig" src="{_img_uri(f3['png'])}" alt="Cis Elements" />
     </div>
 
     <div class="card">
-      <h2>4. 距离分类复制模式与 Ka/Ks 进化选择压力 / Distance-Based Duplication Mode &amp; Ka/Ks Selection</h2>
-      <p style="font-size:12px;color:#475569;margin-top:-6px;">Note: Paralog pairs are classified conservatively by physical distance (Tandem &le;200 kb, Proximal 200 kb&ndash;1 Mb, Dispersed/WGD-candidate otherwise). Collinear synteny confirmation (e.g. MCScanX/WGDI) is recommended before asserting true WGD blocks; saturated/Ks=0 pairs are marked Undetermined.</p>
+      <h2>4. 距离分类复制模式与 Ka/Ks 描述统计 / Distance Classes &amp; Descriptive Ka/Ks</h2>
+      <p style="font-size:12px;color:#475569;margin-top:-6px;">Note: Paralog pairs are classified conservatively by physical distance (Tandem &le;200 kb, Proximal 200 kb&ndash;1 Mb, Dispersed otherwise). Collinear synteny confirmation (e.g. MCScanX/WGDI) is recommended before asserting true WGD blocks; saturated/Ks=0 pairs are marked Undetermined.</p>
       <img class="fig" src="{_img_uri(f4['png'])}" alt="KaKs Plot" />
     </div>
 
     <div class="card">
       <h2>5. 原生转录组联动表达热图 / Linked RNA-seq Expression Heatmap</h2>
+      <p>Matched {expr_stats.get('matched_genes', 0)}, unmatched {expr_stats.get('unmatched_genes', 0)},
+      all zero {expr_stats.get('all_zero_genes', 0)}, without finite statistics {expr_stats.get('untested_genes', 0)}.
+      Cutoffs for absolute log2FC and adjusted P are {expr_stats.get('log2fc_threshold', 'NA')} and {expr_stats.get('padj_threshold', 'NA')}.</p>
       <img class="fig" src="{_img_uri(f5['png'])}" alt="Linked Expression" />
     </div>
 
@@ -758,10 +779,12 @@ def build_gene_family_report(
             "chromosomes": int(members_df["chrom"].nunique()),
             "tandem_pairs": tandem_n,
             "proximal_pairs": proximal_n,
-            "dispersed_wgd_candidate_pairs": dispersed_n,
+            "dispersed_pairs": dispersed_n,
             "valid_kaks_pairs": int(len(valid_kaks_series)),
             "undetermined_kaks_pairs": undetermined_kaks_n,
             "median_kaks": round(float(valid_kaks_series.median()), 4) if not valid_kaks_series.empty else None,
+            "linkage": {k:v for k,v in expr_stats.items() if k != "top_family_degs"},
+            "structure_conflicts": conflicts, "structure_inferred": inferred, "structure_incomplete": incomplete,
             "family_deg_up": int(expr_stats.get("family_deg_up", 0)),
             "family_deg_down": int(expr_stats.get("family_deg_down", 0)),
         },

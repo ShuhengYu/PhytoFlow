@@ -2,6 +2,17 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v0.5.1] — 2026-12-12
+
+This release supersedes the scientific interpretation and numerical summaries below for v0.5.0. Existing jobs are preserved. Rerun RNA analyses to apply the new count definition and enrichment background.
+
+- Corrected PRJNA682529 to the line 2205 NaHCO3 time course. Refit nine archived analyses. The primary Salmon input now uses scaled TPM. The four summed-estimate fits remain sensitivity analyses.
+- Removed pre-selection rounding and cross-unit expression filters in manuscript comparisons. Limited primary over-representation to tested genes and retained the full eligible term table.
+- Enforced sample and count matching, paired library checks and mode-specific method validation. Shared the transcript interval parser across RNA and protein workflows.
+- Added original annotation snapshots, versioned replots and threshold-aware family links. Repaired adjusted-P column inference.
+- Added strict SSH host verification, staged downloads with result checksums, reconnect controls, disk-backed uploads and explicit library path remapping. New installations have no laboratory server profile.
+- Rebuilt manuscript tables and figures from a frozen snapshot. Word and LaTeX now share the Markdown source. See [v0.5.1 verification](docs/review_v0.5.1/VALIDATION_zh.md).
+
 ## [v0.5.0] — 2026-12-12
 
 ### Added

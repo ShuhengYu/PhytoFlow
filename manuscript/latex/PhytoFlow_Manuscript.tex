@@ -1,173 +1,201 @@
-% PhytoFlow v0.5.0 Manuscript — Standard Journal LaTeX Template (Plant Methods / Bioinformatics)
 \documentclass[11pt,a4paper]{article}
-
-\usepackage[margin=2.2cm]{geometry}
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{mathptmx}
-\usepackage{amsmath,amssymb}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{tabularx}
-\usepackage{array}
-\usepackage{xcolor}
-\usepackage{authblk}
-\usepackage{lineno}
-\usepackage{microtype}
-\usepackage[round,authoryear]{natbib}
-\usepackage[colorlinks=true,linkcolor=teal,citecolor=teal,urlcolor=blue]{hyperref}
-
-\definecolor{accent}{HTML}{064E3B}
-
-\title{\textbf{\color{accent}PhytoFlow: A Cross-Platform Desktop Workbench Unifying One-Click Plant Transcriptomics, Gene Family Analysis, and Offline Publication Plotting}}
-
-\author[1]{Shuheng Yu}
-\author[1,*]{Xiaoming Song}
-\affil[1]{College of Life Sciences, North China University of Science and Technology, Tangshan 063210, Hebei, China}
-\affil[*]{Corresponding author: Xiaoming Song (\texttt{corresponding\_email@ncst.edu.cn}); First author: Shuheng Yu (\texttt{first\_author\_email@ncst.edu.cn})}
-\date{}
-
+\usepackage[margin=24mm]{geometry}
+\usepackage{graphicx,booktabs,tabularx,array,url}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
 \begin{document}
-\maketitle
+\section*{PhytoFlow for plant RNA sequencing and gene family analysis on desktops and remote Linux systems}
+Shuheng Yu and Xiaoming Song
 
-\begin{abstract}
-\noindent\textbf{Background:} Wet-lab plant biologists routinely pair RNA-seq differential expression with transcription factor gene family characterization, yet existing tools force trade-offs between CLI container pipelines (\texttt{nf-core/rnaseq}, Snakemake) requiring root/Docker and modular desktop or web portals (TBtools-II, Galaxy, PlantCARE, OmicShare) requiring manual table handoffs or cloud uploads. Plant genomes also expose exon-less Gmove GFF3 files, unflagged 3$'$-UMI paired-end libraries, and gigabase-scale allopolyploid crop assemblies.
+College of Life Sciences, North China University of Science and Technology, Tangshan 063210, Hebei, China
 
-\medskip
-\noindent\textbf{Results:} We present \textbf{PhytoFlow (v0.5.0)}, an MIT-licensed, cross-platform desktop workbench built around a zero-root, zero-Docker hybrid local--remote architecture. PhytoFlow integrates: (i) a Plant Pre-flight Validator featuring 3$'$-UMI PE protocol detection (\texttt{PROTOCOL\_3PRIME\_MISMATCH}), cross-portal ID normalization, and automatic Gmove \texttt{CDS+UTR} exon reconstruction; (ii) dual-engine Plant RNA-seq (\texttt{Salmon} and \texttt{HISAT2+featureCounts} $\rightarrow$ \texttt{DESeq2}/\texttt{edgeR} + full-universe BH non-model GO/KEGG, plus a remote Matrix route); (iii) a 7-stage Plant Gene Family module with stop-codon-corrected Nei--Gojobori Eq.~1 $K_a/K_s$, physical cis-element deduplication, and native RNA-seq linkage; and (iv) a 100\%-offline 24-tool \textbf{BioChart Gallery}. Across 19.39~GB allotetraploid \textit{Brassica napus} Darmor-bzh v10 (\texttt{PRJNA682529}, 108,190 reconstructed Gmove loci), \texttt{Salmon} vs.\ \texttt{HISAT2+fC} agreed at $r=0.9823$ ($\rho=0.9820$, 14,919 shared DEGs, 0 sign flips), \texttt{DESeq2} vs.\ \texttt{edgeR} reached $r=0.99996$ (99.56\% overlap, 0 flips), and linked \texttt{BnaWRKY} (291 members, 2.6~min) revealed 86 cold-responsive WRKYs (74 Up / 12 Down) with balanced A/C subgenome activation. On \textit{A. thaliana} \texttt{PRJNA1222333 / GSE289280}, the PE guard intercepted 3$'$-UMI reads in 10.0~s, and remote Matrix analysis across all 10 WT UMI matrices recovered 8/8 canonical markers (including \texttt{WRKY53} and \texttt{WRKY6}; \texttt{DESeq2} vs.\ \texttt{edgeR} $r=0.9898$, 0 flips; linked \texttt{AtWRKY} 37 Up / 1 Dn, \texttt{AtNAC} 44 Up / 9 Dn). Diploid \textit{B. rapa} (\texttt{PRJDB14827}, 1.05~GB PE) confirmed $r=0.9661$ / $0.9997$ (0 flips), and the full 7-stage production M2 worker passed 5/5 public portals in 75.0--135.3~s. Third-party benchmarks confirmed BioPython \texttt{ProtParam} ($r=1.0000$), \texttt{KaKs\_Calculator 2.0 -m NG} (127/127 exact \texttt{Sd}/\texttt{Nd}, $K_a/K_s$ $r=0.9989$), 3-way Bioconductor + exact full-universe \texttt{fisher.test}/BH GO ($\max|\Delta\log_{10}p|=4.26\times 10^{-14}$), and BioPython cis-scanning (3,720/3,720 = 100\%).
+Corresponding author Xiaoming Song
 
-\medskip
-\noindent\textbf{Availability:} MIT License at \url{https://github.com/ShuhengYu/PhytoFlow} with 4-platform standalone CI builds (Windows x64, macOS arm64/x86\_64, Linux x64) and 69/69 \texttt{pytest} checks.
-\end{abstract}
+\subsection*{Abstract}
+\subsubsection*{Background}
+Plant researchers often use different programs for transcript quantification, gene family identification and visualization. The same locus can acquire different identifiers and exon boundaries across these steps. A family heatmap can then omit genes for technical reasons that are difficult to distinguish from a lack of expression.
 
-\section{Introduction}
-Transcriptome profiling and genome-wide gene family characterization underpin contemporary plant functional genomics and crop improvement. Despite mature algorithms (\texttt{fastp}, \texttt{Salmon}, \texttt{HISAT2}, \texttt{featureCounts}, \texttt{DESeq2}, \texttt{edgeR}, \texttt{HMMER3}, \texttt{MAFFT}, \texttt{FastTree}), bridging raw crop sequencing archives to reproducible publication figures remains fragmented across CLI container engines (\texttt{nf-core/rnaseq} \citep{ewels2020nfcore}, Snakemake \citep{molder2021snakemake}), modular desktop toolkits (TBtools/TBtools-II \citep{chen2020tbtools,chen2023tbtools2}) relying on web portals such as PlantCARE \citep{lescot2002plantcare}, and cloud portals (Galaxy \citep{galaxy2024}, iDEP \citep{ge2018idep}) (Table~\ref{tab:comparison}). Real plant archives further expose exon-less Genoscope/Gmove GFF3 files (\textit{B. napus} Darmor-bzh v10), unflagged 3$'$-UMI paired-end libraries (\texttt{PRJNA1222333}, \texttt{PRJNA1263448}), and $\sim$1~Gb allopolyploid genomes. We developed \textbf{PhytoFlow (v0.5.0)} to unify double-click desktop ergonomics, offline publication plotting, and zero-root remote Linux automation.
+\subsubsection*{Results}
+We developed PhytoFlow, a desktop application that links gene-level differential expression to protein family candidates and records how transcript boundaries were obtained. We evaluated version 0.5.1 using two paired-end Brassica datasets and a published Arabidopsis count matrix. In Brassica napus, 13,482 genes met the differential expression criteria with both Salmon and HISAT2 plus featureCounts. The Jaccard index was 0.7133 in B. napus and 0.4033 in B. rapa. In B. rapa, DESeq2 and edgeR effect sizes were highly correlated on the same Salmon input, yet only 116 genes met both sets of criteria. In Arabidopsis, restricting the enrichment background to genes with valid statistics reduced the number of significant Gene Ontology terms from 615 to 117. Of 291 B. napus WRKY candidates, 186 had inferred exon boundaries incorporating untranslated regions and 105 had coding sequence evidence alone.
 
-\begin{table*}[t]
-\centering
-\caption{Feature comparison of PhytoFlow (v0.5.0) against widely used bioinformatics platforms.}
-\label{tab:comparison}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\textwidth}{X c c c c c c}
-\toprule
-\textbf{Capability} & \textbf{PhytoFlow} & \textbf{TBtools-II} & \textbf{nf-core} & \textbf{Galaxy} & \textbf{iDEP} & \textbf{CLI+R} \\
+\subsubsection*{Conclusions}
+The examples show how quantification, eligibility for testing and annotation completeness affect interpretation of family-level expression. PhytoFlow exposes these choices through input checks, linked reports and downloadable tables. Agreement between pipelines measures sensitivity to analysis choices. Ground truth for individual loci remains unknown.
+
+Keywords --- Brassica, RNA sequencing, gene families, enrichment, plant genome annotation, reproducibility
+
+\subsection*{Background}
+A plant gene family study involves several decisions before biological interpretation. The analyst must choose a reference, link transcripts to genes, select a protein model per locus and decide which expression measurements support statistical comparisons. In an allopolyploid crop, related sequences may also compete for short reads. Successful import into a plotting tool gives little information about these decisions.
+
+TBtools and TBtools-II support interactive analysis of biological datasets [1, 2]. Galaxy, nf-core and Snakemake provide environments or conventions for reproducible workflows [6, 7, 14]. iDEP integrates analysis and interpretation of expression data [8]. We focus on a narrower question. Can the analyst trace an expression call and a family structure back to the same reference locus, see which genes were eligible for each comparison and repeat the analysis with different thresholds?
+
+PhytoFlow separates computationally intensive Linux jobs from local visualization. A shared annotation reader supplies transcript intervals to the RNA and protein workflows. We evaluated the consequences of these design choices with real plant annotations, count matrices and paired-end data. We did not measure comparative usability or throughput against other applications.
+
+\subsection*{Implementation}
+\subsubsection*{Execution modes and provenance}
+A Python service connects a desktop webview or browser to a job manager. The two analysis modules run locally or stage a configuration and worker scripts through OpenSSH. Job directories contain tables, figures, an HTML report and a machine-readable record of parameters and commands. An offline gallery provides 24 chart types. Users can reuse input data and figure settings without uploading tables to a plotting service.
+
+\subsubsection*{Table 1. Supported analysis routes in PhytoFlow 0.5.1}
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-12pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.18962\linewidth}>{\raggedright\arraybackslash}p{0.30938\linewidth}>{\raggedright\arraybackslash}p{0.49900\linewidth}}\toprule
+\textbf{Input} & \textbf{Local analysis} & \textbf{Remote Linux analysis} \\
 \midrule
-Double-click desktop GUI (Win/macOS/Linux) & \textbf{Yes} & Yes & No & No & No & No \\
-One-click FASTQ / Matrix $\rightarrow$ Report + Figs & \textbf{Yes} & Modular & CLI & Manual & Matrix & Manual \\
-Zero-root / Zero-Docker Linux SSH offload & \textbf{Yes} & No & Container & Admin & Cloud & Manual \\
-3$'$-UMI PE guard \& Gmove exon merge & \textbf{Yes} & No & Manual & No & N/A & Custom \\
-Dual RNA-seq engines (Salmon \& HISAT2+fC) & \textbf{Yes} & Limited & Yes & Separate & No & Manual \\
-Full-universe BH non-model GO/KEGG & \textbf{Yes} & Yes & Downstream & Separate & Limited & Manual \\
-Integrated 7-stage Gene Family pipeline & \textbf{Yes} & Modular & No & No & No & Manual \\
-Offline 2000~bp cis-scanner + physical dedup & \textbf{Yes} & Web & No & No & No & Web \\
-Native RNA-seq $\leftrightarrow$ Gene Family linkage & \textbf{Yes} & Manual & No & No & No & Custom \\
-100\%-offline 24-tool BioChart Gallery + ZIP & \textbf{Yes} & Separate & No & Limited & Limited & Manual \\
-Open-source license & \textbf{MIT} & Freeware & MIT & AFL-3.0 & GPL-3.0 & Custom \\
-\bottomrule
-\end{tabularx}
-\end{table*}
+Paired reads & Native Kallisto [21] & fastp and Salmon or HISAT2 with featureCounts [3, 10, 12, 16] \\
+Gene counts & Python moderated t test & DESeq2 or edgeR [13, 19] \\
+Reference and HMM & HMMER, MAFFT and UPGMA & HMMER, optional seed filtering, MAFFT and FastTree or IQ-TREE [5, 9, 17] \\
+Synthetic example & Built-in demonstration & RNA example only \\
+\bottomrule\end{tabular}\par}
 
-\section{Implementation and Architecture}
-PhytoFlow pairs a zero-bundler ES JavaScript frontend with a loopback-only FastAPI/Uvicorn service inside a native OS WebView (\texttt{pywebview}) and a declarative Plugin SDK. Security hardening verified across eight audit rounds (Supplementary Table~S5) includes retained \texttt{127.0.0.1} socket binding, \texttt{TrustedHostMiddleware}, separate master \texttt{X-PhytoFlow-Token} vs.\ scoped read-only HMAC \texttt{file\_token} links (rejecting master tokens in \texttt{?token=} with HTTP 401), \texttt{Cache-Control: no-store}, a global \texttt{MPL\_RENDER\_LOCK}, zero silent fallbacks, and detached rootless OpenSSH + Conda offload with CPU-load thread guardrails.
+The local test uses a moderated variance estimate on log-transformed normalized counts. All inferential RNA results reported here used the remote R implementation. PhytoFlow validates method selection before job submission. Real local family analysis requires MAFFT for tree construction. The demonstration includes synthetic sequences and does not establish biological performance.
 
-Prior to compute, \texttt{preflight.py} and remote workers enforce 3-way plant gene-ID parity (stripping RefSeq \texttt{gene-} and Ensembl \texttt{gene:}), multi-lane Illumina warnings, per-contig FASTA--GFF checks, a 3$'$-UMI PE protocol guard (\texttt{PROTOCOL\_3PRIME\_MISMATCH}), and automatic contiguous \texttt{CDS+UTR} exon merging for exon-less Gmove GFF3 files. The \texttt{plant-rnaseq} module executes \texttt{fastp} \citep{chen2018fastp} $\rightarrow$ \texttt{Salmon} \citep{patro2017salmon} or \texttt{HISAT2} \citep{kim2019hisat2} + \texttt{featureCounts} \citep{liao2014featurecounts} (or remote Matrix mode outputting honest \texttt{cpm\_matrix.tsv}) $\rightarrow$ \texttt{DESeq2} \citep{love2014deseq2} / \texttt{edgeR} GLM-QLF \citep{robinson2010edger} (preserving explicit \texttt{de\_status} diagnostics) and full-universe BH GO/KEGG enrichment. The \texttt{plant-gene-family} module runs \texttt{hmmsearch} \citep{eddy2011hmmer}, ExPASy ProtParam Table~1, \texttt{MAFFT} \citep{katoh2013mafft} + \texttt{FastTree} \citep{price2010fasttree} / \texttt{IQ-TREE}, offline PWM motifs, distance-based paralogs with stop-codon-corrected Nei--Gojobori Eq.~1 \citep{nei1986kaks} $K_a/K_s$, physical opposite-strand cis-element deduplication, and phylogeny-aligned linked RNA-seq heatmaps. An embedded 100\%-offline \textbf{24-Tool BioChart Gallery} exports Illustrator SVG, TrueType PDF, 300/600~DPI PNG, and reproducible Python script ZIP bundles.
+\subsubsection*{Input checks and interval reconstruction}
+The paired-read screen examines up to 2,000 pairs per library. It checks paired identifiers, record structure and sequence and quality lengths. One flag requires at least 25\% of sampled reads in one mate and less than 10\% in the other to contain ten consecutive thymidines. A second flag requires a median read length at most 32 bases in one mate and at least 50 in the other. These heuristics direct users to review library chemistry. They do not classify every protocol or validate the entire file.
 
-\section{Results}
-\subsection{Flagship Allotetraploid \textit{Brassica napus} Validation (\texttt{PRJNA682529}, 19.39~GB)}
-We processed 6 distinct BioSamples (\texttt{T24-1..3} vs.\ \texttt{T0-1..3}; 140.72M PE pairs, 19.39~GB, 12/12 MD5-verified; Supplementary Table~S1A) against BnaOmics \textit{B. napus} cv.\ Darmor-bzh v10 (4n AACC, 923.8~Mb; Gmove GFF3 with 0 explicit \texttt{exon} rows) on \texttt{gls} (8 threads). Automatic \texttt{CDS+UTR} merging recovered all 108,190 coding loci. \texttt{Salmon+DESeq2} (25.6~min, 16,917 DEGs) and \texttt{HISAT2+fC+DESeq2} (92.3~min, 16,895 DEGs) agreed at $r=0.9823$ ($\rho=0.9820$, $n=45,016$ expressed genes; 14,919 genome-wide shared DEGs, Jaccard 0.7897, 0 sign flips; Fig.~\ref{fig:bnapus}A, Table~\ref{tab:rnaseq}). \texttt{DESeq2} vs.\ \texttt{edgeR} (48.2~min, 17,876 DEGs) reached $r=0.999959$ (16,842/16,917 = 99.56\% overlap, 0 flips; Fig.~\ref{fig:bnapus}B). Linked \texttt{BnaWRKY} (2.6~min, 291 members: 141 A / 144 C / 6 scaffold; median $K_a/K_s=0.2651$) identified 86 cold-responsive WRKYs (74 Up / 12 Down) with balanced subgenome activation (A: 36 Up / 5 Dn [29.1\%] vs.\ C: 38 Up / 7 Dn [31.3\%]; Fig.~\ref{fig:bnapus}C--D).
+For each transcript, the reader checks contig, strand and coordinate bounds. Explicit exons must cover the declared coding sequence (CDS) and untranslated regions (UTRs). In the absence of exons, it takes the union of overlapping or adjacent CDS and UTR intervals, retaining gaps. Each covered base contributes once. The transcript audit distinguishes explicit exons, inferred unions and models supported by only one feature class. It flags differences from the annotated number of exons and spliced length. The reader warns about unsupported trans-splicing records and standalone exon or UTR features without a parent. RNA quantification uses all modeled transcripts. Protein analysis selects the longest translated isoform at each locus.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.96\textwidth]{figures/Fig1_Bnapus_PRJNA682529_MultiOmics.png}
-\caption{Flagship allotetraploid \textit{Brassica napus} Darmor-bzh v10 validation (\texttt{PRJNA682529}, 19.39~GB, 108,190 Gmove-reconstructed loci). (A) \texttt{Salmon} vs.\ \texttt{HISAT2+fC} ($r=0.9823$, 0 flips). (B) \texttt{DESeq2} vs.\ \texttt{edgeR} ($r=0.99996$, 0 flips). (C) Cold-stress volcano with 86 linked \texttt{BnaWRKY} DEGs. (D) Allotetraploid A vs.\ C subgenome symmetry.}
-\label{fig:bnapus}
-\end{figure*}
+\subsubsection*{Differential expression and over-representation}
+The statistical input is a nonnegative integer matrix with unique genes, nonempty libraries and an exact match to the two-group sample sheet. In the Salmon route we sum transcript TPM by gene, divide by the sum of gene TPM in that sample and multiply by the total estimated fragments. We round this result to obtain integer estimated counts. This implements the scaledTPM transformation described for tximport [22]. We compared it with rounding summed estimated fragments per gene. The alignment route counts fragments assigned to annotated exons. Both routes use the same reference within each species.
 
-\begin{table*}[t]
-\centering
-\caption{End-to-end cross-engine RNA-seq validation across three real public Brassicaceae studies (8 threads on \texttt{gls}).}
-\label{tab:rnaseq}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\textwidth}{l l l c c c c c}
-\toprule
-\textbf{Study \& Species} & \textbf{Input} & \textbf{Comparison} & \textbf{Runtime} & \textbf{Genes / DEGs} & \textbf{$\log_2$FC $r$ / $\rho$} & \textbf{Shared (Jacc.)} & \textbf{Flips} \\
+DESeq2 fits a condition-only model with alpha set to 0.05. The edgeR route uses TMM normalization and a quasi-likelihood F test. We retained missing adjusted P values, including those produced by independent filtering. We required a finite adjusted P value below 0.05 and an absolute log2 fold change of at least 1, evaluated before display rounding. Without two biological replicates per group the software provides descriptive effects only. Replotting applies new cutoffs to the stored fit and saves the derived report separately. Changing a display cutoff does not re-estimate dispersions or repeat independent filtering.
+
+For each pair of methods we calculated Pearson r and Spearman rho on gene-level log2 fold changes with valid statistics in both analyses. These correlations use neither a normalized-count threshold nor a counts-per-million threshold. We calculated the Jaccard index from the full intersection and union of the two significant gene sets. Opposite directions were counted only in their intersection.
+
+The primary Gene Ontology analysis used genes with a finite effect and adjusted P value as the population. Tests used the upper tail of the hypergeometric distribution and the combined set of higher and lower expression calls. We excluded the three ontology roots. For the reported dataset, terms with 5 to 1,500 background genes entered one Benjamini--Hochberg correction, including terms with zero selected genes. The threshold for a significant term was 0.05. Sensitivity analyses restricted the population to annotated tested genes or expanded it to all matrix rows [23].
+
+\subsubsection*{Protein families and linked expression}
+We searched representative proteins with WRKY (PF03106.23) or NAC (PF02365.22) profiles at an E-value cutoff of 0.00001. We aligned candidates with MAFFT and used FastTree for the reported runs. The workflow maps expression to family members by gene identifier. It counts unmatched loci, all-zero expression profiles and missing statistics separately. A zero profile can also lack a valid test.
+
+For exploratory paralog comparisons, the workflow requires at least 30 aligned nongap residues and at least 35\% identity. It selects nearest candidates and labels same-sequence pairs by start position distance up to 200 kb or from above 200 kb to 1 Mb. Other pairs are labeled dispersed. Codon comparisons use the Nei--Gojobori method with a Jukes--Cantor correction [15]. Ratios are withheld when estimates are undefined or synonymous divergence exceeds 2. We compared a separate fixed alignment set with KaKs\_\allowbreak{}Calculator [20]. Promoter analysis searches both strands of up to 2,000 upstream bases using 20 patterns (Table S3). These matches are sequence candidates [11].
+
+\subsection*{Results}
+\subsubsection*{Agreement depended on both the crop and the processing step}
+For B. napus we selected six of the 18 libraries in PRJNA682529 [24]. The original study sampled young leaves of line 2205 after 0 and 24 hours of exposure to 75 mmol/L sodium bicarbonate. Each time point had three biological replicates, each pooling ten plants. We used Darmor-bzh v10 as the reference for 140,724,676 read pairs. The analysis estimates the 24-hour change relative to baseline in one line. Time effects cannot be separated from treatment effects without a contemporaneous untreated group.
+
+For B. rapa we compared BL3F3 CC with KK at 14 days after sowing using six libraries from PRJDB14827 [25]. These groups were homozygous for the CHOY and Kohiki alleles at nvQTL7, respectively. The Chiifu v4.1 reference contained 83,470 transcripts at 47,526 loci, including 11,810 loci with multiple transcripts. The six libraries provided 10,562,949 read pairs. Table S1 gives the individual runs for all three datasets.
+
+\subsubsection*{Table 2. Pairwise agreement across five comparisons}
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-32pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.18962\linewidth}>{\raggedright\arraybackslash}p{0.08982\linewidth}>{\raggedright\arraybackslash}p{0.11976\linewidth}>{\raggedright\arraybackslash}p{0.11976\linewidth}>{\raggedright\arraybackslash}p{0.11976\linewidth}>{\raggedright\arraybackslash}p{0.11976\linewidth}>{\raggedright\arraybackslash}p{0.11976\linewidth}>{\raggedright\arraybackslash}p{0.11976\linewidth}}\toprule
+\textbf{Species} & \textbf{Pair} & \textbf{Shared} & \textbf{Union} & \textbf{J} & \textbf{n} & \textbf{r} & \textbf{rho} \\
 \midrule
-\texttt{PRJNA682529} \textit{B. napus} & 19.39~GB PE (4n) & Salmon vs.\ HISAT2 & 25.6 / 92.3m & 108,190 / 16,917 vs.\ 16,895 & \textbf{0.9823 / 0.9820} & \textbf{14,919} (0.7897) & \textbf{0} \\
-\texttt{PRJNA682529} \textit{B. napus} & 19.39~GB PE (4n) & DESeq2 vs.\ edgeR & 25.6 / 48.2m & 108,190 / 16,917 vs.\ 17,876 & \textbf{0.99996 / 0.99999} & \textbf{16,842} (0.9382) & \textbf{0} \\
-\texttt{PRJDB14827} \textit{B. rapa} & 1.05~GB PE (2n) & Salmon vs.\ HISAT2 & 2.9 / 8.2m & 47,526 / 282 vs.\ 331 & \textbf{0.9661 / 0.9581} & \textbf{229} (0.5964) & \textbf{0} \\
-\texttt{PRJDB14827} \textit{B. rapa} & 1.05~GB PE (2n) & DESeq2 vs.\ edgeR & 2.9 / 2.4m & 47,526 / 282 vs.\ 440 & \textbf{0.9997 / 0.9998} & \textbf{281} (0.6372) & \textbf{0} \\
-\texttt{GSE289280} \textit{A. thaliana} & 10-WT UMI Matrix & DESeq2 vs.\ edgeR & 48.0 / 24.0s & 37,336 / 8,870 vs.\ 9,204 & \textbf{0.9898 / 0.9902} & \textbf{8,815} (0.9520) & \textbf{0} \\
-\bottomrule
-\end{tabularx}
-\end{table*}
+B. napus & S/H & 13,482 & 18,900 & 0.7133 & 56,167 & 0.9168 & 0.9443 \\
+B. napus & D/E & 14,988 & 17,007 & 0.8813 & 60,734 & 0.9981 & 0.9996 \\
+B. rapa & S/H & 169 & 419 & 0.4033 & 21,863 & 0.8827 & 0.9106 \\
+B. rapa & D/E & 116 & 262 & 0.4427 & 22,513 & 0.9973 & 0.9998 \\
+A. thaliana & D/E & 8,815 & 9,259 & 0.9520 & 20,283 & 0.9963 & 0.9993 \\
+\bottomrule\end{tabular}\par}
 
-\subsection{3$'$-UMI Protocol Guard, 10-WT \textit{A. thaliana} Matrix Route (\texttt{GSE289280}), and Linked \textit{AtWRKY}/\textit{AtNAC}}
-Raw \texttt{PRJNA1222333} PE FASTQs were intercepted in 10.0~s (\texttt{R1 poly(T)10 = 95.7\%} vs.\ \texttt{R2 = 1.9\%}). Routing all 10 SHA-256-verified author UMI WT matrices (\texttt{GSM8788316}--\texttt{GSM8788325}, 37,336 genes) through remote Matrix mode emitted honest \texttt{cpm\_matrix.tsv} and yielded 8,870 \texttt{DESeq2} DEGs (48.0~s; 615 GO terms at FDR $<0.05$ across 2,607 eligible terms) vs.\ 9,204 \texttt{edgeR} DEGs (24.0~s; $r=0.9898$, Jaccard 0.9520, 0 flips), recovering \textbf{8/8 canonical markers} including \texttt{WRKY53} ($+2.35$) and \texttt{WRKY6} ($+1.60$) (Fig.~\ref{fig:ath}, Supplementary Table~S2). Linked \textit{AtWRKY} (74.2~s, 72 members, median $K_a/K_s=0.3174$, cis 1,444 $\rightarrow$ 1,304) and \textit{AtNAC} (66.0~s, 114 members, median $K_a/K_s=0.3011$, cis 2,186 $\rightarrow$ 1,965) detected \textbf{37 Up / 1 Down} WRKY and \textbf{44 Up / 9 Down} NAC senescence DEGs (Figs.~\ref{fig:wrky}--\ref{fig:nac}).
+S/H compares Salmon scaled TPM and HISAT2 plus featureCounts under DESeq2. D/E compares DESeq2 with edgeR using the same scaled counts in each crop or the published Arabidopsis matrix. J denotes the Jaccard index. The column n counts genes contributing to both correlations. No gene significant in both members of any pair had opposite signs.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.86\textwidth]{figures/Fig2A_GSE289280_10WT_Volcano.png}\\[4pt]
-\includegraphics[width=0.86\textwidth]{figures/Fig2B_GSE289280_10WT_GO_Enrichment.png}
-\caption{10-WT \textit{A. thaliana} Author-UMI Matrix Route (\texttt{GSE289280}, \texttt{DESeq2}): volcano plot recovering 8/8 markers (top) and full-universe BH GO bubble plot across 2,607 eligible terms (bottom).}
-\label{fig:ath}
-\end{figure}
+\begin{minipage}{\textwidth}\centering\includegraphics[width=.96\textwidth]{figures/Fig1_concordance.png}\par\raggedright\small Figure 1. Differential gene overlap and effect correlation. Each line connects two different summaries of the same comparison. The horizontal axis starts at 0.30. Method codes follow Table 2.\end{minipage}\par
+In B. napus the Salmon and alignment routes identified 15,489 and 16,893 differentially expressed genes (DEGs), respectively. In B. rapa the corresponding counts were 257 and 331. Although the two statistical engines applied to B. rapa Salmon data produced nearly identical effect rankings, edgeR identified only 121 DEGs. Their intersection was 116 of 262 genes called by at least one engine. A high correlation alone would have obscured this difference.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.94\textwidth]{figures/Fig3A_AtWRKY_4in1_Structure.png}\\[4pt]
-\includegraphics[width=0.86\textwidth]{figures/Fig3C_AtWRKY_KaKs.png}
-\caption{Hardened \textit{AtWRKY} (72 members) 4-in-1 structure (top) and descriptive fixed Nei--Gojobori $K_a/K_s$ distribution (bottom, median 0.3174, $n=25$).}
-\label{fig:wrky}
-\end{figure}
+\subsubsection*{Sensitivity to the input count definition}
+Using summed estimated fragments in place of scaled TPM changed the B. rapa edgeR count from 121 to 440. The DESeq2 count changed from 257 to 282. In B. napus, where the Gmove annotation supplied one transcript per gene, the DESeq2 count changed from 15,489 to 16,917. This experiment changes the input representation for each fit. It cannot identify which calls are correct or attribute the entire difference to alternative splicing.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.68\textwidth]{figures/Fig4B_AtNAC_Linked_Expression.png}
-\caption{Hardened \textit{AtNAC} (114 members) phylogeny-aligned 10-WT senescence expression heatmap and $\log_2$FC DEG bars (44 Up / 9 Down).}
-\label{fig:nac}
-\end{figure}
+\begin{minipage}{\textwidth}\centering\includegraphics[width=.96\textwidth]{figures/Fig2_count_sensitivity.png}\par\raggedright\small Figure 2. Sensitivity to the Salmon import method. Both routes use the same archived quantifications and unrounded differential statistics. Panel axes have different ranges. Table S4 reports the individual fits.\end{minipage}\par
+\subsubsection*{Gene structures and expression in four candidate sets}
+The B. napus annotation supplied 108,190 transcript models without explicit exons. The spliced lengths of 5,653 models and exon counts of 2,411 models differed from the corresponding source fields. These sets may overlap. Among 291 WRKY candidates, a previous CDS-only rendering differed from the RNA intervals for 186 members. Re-extraction with the shared reader reproduced the same family member table and brought all 291 interval sets into agreement. Of these, 105 contained only CDS features. Agreement between implementations cannot establish the missing UTR boundaries.
 
-\subsection{Diploid \textit{B. rapa} Cross-Validation, 5-Portal Production M2 Test, and Third-Party Benchmarks}
-On diploid \textit{B. rapa} \texttt{PRJDB14827} (10.56M PE pairs, 1.05~GB, Chiifu v4.1 BRAD), \texttt{Salmon} (2.9~min) vs.\ \texttt{HISAT2+fC} (8.2~min) agreed at $r=0.9661$ (0 flips), \texttt{DESeq2} vs.\ \texttt{edgeR} reached $r=0.9997$ (281/282 DEGs, 0 flips; Fig.~\ref{fig:bench}A), and linked \texttt{BraWRKY} (150 members) finished in 66.0~s. Running the complete 7-stage production M2 worker across five public portals passed \textbf{5/5} in 75.0--135.3~s with 0 residual \texttt{gene:} IDs (Table~\ref{tab:stress}, Fig.~\ref{fig:bench}B).
-
-Third-party audits (Supplementary Fig.~S1, Table~S6) verified BioPython \texttt{ProtParam} \citep{cock2009biopython} (186 proteins: MW $r=1.000000$, GRAVY $r=0.999999$, pI $r=0.999796$), fixed NG86 Eq.~1 vs.\ \texttt{KaKs\_Calculator 2.0 -m NG} \citep{wang2010kaks} (127/127 exact \texttt{Sd}/\texttt{Nd}, $K_a$ $r=0.999972$, $K_a/K_s$ $r=0.998949$, $\rho=0.998053$), 10-WT 3-way Bioconductor concordance (\texttt{edgeR} $r=0.9993$, \texttt{limma-voom} \citep{ritchie2015limma} $r=0.9921$, 7,118 [95.89\%] 3-way DEGs; exact \texttt{fisher.test} $\max|\Delta\log_{10}p|=4.26\times10^{-14}$ and full-universe BH $\max|\Delta\log_{10}p_{\text{adj}}|=5.68\times10^{-14}$ across 615 GO terms), and offline motif/cis accuracy (99.7--100\% Pfam precision; 3,720/3,720 BioPython cis cells). All 69 automated \texttt{pytest} checks pass across 4-platform CI.
-
-\begin{table*}[t]
-\centering
-\caption{Five-portal real production M2 Gene Family worker stress test (complete 7 stages, 8 threads on \texttt{gls}).}
-\label{tab:stress}
-\footnotesize
-\begin{tabular}{l l r r r c c r}
-\toprule
-\textbf{Portal} & \textbf{Species \& Assembly (Ploidy)} & \textbf{Size} & \textbf{WRKY} & \textbf{\texttt{gene:}} & \textbf{Valid/Undet. $K_a/K_s$ (Med.)} & \textbf{Cis Raw $\rightarrow$ Canon.} & \textbf{Time} \\
+\subsubsection*{Table 3. Family expression linked to DESeq2 results}
+{\small\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\linewidth}{\dimexpr\textwidth-24pt\relax}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.17465\linewidth}>{\raggedright\arraybackslash}p{0.17465\linewidth}>{\raggedright\arraybackslash}p{0.14970\linewidth}>{\raggedright\arraybackslash}p{0.19960\linewidth}>{\raggedright\arraybackslash}p{0.14970\linewidth}>{\raggedright\arraybackslash}p{0.14970\linewidth}}\toprule
+\textbf{Set} & \textbf{Matched} & \textbf{Zero} & \textbf{Untested} & \textbf{Higher} & \textbf{Lower} \\
 \midrule
-NCBI RefSeq & \textit{A. thaliana} TAIR10.1 (2n) & 119.7~Mb & \textbf{72} & 0 & 27 / 23 (0.3026) & 1,444 $\rightarrow$ 1,304 & 75.0~s \\
-Ensembl Plants & \textit{B. juncea} ASM1870372v1 (4n AABB) & 933.5~Mb & \textbf{175} & 0 & 99 / 6 (0.2562) & 3,393 $\rightarrow$ 3,069 & 105.1~s \\
-NGDC / GWH & \textit{B. carinata} 10167 (4n BBCC) & 1,067.9~Mb & \textbf{288} & 0 & 158 / 5 (0.2708) & 5,775 $\rightarrow$ 5,246 & 132.2~s \\
-BRAD & \textit{B. juncea} Braju\_tum\_V2.0 (4n AABB) & 904.9~Mb & \textbf{297} & 0 & 161 / 2 (0.2753) & 5,831 $\rightarrow$ 5,287 & 120.1~s \\
-BnaOmics & \textit{B. napus} Darmor-bzh v10 (4n AACC) & 923.8~Mb & \textbf{291} & 0 & 149 / 4 (0.2651) & 5,693 $\rightarrow$ 5,166 & 135.3~s \\
-\bottomrule
-\end{tabular}
-\end{table*}
+BnaWRKY & 291 & 46 & 92 & 65 & 8 \\
+BraWRKY & 150 & 46 & 93 & 0 & 0 \\
+AtWRKY & 72 & 9 & 13 & 37 & 1 \\
+AtNAC & 114 & 31 & 47 & 44 & 9 \\
+\bottomrule\end{tabular}\par}
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.96\textwidth]{figures/Fig_Benchmark_Summary.png}
-\caption{Multi-species validation and v0.5.0 runtime profile. (A) Diploid \textit{B. rapa} \texttt{PRJDB14827} cross-aligner concordance ($r=0.9661$, 0 flips). (B) Five-portal full 7-stage production M2 worker stress test. (C) Linked family DEG discovery across four plant systems. (D) Measured end-to-end wall-clock runtimes (log scale, 8 threads on \texttt{gls}).}
-\label{fig:bench}
-\end{figure*}
+Bna, Bra and At denote B. napus, B. rapa and Arabidopsis thaliana. All members matched by gene identifier. Zero denotes all-zero profiles, which are included in the untested column. Higher and lower refer to the first group in each contrast relative to the second.
 
-\section{Discussion}
-PhytoFlow unifies double-click desktop ergonomics and offline publication plotting with zero-root Linux server automation. Real-world crop validation directly hardened automated guardrails for exon-less Gmove GFF3 files and 3$'$-UMI paired-end libraries. Future Plugin SDK v1 extensions will add optional \texttt{MCScanX}/\texttt{WGDI} synteny confirmation, JASPAR Plantae PWM adapters, and signed institutional desktop installers.
+\begin{minipage}{\textwidth}\centering\includegraphics[width=.96\textwidth]{figures/Fig3_family.png}\par\raggedright\small Figure 3. Distribution of family members by test status and direction. Bar lengths are counts. The light segment includes genes filtered from inference.\end{minipage}\par
+In line 2205, 73 WRKY candidates met both thresholds. The count includes 65 with higher expression and eight with lower expression at 24 hours. Six family members were on five unplaced scaffolds. We did not assign these to either subgenome. In B. rapa, 57 WRKY candidates had valid tests and none passed both cutoffs. A missing or nonsignificant test cannot establish absence of a response.
 
-\section*{Data and Software Availability}
-Public cohorts: \texttt{PRJNA682529} (\textit{B. napus}), \texttt{PRJDB14827} (\textit{B. rapa}), and \texttt{PRJNA1222333} / \texttt{GSE289280} (\textit{A. thaliana}). PhytoFlow v0.5.0 is open source (MIT License) at \url{https://github.com/ShuhengYu/PhytoFlow}.
+\subsubsection*{A published count matrix and the enrichment denominator}
+We used the ten wild-type samples from GSE289280 [26] to compare leaves at 45 days with leaves at 25 days. A separate paired-read guard test included the first three replicates per group. In the first library, 95.7\% of sampled first mates and 1.9\% of second mates contained the poly(T) tract. The screen stopped at this library. The expression analysis used the authors' UMI count data for all ten samples.
 
-\section*{Author Contributions, Funding, and Competing Interests}
-\textbf{Author Contributions:} X.S.\ conceived and supervised the project and revised the manuscript. S.Y.\ designed and implemented PhytoFlow, executed all benchmarks, and drafted the manuscript. \textbf{Funding:} [Insert grant numbers]. \textbf{Competing Interests:} None declared.
+Of 37,336 rows, DESeq2 returned 20,283 valid tests and identified 8,870 DEGs. The remaining rows comprised 14,476 all-zero genes, 2,568 independently filtered genes and nine genes without a usable test. The eight marker genes in Table S2 agreed in direction between engines. This small panel provides a biological consistency check.
 
-\bibliographystyle{plainnat}
-\bibliography{references}
+Of the tested genes, 15,487 had non-root annotations, including 6,960 DEGs. The primary analysis tested 2,382 terms, including 70 with zero hits, and identified 117 significant terms. Restricting the population to annotated tested genes yielded 103. Including all rows yielded 615 (Table S6). These backgrounds answer different sampling questions. Genes without eligible tests cannot enter the DEG list.
+
+\begin{minipage}{\textwidth}\centering\includegraphics[width=.96\textwidth]{figures/Fig4_GO.png}\par\raggedright\small Figure 4. Eight lowest adjusted P values in the primary Arabidopsis over-representation analysis. Ribosome-related and plastid terms are prominent. Enrichment of the combined list does not imply activation.\end{minipage}\par
+\subsubsection*{Sensitivity of family comparisons}
+We compared protein properties against Biopython [4] for 186 Arabidopsis candidates. Mean absolute differences were 0.0026 kDa for molecular mass, 0.0184 for isoelectric point and 0.00026 for the grand average of hydropathy. The Arabidopsis WRKY set shared all 72 loci with an archived comparison list. The NAC sets shared 112 of 115 loci in their union. AT3G46565 and AT5G04395 occurred only in the PhytoFlow set, whereas AT5G04400 occurred only in the comparison list. Four of the 114 NAC proteins were shorter than 100 residues, including the 86-residue AT3G46565 model. Differences between TAIR10 and the RefSeq annotation require locus-level inspection before treating the disagreements as classification errors.
+
+Two four-thread MAFFT runs with the same 72 ungapped WRKY proteins produced alignments of 2,772 and 2,793 columns. The resulting 51 and 50 candidate pairs shared 44 pairs. Median reportable Ka/Ks values were 0.3174 and 0.3026, respectively. On 127 fixed codon alignments, both printed substitution counts agreed with KaKs\_\allowbreak{}Calculator to within 0.001 for every pair and within 0.0001 for 65 pairs. The maximum absolute difference was 0.0003. This check holds pairing and alignment fixed.
+
+\subsection*{Discussion}
+The main practical finding was the gap between effect correlation and agreement on a thresholded list. In B. rapa, changing how Salmon quantities entered the model had a larger effect on the number of edgeR calls than switching the alignment route under DESeq2. Both the count definition and the model should therefore accompany a reported DEG total. The two engines also handle low counts differently. Our common test set conditions the correlation on the availability of adjusted P values and excludes some low-information genes.
+
+A shared interval reader removes a source of disagreement between quantification and structural plots. It cannot resolve an inconsistent annotation. A CDS-only model provides a lower bound on the transcribed interval. Likewise, a genome coordinate and sequence similarity do not establish homeology or a whole-genome duplication event. Assigning reads among related copies would require a separate benchmark with known read origins. Inferring evolutionary relationships would require collinearity evidence and assessment of alignment and tree uncertainty.
+
+The current workflow supports a single two-group contrast. A more complex design requires an external model, for example with limma [18]. The B. napus example omits the second line and cannot estimate a genotype-by-time interaction. None of the case studies establishes treatment-specific tolerance mechanisms. We also did not test interactive performance with a representative panel of users. The archived wall times in the supplement describe individual runs under variable server load.
+
+\subsection*{Availability and reproducibility}
+PhytoFlow 0.5.1 uses Python 3.10 or later and is distributed under the MIT license. External programs and data retain their respective terms. The project repository is \url{https://github.com/ShuhengYu/PhytoFlow}. Source access and the count-level review package must be arranged with the authors while the repository is private.
+
+The supplementary tables identify the public RNA accessions and reference versions. The source tree includes the numerical snapshot, input digests, scripts for regenerating the tables and figures and an exporter for the Word and LaTeX documents. The review package starts from gene counts. It does not reproduce mapping or protein family discovery from raw sequence data.
+
+\subsection*{Author contributions and declarations}
+Shuheng Yu developed the software, conducted the analyses and prepared the manuscript. Xiaoming Song supervised the project, advised on biological and visualization requirements and revised the manuscript. The authors report no competing interests. This study reanalyzed public plant datasets.
+
+\subsection*{References}
+1. Chen C, Chen H, Zhang Y, et al. (2020) TBtools: an integrative toolkit developed for interactive analyses of big biological data. Molecular Plant, 13(8), 1194--1202.
+
+2. Chen C, Wu Y, Li J, et al. (2023) TBtools-II: a "one for all, all for one" bioinformatics platform for biological big-data mining. Molecular Plant, 16(11), 1733--1742.
+
+3. Chen S, Zhou Y, Chen Y, Gu J (2018) fastp: an ultra-fast all-in-one FASTQ preprocessor. Bioinformatics, 34(17), i884--i890.
+
+4. Cock PJA, Antao T, Chang JT, et al. (2009) Biopython: freely available Python tools for computational molecular biology and bioinformatics. Bioinformatics, 25(11), 1422--1423.
+
+5. Eddy SR (2011) Accelerated Profile HMM Searches. PLoS Computational Biology, 7(10), e1002195.
+
+6. Ewels PA, Peltzer A, Fillinger S, et al. (2020) The nf-core framework for community-curated bioinformatics pipelines. Nature Biotechnology, 38(3), 276--278.
+
+7. Galaxy Community (2024) The Galaxy platform for accessible, reproducible, and collaborative data analyses: 2024 update. Nucleic Acids Research, 52(W1), W83--W94.
+
+8. Ge SX, Son EW, Yao R (2018) iDEP: an integrated web application for differential expression and pathway analysis of RNA-Seq data. BMC Bioinformatics, 19, 534.
+
+9. Katoh K, Standley DM (2013) MAFFT Multiple Sequence Alignment Software Version 7: improvements in performance and usability. Molecular Biology and Evolution, 30(4), 772--780.
+
+10. Kim D, Paggi JM, Park C, Bennett C, Salzberg SL (2019) Graph-based genome alignment and genotyping with HISAT2 and HISAT-genotype. Nature Biotechnology, 37(8), 907--915.
+
+11. Lescot M, Déhais P, Thijs G, et al. (2002) PlantCARE, a database of plant cis-acting regulatory elements and a portal to tools for in silico analysis of promoter sequences. Nucleic Acids Research, 30(1), 325--327.
+
+12. Liao Y, Smyth GK, Shi W (2014) featureCounts: an efficient general purpose program for assigning sequence reads to genomic features. Bioinformatics, 30(7), 923--930.
+
+13. Love MI, Huber W, Anders S (2014) Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. Genome Biology, 15(12), 550.
+
+14. Mölder F, Jablonski KP, Letcher B, et al. (2021) Sustainable data analysis with Snakemake. F1000Research, 10, 33.
+
+15. Nei M, Gojobori T (1986) Simple methods for estimating the numbers of synonymous and nonsynonymous nucleotide substitutions. Molecular Biology and Evolution, 3(5), 418--426.
+
+16. Patro R, Duggal G, Love MI, Irizarry RA, Kingsford C (2017) Salmon provides fast and bias-aware quantification of transcript expression. Nature Methods, 14(4), 417--419.
+
+17. Price MN, Dehal PS, Arkin AP (2010) FastTree 2 -- approximately maximum-likelihood trees for large alignments. PLoS ONE, 5(3), e9490.
+
+18. Ritchie ME, Phipson B, Wu D, et al. (2015) limma powers differential expression analyses for RNA-sequencing and microarray studies. Nucleic Acids Research, 43(7), e47.
+
+19. Robinson MD, McCarthy DJ, Smyth GK (2010) edgeR: a Bioconductor package for differential expression analysis of digital gene expression data. Bioinformatics, 26(1), 139--140.
+
+20. Wang D, Zhang Y, Zhang Z, Zhu J, Yu J (2010) KaKs\_\allowbreak{}Calculator 2.0: a toolkit incorporating gamma-series methods and sliding window strategies. Genomics, Proteomics \& Bioinformatics, 8(1), 77--80.
+
+21. Bray NL, Pimentel H, Melsted P, Pachter L (2016). Near-optimal probabilistic RNA-seq quantification. Nature Biotechnology 34, 525--527.
+
+22. Soneson C, Love MI, Robinson MD (2015). Differential analyses for RNA-seq. Transcript-level estimates improve gene-level inferences. F1000Research 4, 1521. See also the Bioconductor tximport vignette on scaledTPM.
+
+23. Gene Ontology Consortium. GO enrichment analysis. \url{https://geneontology.org/docs/go-enrichment-analysis/}
+
+24. Xu Y, Tao S, Zhu Y, et al. (2022). Identification of alkaline salt tolerance genes in Brassica napus L. by transcriptome analysis. Genes 13, 1493. doi 10.3390/genes13081493.
+
+25. Nishikawa M, Tamiru-Oli M, Hara M, et al. (2023). Non-vernalization requirement for flowering in Brassica rapa conferred by a dominant allele of FLOWERING LOCUS T. Theoretical and Applied Genetics 136, 132. doi 10.1007/s00122-023-04378-y.
+
+26. Anielska-Mazur A, Rachowka J, Polkowska-Kowalczyk L, et al. (2026). SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling. Plant Physiology 201, kiag502. doi 10.1093/plphys/kiag502.
+
 \end{document}

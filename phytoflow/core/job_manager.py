@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import posixpath
+import shutil
+
 import threading
 import time
 import uuid
@@ -13,6 +15,7 @@ from typing import Dict, List, Optional
 
 import pandas as pd
 
+from phytoflow.core.de_table import read_de_table, significant, tested
 from phytoflow import __version__
 from phytoflow.config import ProfileStore, ServerProfile, get_app_data_dir, get_bundle_root
 from phytoflow.core.gf_report_builder import build_gene_family_report
@@ -36,10 +39,64 @@ from phytoflow.core.remote_ssh import (
     download_directory,
     launch_detached_remote_pipeline,
     poll_remote_job,
+    read_remote_pid,
     probe_server,
     upload_bundle,
 )
+from phytoflow.core.preflight import discover_fastq_samples, load_sample_sheet
+from phytoflow.core.worker_contract import validate_samples
 from phytoflow.core.report_builder import build_all_plots_and_report
+
+
+def stage_rna_upload(config, remote_root, remote_inputs, staged_files, staged_texts):
+    """Send only listed libraries. Rewrite desktop mate paths for the remote job."""
+    sheet = Path(config.sample_sheet)
+    samples, checks = load_sample_sheet(sheet)
+    errors = [c.detail for c in checks if c.severity == "error"]
+    if errors:
+        raise ValueError(" ".join(errors))
+    validate_samples([s.sample for s in samples], [s.condition for s in samples],
+                     config.control_group, config.treatment_group)
+    keys = ["counts_matrix"] if config.input_type == "matrix" else ["genome_fasta", "annotation_gff"]
+    if config.annotation_table:
+        keys.append("annotation_table")
+    for key in keys:
+        file = Path(getattr(config, key))
+        if not file.is_file():
+            raise ValueError(f"Missing local {key}: {file}")
+        relative = f"inputs/{key}/{file.name}"
+        staged_files[relative] = file
+        remote_inputs[key] = posixpath.join(remote_root, relative)
+    rows = []
+    discovered = {}
+    if config.input_type == "fastq" and not any(s.fastq_1 for s in samples) and config.fastq_dir:
+        libraries, _ = discover_fastq_samples(Path(config.fastq_dir))
+        discovered = {s.sample: s for s in libraries}
+        if set(discovered) != {s.sample for s in samples}:
+            raise ValueError("FASTQ directory and sample sheet differ")
+    for i, sample in enumerate(samples):
+        row = {"sample": sample.sample, "condition": sample.condition}
+        if config.input_type == "fastq":
+            entry = discovered.get(sample.sample, sample)
+            if not entry.fastq_1:
+                raise ValueError(f"Missing first FASTQ for {sample.sample}")
+            for mate in ("fastq_1", "fastq_2"):
+                val = getattr(entry, mate)
+                row[mate] = ""
+                if not val:
+                    continue
+                file = Path(val)
+                if not file.is_absolute():
+                    file = sheet.parent / file
+                if not file.is_file():
+                    raise ValueError(f"Missing local FASTQ for {sample.sample}: {file}")
+                relative = f"inputs/fastq/{i}/{mate}/{file.name}"
+                staged_files[relative] = file
+                row[mate] = posixpath.join(remote_root, relative)
+        rows.append(row)
+    remote_inputs["fastq_dir"] = posixpath.join(remote_root, "inputs/fastq") if config.input_type == "fastq" else ""
+    remote_inputs["sample_sheet"] = posixpath.join(remote_root, "inputs/samples.csv")
+    staged_texts["inputs/samples.csv"] = pd.DataFrame(rows).to_csv(index=False, lineterminator="\n")
 
 
 class JobManager:
@@ -60,6 +117,7 @@ class JobManager:
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="phytoflow-job")
         self._jobs: Dict[str, JobState] = {}
         self._cancel_flags: Dict[str, threading.Event] = {}
+        self._active_workers: set[str] = set()
         self._load_existing_jobs()
 
     def _load_existing_jobs(self) -> None:
@@ -105,6 +163,7 @@ class JobManager:
             return self._jobs.get(job_id)
 
     def submit_job(self, config: JobConfig) -> JobState:
+        self._validate_execution_plan(config)
         job_id = f"pf_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
         local_dir = self.jobs_root / job_id
         local_dir.mkdir(parents=True, exist_ok=True)
@@ -135,25 +194,43 @@ class JobManager:
             self._save_state(state)
 
         self._append_log(job_id, f"Job '{config.job_name}' queued ({config.execution_mode} / {config.input_type}).")
-        self._executor.submit(self._run_job, job_id)
+        self._start_worker(job_id, self._run_job, job_id)
         return state
+
+    def _start_worker(self, job_id, fn, *args):
+        """Suppress concurrent polling or double finalization of the same job."""
+        with self._lock:
+            if job_id in self._active_workers:
+                return
+            self._active_workers.add(job_id)
+
+        def run():
+            try:
+                fn(*args)
+            finally:
+                with self._lock:
+                    self._active_workers.discard(job_id)
+
+        self._executor.submit(run)
 
     def cancel_job(self, job_id: str) -> Optional[JobState]:
         with self._lock:
             state = self._jobs.get(job_id)
             if not state:
                 return None
+            if state.status not in ("queued", "running"):
+                return state
+            if state.config.execution_mode == "remote_ssh" and state.status == "running":
+                profile = self.profile_store.get(state.config.server_profile_id) if state.config.server_profile_id else None
+                if not profile or not state.remote_pid or not cancel_remote_job(profile, state.remote_pid):
+                    self._append_log(job_id, "Remote cancellation not confirmed. Job remains active.")
+                    return state
             ev = self._cancel_flags.get(job_id)
             if ev:
                 ev.set()
-            if state.config.execution_mode == "remote_ssh" and state.remote_pid and state.config.server_profile_id:
-                profile = self.profile_store.get(state.config.server_profile_id)
-                if profile:
-                    cancel_remote_job(profile, state.remote_pid)
-            if state.status in ("queued", "running"):
-                state.status = "cancelled"
-                self._save_state(state)
-                self._append_log(job_id, "Job cancelled by user.")
+            state.status = "cancelled"
+            self._save_state(state)
+            self._append_log(job_id, "Job cancelled by user.")
             return state
 
     def _update_step(self, job_id: str, step_id: str, status: str, pct: int, message: str) -> None:
@@ -197,13 +274,14 @@ class JobManager:
                 elif (rdir / "cpm_matrix.tsv").exists():
                     tpm_p = rdir / "cpm_matrix.tsv"
                 if (rdir / "deg_results.tsv").exists():
-                    deg_p = rdir / "deg_results.tsv"
+                    deg_p = Path(linked.outputs.get("deg_results") or (rdir / "deg_results.tsv"))
                 if (rdir / "sample_groups.json").exists():
                     groups = json.loads((rdir / "sample_groups.json").read_text(encoding="utf-8"))
         return tpm_p, deg_p, groups
 
     def _validate_execution_plan(self, config: JobConfig) -> None:
         """Fail early on unsupported (plugin, execution_mode, input_type, aligner, de_method) combinations."""
+        config.validate_methods()
         if not self.plugin_registry.get(config.plugin_id):
             raise RuntimeError(f"Unregistered plugin_id '{config.plugin_id}'.")
         if config.execution_mode == "remote_ssh":
@@ -257,6 +335,8 @@ class JobManager:
                     )
                 with self._lock:
                     state = self._jobs[job_id]
+                    if state.status == "cancelled":
+                        return
                     state.status = "completed"
                     state.progress_pct = 100
                     state.outputs = res["outputs"]  # type: ignore[assignment]
@@ -323,6 +403,7 @@ class JobManager:
             "run_rnaseq_remote.py": runner_script.read_text(encoding="utf-8"),
             "run_deseq2_enrich.R": r_script.read_text(encoding="utf-8"),
         }
+        staged_texts["worker_contract.py"] = (get_bundle_root() / "phytoflow/core/worker_contract.py").read_text(encoding="utf-8")
         staged_files: Dict[str, Path] = {}
 
         remote_inputs: Dict[str, str] = {
@@ -336,6 +417,7 @@ class JobManager:
 
         if config.input_type == "demo":
             self._append_log(job_id, "Generating Brassicaceae synthetic mini dataset and staging to remote server...")
+            remote_inputs = dict.fromkeys(remote_inputs, "")
             demo = generate_synthetic_brassicaceae_demo(local_dir / "demo_data")
             remote_demo_dir = posixpath.join(remote_job_dir, "inputs")
             staged_files["inputs/fastq"] = Path(demo["fastq_dir"])
@@ -353,16 +435,8 @@ class JobManager:
             remote_inputs["fastq_dir"] = posixpath.join(remote_demo_dir, "fastq")
             remote_inputs["sample_sheet"] = posixpath.join(remote_demo_dir, "sample_sheet.csv")
         elif config.upload_local_inputs:
-            remote_in = posixpath.join(remote_job_dir, "inputs")
-            if config.fastq_dir and Path(config.fastq_dir).exists():
-                staged_files["inputs/fastq"] = Path(config.fastq_dir)
-                remote_inputs["fastq_dir"] = posixpath.join(remote_in, "fastq")
-            for key in ("genome_fasta", "annotation_gff", "counts_matrix", "sample_sheet", "annotation_table"):
-                val = getattr(config, key)
-                if val and Path(val).exists():
-                    fname = Path(val).name
-                    staged_files[f"inputs/{fname}"] = Path(val)
-                    remote_inputs[key] = posixpath.join(remote_in, fname)
+            remote_inputs = dict.fromkeys(remote_inputs, "")
+            stage_rna_upload(config, remote_job_dir, remote_inputs, staged_files, staged_texts)
 
         remote_cfg = {
             "job_id": job_id,
@@ -407,6 +481,13 @@ class JobManager:
                 raise RuntimeError(f"Job '{job_id}' not found.")
             if state.config.execution_mode != "remote_ssh" or not state.remote_work_dir:
                 raise RuntimeError(f"Job '{job_id}' is not a remote SSH job.")
+            if state.status in ("completed", "cancelled"):
+                raise RuntimeError("Cannot reconnect to a completed or cancelled job.")
+            if job_id in self._active_workers:
+                return state
+            profile = self.profile_store.get(state.config.server_profile_id or "")
+            if not profile:
+                raise RuntimeError("Configured server profile is unavailable.")
             state.status = "running"
             state.error = ""
             self._cancel_flags[job_id] = threading.Event()
@@ -415,14 +496,17 @@ class JobManager:
             local_dir = Path(state.local_work_dir)
             remote_job_dir = state.remote_work_dir
             pid = state.remote_pid
-        profile = self.profile_store.get(config.server_profile_id or "")
-        if not profile:
-            raise RuntimeError(f"Server profile '{config.server_profile_id}' not found.")
         self._append_log(job_id, f"Re-attaching to detached remote job (PID={pid}) at {remote_job_dir}")
 
         def _worker() -> None:
             try:
-                self._poll_and_finalize_remote(job_id, config, profile, local_dir, remote_job_dir, pid)
+                active_pid = pid
+                if not active_pid:
+                    active_pid = read_remote_pid(profile, remote_job_dir)
+                    with self._lock:
+                        state.remote_pid = active_pid
+                        self._save_state(state)
+                self._poll_and_finalize_remote(job_id, config, profile, local_dir, remote_job_dir, active_pid)
             except Exception as exc:
                 self._append_log(job_id, f"ERROR: {exc}")
                 with self._lock:
@@ -432,7 +516,7 @@ class JobManager:
                         st.error = str(exc)
                         self._save_state(st)
 
-        self._executor.submit(_worker)
+        self._start_worker(job_id, _worker)
         return state
 
     def _poll_and_finalize_remote(
@@ -449,11 +533,11 @@ class JobManager:
         cancel_ev = self._cancel_flags.setdefault(job_id, threading.Event())
         while True:
             if cancel_ev.is_set():
-                if pid:
-                    cancel_remote_job(profile, pid)
                 return
             time.sleep(8.0)
             poll = poll_remote_job(profile, remote_job_dir, pid)
+            if cancel_ev.is_set():
+                return
             if not poll.get("ok"):
                 consecutive_poll_errors += 1
                 self._append_log(job_id, f"[poll retry {consecutive_poll_errors}/15] {poll.get('error')}")
@@ -485,7 +569,7 @@ class JobManager:
                 break
             if r_status == "failed":
                 raise RuntimeError(rstate.get("error", "Remote pipeline reported failure."))
-            if not poll.get("alive") and r_status not in ("completed",):
+            if not poll.get("alive") and not (pid is None and r_status == "running"):
                 raise RuntimeError(f"Remote process PID={pid} terminated unexpectedly. Check job log.")
 
         # Pull lightweight results/ back to local desktop workspace & build publication plots + HTML report
@@ -607,6 +691,7 @@ class JobManager:
         runner_script = plugin_dir / "scripts" / "run_genefamily_remote.py"
         remote_runner_path = posixpath.join(remote_job_dir, "run_genefamily_remote.py")
         staged_texts: Dict[str, str] = {"run_genefamily_remote.py": runner_script.read_text(encoding="utf-8")}
+        staged_texts["worker_contract.py"] = (get_bundle_root() / "phytoflow/core/worker_contract.py").read_text(encoding="utf-8")
         staged_files: Dict[str, Path] = {}
 
         remote_inputs = {
@@ -621,8 +706,8 @@ class JobManager:
                 v = getattr(config, k)
                 if v and Path(v).exists():
                     fn = Path(v).name
-                    staged_files[f"inputs/{fn}"] = Path(v)
-                    remote_inputs[k] = posixpath.join(remote_in, fn)
+                    staged_files[f"inputs/{k}/{fn}"] = Path(v)
+                    remote_inputs[k] = posixpath.join(remote_in, k, fn)
 
         remote_cfg = {
             "job_id": job_id,
@@ -656,41 +741,43 @@ class JobManager:
         if not state or state.status != "completed":
             raise RuntimeError("Job must be completed before customizing plots.")
         results_dir = Path(state.local_work_dir) / "results"
+        if state.config.plugin_id != "plant-rnaseq":
+            raise RuntimeError("Replot requires a completed RNA-seq job.")
+        original = results_dir
+        results_dir = original / "replots" / uuid.uuid4().hex
+        results_dir.mkdir(parents=True)
+        for name in ("sample_groups.json", "deg_results.tsv", "enrichment_results.tsv", "enrichment_results.tsv.all.tsv"):
+            if (original / name).is_file():
+                shutil.copyfile(original / name, results_dir / name)
         sg_path = results_dir / "sample_groups.json"
         sample_groups = json.loads(sg_path.read_text(encoding="utf-8")) if sg_path.exists() else {}
-        repro_path = results_dir / "reproducibility_bundle.json"
+        repro_path = original / "reproducibility_bundle.json"
         repro_bundle = json.loads(repro_path.read_text(encoding="utf-8")) if repro_path.exists() else {}
 
         # If statistical thresholds changed, synchronize GO/KEGG enrichment when local annotation table is available
-        thresh_changed = (
-            abs(req.log2fc_threshold - state.config.log2fc_threshold) > 1e-9
-            or abs(req.padj_threshold - state.config.padj_threshold) > 1e-9
+        changed = (req.log2fc_threshold, req.padj_threshold) != (
+            state.config.log2fc_threshold, state.config.padj_threshold
         )
-        annot_str = (
-            (repro_bundle.get("parameters") or {}).get("annotation_table_resolved")
-            or state.config.annotation_table
-            or ""
-        )
-        if thresh_changed and annot_str and Path(annot_str).exists() and (results_dir / "deg_results.tsv").exists():
-            deg_df = pd.read_csv(results_dir / "deg_results.tsv", sep="\t")
-            deg_df["padj"] = pd.to_numeric(deg_df["padj"], errors="coerce")
-            deg_df["log2FoldChange"] = pd.to_numeric(deg_df["log2FoldChange"], errors="coerce")
-            valid = deg_df["padj"].notna() & deg_df["log2FoldChange"].notna()
-            sig_mask = valid & (deg_df["padj"] < req.padj_threshold) & (
-                (deg_df["log2FoldChange"].abs() > 0.0)
-                if req.log2fc_threshold == 0.0
-                else (deg_df["log2FoldChange"].abs() >= req.log2fc_threshold)
+        annotation = original / "annotation_input.tsv"
+        enrich_path = results_dir / "enrichment_results.tsv"
+        if changed and not annotation.is_file():
+            if state.config.annotation_table or (enrich_path.exists() and len(pd.read_csv(enrich_path, sep="\t"))):
+                raise RuntimeError("The original annotation snapshot is missing. Thresholds cannot be changed safely.")
+        if changed and annotation.is_file():
+            df = read_de_table(results_dir / "deg_results.tsv")
+            valid = tested(df)
+            sig = significant(df, req.log2fc_threshold, req.padj_threshold)
+            terms = run_hypergeometric_enrichment(
+                df.gene_id[sig].tolist(), df.gene_id[valid].tolist(), annotation, all_terms=True,
             )
-            sig_genes = deg_df.loc[sig_mask, "gene_id"].astype(str).tolist()
-            new_enrich = run_hypergeometric_enrichment(
-                deg_genes=sig_genes,
-                background_genes=deg_df["gene_id"].astype(str).tolist(),
-                annotation_table=Path(annot_str),
-            )
-            new_enrich.to_csv(results_dir / "enrichment_results.tsv", sep="\t", index=False)
-
+            terms.to_csv(str(enrich_path) + ".all.tsv", sep="\t", index=False)
+            terms[terms["count"] > 0].sort_values(["padj", "pvalue"]).to_csv(enrich_path, sep="\t", index=False)
+        repro_bundle.setdefault("parameters", {}).update(req.model_dump())
+        repro_bundle["replot_of"] = job_id
+        repro_path = results_dir / "reproducibility_bundle.json"
+        repro_path.write_text(json.dumps(repro_bundle, indent=2), encoding="utf-8")
         info = build_all_plots_and_report(
-            results_dir=results_dir,
+            results_dir=results_dir, expression_dir=original,
             job_name=state.config.job_name,
             job_id=job_id,
             sample_groups=sample_groups,
@@ -707,6 +794,10 @@ class JobManager:
         enrich_path = results_dir / "enrichment_results.tsv"
         enrich_df = pd.read_csv(enrich_path, sep="\t") if enrich_path.exists() else pd.DataFrame()
         with self._lock:
+            state.report_html = info["report_html"]
+            state.reproducibility_json = str(repro_path)
+            state.outputs.update(info["plots"], report_html=state.report_html, reproducibility_bundle=str(repro_path),
+                                 deg_results=str(results_dir / "deg_results.tsv"), enrichment_results=str(enrich_path))
             state.summary_metrics["up_genes"] = int(info["counts"]["up"])
             state.summary_metrics["down_genes"] = int(info["counts"]["down"])
             state.summary_metrics["enriched_terms_fdr05"] = (

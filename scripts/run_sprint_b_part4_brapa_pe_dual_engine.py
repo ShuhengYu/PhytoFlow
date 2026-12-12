@@ -35,6 +35,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from phytoflow.config import ProfileStore, get_app_data_dir
+from phytoflow import __version__
+from phytoflow.core.de_table import read_de_table, significant, tested
 from phytoflow.core.job_manager import JobManager
 from phytoflow.core.models import JobConfig
 
@@ -287,7 +289,10 @@ def wait_job(jm: JobManager, job_id: str, label: str) -> Dict[str, Any]:
 
 def run_or_reuse(jm: JobManager, cfg: JobConfig, label: str) -> Dict[str, Any]:
     for existing in jm.list_jobs():
-        if existing.config.job_name == cfg.job_name and existing.status == "completed":
+        if existing.config != cfg or existing.status != "completed":
+            continue
+        receipt = Path(existing.local_work_dir) / "results" / "reproducibility_bundle.json"
+        if receipt.is_file() and json.loads(receipt.read_text(encoding="utf-8")).get("app_version") == __version__:
             print(f"  [{label}] REUSED completed job {existing.job_id} -> {existing.summary_metrics}", flush=True)
             return {
                 "job_id": existing.job_id,
@@ -301,18 +306,20 @@ def run_or_reuse(jm: JobManager, cfg: JobConfig, label: str) -> Dict[str, Any]:
 
 
 def compare_de(dir_a: Path, dir_b: Path, label_a: str, label_b: str) -> Dict[str, Any]:
-    dfa = pd.read_csv(dir_a / "results" / "deg_results.tsv", sep="\t")
-    dfb = pd.read_csv(dir_b / "results" / "deg_results.tsv", sep="\t")
-    m = dfa.merge(dfb, on="gene_id", suffixes=("_a", "_b"))
-    both = m[m["log2FoldChange_a"].notna() & m["log2FoldChange_b"].notna() & (m["baseMean_a"] >= 10) & (m["baseMean_b"] >= 10)]
-    sig_a = set(dfa.loc[(dfa["padj"] < 0.05) & (dfa["log2FoldChange"].abs() >= 1.0), "gene_id"])
-    sig_b = set(dfb.loc[(dfb["padj"] < 0.05) & (dfb["log2FoldChange"].abs() >= 1.0), "gene_id"])
+    dfa = read_de_table(dir_a / "results" / "deg_results.tsv")
+    dfb = read_de_table(dir_b / "results" / "deg_results.tsv")
+    dfa["tested"] = tested(dfa)
+    dfb["tested"] = tested(dfb)
+    m = dfa.merge(dfb, on="gene_id", suffixes=("_a", "_b"), validate="one_to_one")
+    both = m[m["tested_a"] & m["tested_b"]]
+    sig_a = set(dfa.loc[significant(dfa, 1.0, 0.05), "gene_id"])
+    sig_b = set(dfb.loc[significant(dfb, 1.0, 0.05), "gene_id"])
     inter = sig_a & sig_b
     m_int = m[m["gene_id"].isin(inter)]
     opp = m_int[(m_int["log2FoldChange_a"] * m_int["log2FoldChange_b"]) < 0]
     return {
         "pair": f"{label_a}_vs_{label_b}",
-        "n_expressed_both_bm10": int(len(both)),
+        "n_jointly_tested": int(len(both)),
         "lfc_pearson_r": round(float(stats.pearsonr(both["log2FoldChange_a"], both["log2FoldChange_b"]).statistic), 6) if len(both) > 2 else None,
         "lfc_spearman_rho": round(float(stats.spearmanr(both["log2FoldChange_a"], both["log2FoldChange_b"]).statistic), 6) if len(both) > 2 else None,
         f"{label_a}_degs": len(sig_a),

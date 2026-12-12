@@ -1,0 +1,79 @@
+{
+  "e75a3e": {
+    "DEGs": 8870,
+    "expected": 8870,
+    "de_sha256": "c61fb719fd1a906b59cf63771c3eb90fe3991334138e0192765e46ffd6f88555",
+    "same_de_bytes": true,
+    "eligible": 2382,
+    "significant": 117,
+    "same_go_bytes": true
+  },
+  "3441a0": {
+    "DEGs": 9204,
+    "expected": 9204,
+    "de_sha256": "032bdf6a5c7c0460720d15934947f36526c18a4687bd9ecc6353bce5f0c00616",
+    "same_de_bytes": true
+  },
+  "4299cd": {
+    "DEGs": 7162,
+    "expected": 7162,
+    "de_sha256": "db6481c5160b4b6d6ac358851e487e97e9673d6c4f1669c0b14e9aa4fd4ef9e3",
+    "same_de_bytes": true
+  },
+  "7c7a66": {
+    "DEGs": 257,
+    "expected": 257,
+    "de_sha256": "871fd35af7cb059a8077c8c93cfe418afa55de61e5e1a024f8291d66de39d9b6",
+    "same_de_bytes": true
+  },
+  "7c7a66-raw": {
+    "DEGs": 282,
+    "expected": 282,
+    "de_sha256": "9b880959cd631040fe9c299fdb04171c95d3d5aca3ba3eef62175512ece59552"
+  },
+  "ed41a2": {
+    "DEGs": 121,
+    "expected": 121,
+    "de_sha256": "80274ace2b8ce47363986ffb871b7b327d2a4c7515b4bd023ffccca5b07ac1d9",
+    "same_de_bytes": true
+  },
+  "ed41a2-raw": {
+    "DEGs": 440,
+    "expected": 440,
+    "de_sha256": "e0172f40e54fb4914645206a6ca8cb59959752db59e24fbdcb3f3d27f443bb28"
+  },
+  "c7b73b": {
+    "DEGs": 331,
+    "expected": 331,
+    "de_sha256": "3df7a7401b2fd73665d670640b27cd6684f767f83bd76c99e76dbfd4468447c6",
+    "same_de_bytes": true
+  },
+  "4cf09a": {
+    "DEGs": 15489,
+    "expected": 15489,
+    "de_sha256": "8a8ed5ca60c5cd87c45c514712dc6ab620ae472334c713b3b7a73c4b08b37464",
+    "same_de_bytes": true
+  },
+  "4cf09a-raw": {
+    "DEGs": 16917,
+    "expected": 16917,
+    "de_sha256": "5aba881db95e57d8678d4f189fd99bd05f2faf7efb8bc7c6b3afdd49849443ae"
+  },
+  "0ab05e": {
+    "DEGs": 16506,
+    "expected": 16506,
+    "de_sha256": "762fa974af7a5554b6486bfa4aac798db31eea72bb79b3ba5c75f8c6f60dd9a1",
+    "same_de_bytes": true
+  },
+  "0ab05e-raw": {
+    "DEGs": 17875,
+    "expected": 17875,
+    "de_sha256": "999a0e1dc3f310b38c7e69766e0a590f302aefccfba5f1200704c625e69eed7e"
+  },
+  "4bd7d6": {
+    "DEGs": 16893,
+    "expected": 16893,
+    "de_sha256": "f5c18122e88d57417817553c0fe246af44a5c738cc1c2315948c415e4506dbf0",
+    "same_de_bytes": true
+  }
+}

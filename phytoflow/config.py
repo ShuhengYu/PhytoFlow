@@ -47,40 +47,14 @@ class ServerProfile(BaseModel):
     conda_base: str = "~/miniconda3"
     rna_env: str = "phytoflow_rna"
     r_env: str = "phytoflow_r"
-    gf_env: str = "glsbase"
+    gf_env: str = "phytoflow_gf"
     max_threads: int = Field(default=8, ge=1, le=64)
     load_guard_ratio: float = Field(default=0.85, ge=0.2, le=2.0)
 
 
 def default_profiles() -> List[ServerProfile]:
-    """Provide sensible initial profile template (including pre-configured gls if present in ~/.ssh/config)."""
-    profiles: List[ServerProfile] = []
-    ssh_cfg = Path.home() / ".ssh" / "config"
-    if ssh_cfg.exists():
-        try:
-            text = ssh_cfg.read_text(encoding="utf-8", errors="ignore")
-            if "Host gls" in text:
-                profiles.append(
-                    ServerProfile(
-                        id="gls-lab",
-                        name="Brassicaceae Lab Server (gls)",
-                        host="10.58.43.129",
-                        user="test_user",
-                        port=22,
-                        identity_file=str(Path.home() / ".ssh" / "id_ed25519"),
-                        ssh_alias="gls",
-                        remote_work_root="/dm1/test/test_user/phytoflow_dev/jobs",
-                        conda_base="/dm1/test/test_user/miniconda3",
-                        rna_env="phytoflow_rna",
-                        r_env="phytoflow_r",
-                        gf_env="glsbase",
-                        max_threads=8,
-                        load_guard_ratio=0.95,
-                    )
-                )
-        except OSError:
-            pass
-    return profiles
+    """New installations start empty. Existing saved profiles remain untouched."""
+    return []
 
 
 class ProfileStore:

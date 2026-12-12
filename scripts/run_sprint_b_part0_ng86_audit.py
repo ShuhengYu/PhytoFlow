@@ -164,8 +164,12 @@ def main() -> None:
 
     summary: Dict[str, Any] = {
         "n_total_pairs": len(rows_audit),
-        "sd_exact_match_1e3": sd_exact,
-        "nd_exact_match_1e3": nd_exact,
+        "sd_within_0.001": sd_exact,
+        "joint_within_0.001": sum(
+            max(abs(x["pf_Sd"]-x["kc_Sd"]), abs(x["pf_Nd"]-x["kc_Nd"])) < 1e-3
+            for x in rows_audit if x["kc_Sd"] is not None and x["kc_Nd"] is not None
+        ),
+        "nd_within_0.001": nd_exact,
         "jc_saturated_kc_count": jc_sat_kc,
         "jc_saturated_exact_overlap": jc_sat_both,
         "n_reliable_ks_le_2_both": len(reliable),
@@ -178,11 +182,13 @@ def main() -> None:
         "kaks_mean_pf_minus_kc": round(float(np.mean(pf_ratio - kc_ratio)), 6),
         "kaks_max_abs_diff": round(float(np.max(np.abs(pf_ratio - kc_ratio))), 6),
         "spotlight_AT1G69810__AT5G15130": spot,
+        "joint_within_0.0001": sum(
+            max(abs(x["pf_Sd"]-x["kc_Sd"]), abs(x["pf_Nd"]-x["kc_Nd"])) < 1e-4
+            for x in rows_audit if x["kc_Sd"] is not None and x["kc_Nd"] is not None
+        ),
         "algorithmic_note": (
-            "PhytoFlow implements strict per-position stop-codon exclusion per Nei & Gojobori (1986) Eq. 1 "
-            "(f_i = syn_i / (syn_i + non_i)), whereas KaKs_Calculator 2.0 (-m NG) applies global rescaling "
-            "S = 3L * S_raw / (S_raw + N_raw) excluding pos-0 and pos-2 stop pathways only. "
-            "Sd and Nd agree identically (127/127 pairs to 1e-4)."
+            "Use the printed Sd and Nd values for both absolute tolerances. "
+            "Reported precision limits interpretation of the smaller differences."
         ),
     }
 

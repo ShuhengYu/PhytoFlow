@@ -1,0 +1,59 @@
+"""Check the installed distribution and the readiness of its local service."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from phytoflow import __version__
+
+
+def main():
+    dist = ROOT / "dist"
+    if len(sys.argv) > 1:
+        dist = Path(sys.argv[1]).resolve()
+    packaged = dist / "PhytoFlow"
+    exe = packaged / ("PhytoFlow.exe" if os.name == "nt" else "PhytoFlow")
+    if sys.platform == "darwin":
+        exe = dist / "PhytoFlow.app/Contents/MacOS/PhytoFlow"
+    for path in ("phytoflow/core/worker_contract.py","frontend/index.html",
+                 "plugins/plant-rnaseq/scripts/run_deseq2_enrich.R",
+                 "plugins/plant-gene-family/scripts/run_genefamily_remote.py"):
+        if (packaged/"_internal"/path).read_bytes() != (ROOT/path).read_bytes():
+            raise ValueError(f"Package contents differ for {path}")
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1",0))
+        port = listener.getsockname()[1]
+    with tempfile.TemporaryDirectory() as tmp:
+        process = subprocess.Popen(
+            [str(exe), "--web", "--no-browser", "--port", str(port)],
+            cwd=tmp, env=dict(os.environ, PHYTOFLOW_DATA_DIR=tmp),
+            creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        try:
+            for _ in range(120):
+                if process.poll() is not None:
+                    raise RuntimeError(f"Exited with code {process.returncode}")
+                try:
+                    with urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2) as response:
+                        data = json.load(response)
+                except OSError:
+                    time.sleep(.5)
+                    continue
+                if data["version"] != __version__ or Path(data["data_dir"]).resolve() != Path(tmp).resolve():
+                    raise ValueError("Unexpected build or data directory")
+                print("Local service ready", data["app"], data["version"], data["os"])
+                return
+            raise TimeoutError("Desktop service launch timed out")
+        finally:
+            process.terminate()
+            process.wait(timeout=15)
+
+
+if __name__ == "__main__":
+    main()

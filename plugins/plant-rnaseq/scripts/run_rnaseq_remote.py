@@ -27,6 +27,11 @@ import traceback
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+
+if (Path(__file__).parent / "worker_contract.py").is_file():
+    import worker_contract as contract
+else:
+    from phytoflow.core import worker_contract as contract
 from typing import Dict, List, Optional, Tuple
 
 
@@ -138,33 +143,10 @@ def normalize_plant_gene_id(raw_id: str, attrs: Dict[str, str]) -> str:
 def check_pe_library_protocol(fq1: Path, fq2: Path, max_reads: int = 2000) -> Tuple[bool, str]:
     """Guard against 3'-tag/UMI/BRB-seq paired-end libraries before standard PE alignment."""
 
-    def _scan(path: Path) -> Tuple[int, float, float]:
-        n = 0
-        pt = 0
-        lens: List[int] = []
-        with open_maybe_gz(path) as fh:
-            while n < max_reads:
-                h = fh.readline()
-                if not h:
-                    break
-                seq = fh.readline().strip().upper()
-                fh.readline()
-                fh.readline()
-                if not seq:
-                    break
-                n += 1
-                lens.append(len(seq))
-                if "TTTTTTTTTT" in seq:
-                    pt += 1
-        if n == 0:
-            return 0, 0.0, 0.0
-        lens.sort()
-        return n, round(pt / n * 100.0, 2), float(lens[len(lens) // 2])
-
-    n1, pt1, l1 = _scan(fq1)
-    n2, pt2, l2 = _scan(fq2)
-    if n1 == 0 or n2 == 0:
-        return True, ""
+    try:
+        (_, pt1, l1), (_, pt2, l2) = contract.paired_profile(fq1, fq2, max_reads)
+    except (ValueError, OSError, EOFError) as exc:
+        return False, f"FASTQ_INVALID: {exc}"
     asym_pt = (pt1 >= 25.0 and pt2 < 10.0) or (pt2 >= 25.0 and pt1 < 10.0)
     asym_len = (l1 <= 32.0 and l2 >= 50.0) or (l2 <= 32.0 and l1 >= 50.0)
     if asym_pt or asym_len:
@@ -196,81 +178,10 @@ def clean_gff_and_extract_transcripts(
         if cur is not None:
             genome_seqs[cur] = "".join(buf).upper()
 
-    chrom_map: Dict[str, str] = {}
-    for c in genome_seqs:
-        chrom_map[c] = c
-        chrom_map[c.lower()] = c
-        chrom_map.setdefault(re.sub(r"^chr", "", c, flags=re.IGNORECASE).lower(), c)
-
-    def resolve_chrom(raw_c: str) -> Optional[str]:
-        if raw_c in genome_seqs:
-            return raw_c
-        if raw_c.lower() in chrom_map:
-            return chrom_map[raw_c.lower()]
-        return chrom_map.get(re.sub(r"^chr", "", raw_c, flags=re.IGNORECASE).lower())
-
-    tx_to_gene: Dict[str, str] = {}
-    tx_exons: Dict[str, List[Tuple[str, int, int, str]]] = defaultdict(list)
-    tx_cds_utr: Dict[str, List[Tuple[str, int, int, str]]] = defaultdict(list)
-
     with open_maybe_gz(gff_path) as fh:
-        for raw in fh:
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            cols = line.split("\t")
-            if len(cols) < 9:
-                continue
-            resolved = resolve_chrom(cols[0])
-            if not resolved:
-                continue
-            ftype = cols[2].lower()
-            attrs = parse_gff_attrs(cols[8])
-            if ftype in ("mrna", "transcript", "lnc_rna", "ncrna", "primary_transcript"):
-                tid = attrs.get("ID") or attrs.get("transcript_id")
-                raw_gid = attrs.get("Parent") or attrs.get("gene_id") or attrs.get("locus_tag") or tid
-                if tid and raw_gid:
-                    tx_to_gene[tid] = normalize_plant_gene_id(raw_gid, attrs)
-            elif ftype in ("exon", "cds", "utr", "five_prime_utr", "three_prime_utr", "5'-utr", "3'-utr"):
-                parent = attrs.get("Parent") or attrs.get("transcript_id")
-                if not parent:
-                    continue
-                try:
-                    start, end = int(cols[3]), int(cols[4])
-                except ValueError:
-                    continue
-                if end < start:
-                    start, end = end, start
-                strand = cols[6] if cols[6] in ("+", "-") else "+"
-                raw_gid = attrs.get("gene_id") or attrs.get("locus_tag")
-                target = tx_exons if ftype == "exon" else tx_cds_utr
-                for tid in parent.split(","):
-                    if tid not in tx_to_gene and raw_gid:
-                        tx_to_gene[tid] = normalize_plant_gene_id(raw_gid, attrs)
-                    target[tid].append((resolved, start, end, strand))
-
-    # Gmove/Genoscope plant GFF3s (e.g., BnaOmics B. napus Darmor-bzh v10) omit explicit 'exon' features
-    # and encode exons as contiguous CDS + UTR intervals. Reconstruct exact merged exons when 'exon' is absent.
-    for tid, parts in tx_cds_utr.items():
-        if tid in tx_exons:
-            continue
-        by_chrom: Dict[Tuple[str, str], List[Tuple[int, int]]] = defaultdict(list)
-        for chrom, s, e, st in parts:
-            by_chrom[(chrom, st)].append((s, e))
-        merged: List[Tuple[str, int, int, str]] = []
-        for (chrom, st), ivs in by_chrom.items():
-            ivs.sort()
-            cur_s, cur_e = ivs[0]
-            for s, e in ivs[1:]:
-                if s <= cur_e + 1:
-                    if e > cur_e:
-                        cur_e = e
-                else:
-                    merged.append((chrom, cur_s, cur_e, st))
-                    cur_s, cur_e = s, e
-            merged.append((chrom, cur_s, cur_e, st))
-        merged.sort(key=lambda x: x[1])
-        tx_exons[tid] = merged
+        tx_to_gene, tx_exons, *_ = contract.parse_models(
+            fh, genome_seqs, parse_gff_attrs, normalize_plant_gene_id, audit=out_dir / "transcript_audit.tsv"
+        )
 
     tx2gene_tsv = out_dir / "tx2gene.tsv"
     clean_gtf = out_dir / "cleaned.gtf"
@@ -311,10 +222,14 @@ def read_sample_sheet(path: Path) -> List[Dict[str, str]]:
     text = path.read_text(encoding="utf-8-sig")
     delim = "\t" if "\t" in text.splitlines()[0] else ","
     rows = []
-    for row in csv.DictReader(text.splitlines(), delimiter=delim):
-        norm = {k.strip().lower(): (v or "").strip() for k, v in row.items() if k}
-        if norm.get("sample"):
-            rows.append(norm)
+    reader = csv.DictReader(text.splitlines(), delimiter=delim)
+    fields = [v.strip().lower() for v in reader.fieldnames or []]
+    if not {"sample", "condition"} <= set(fields) or len(fields) != len(set(fields)):
+        raise ValueError("Invalid sample sheet header")
+    for row in reader:
+        if None in row or None in row.values():
+            raise ValueError(f"Malformed sample sheet row {reader.line_num}")
+        rows.append({k.strip().lower(): v.strip() for k, v in row.items()})
     return rows
 
 
@@ -340,7 +255,7 @@ def main() -> None:
     input_type = str(cfg.get("input_type", "fastq")).lower()
     aligner = str(cfg.get("aligner", "salmon")).lower()
     de_method = str(cfg.get("de_method", "deseq2")).lower()
-    app_version = str(cfg.get("app_version", "0.5.0"))
+    app_version = str(cfg.get("app_version", "0.5.1"))
     commands_log: List[str] = []
     qc_summary: Dict[str, Dict[str, float]] = {}
     input_checksums: Dict[str, str] = {}
@@ -356,6 +271,8 @@ def main() -> None:
         samples = read_sample_sheet(sample_sheet_path)
         if not samples:
             raise RuntimeError("Sample sheet is empty.")
+        contract.validate_samples([s["sample"] for s in samples], [s["condition"] for s in samples],
+                                  cfg.get("control_group", "Control"), cfg.get("treatment_group", "Treatment"))
         sample_groups = {s["sample"]: s["condition"] for s in samples}
         (results_dir / "sample_groups.json").write_text(json.dumps(sample_groups, indent=2), encoding="utf-8")
         input_checksums[sample_sheet_path.name] = sha256_short(sample_sheet_path)
@@ -370,37 +287,14 @@ def main() -> None:
             if not src_counts.exists():
                 raise RuntimeError(f"Remote matrix mode requires an existing counts_matrix file: '{src_counts}'")
             input_checksums[src_counts.name] = sha256_short(src_counts)
-            raw_text = src_counts.read_text(encoding="utf-8-sig").splitlines()
-            if len(raw_text) < 2:
-                raise RuntimeError("Count matrix has fewer than 2 lines.")
-            delim = "\t" if "\t" in raw_text[0] else ","
-            header = [h.strip() for h in raw_text[0].split(delim)]
-            s_cols = header[1:]
-            missing_s = [s["sample"] for s in samples if s["sample"] not in s_cols]
-            if missing_s:
-                raise RuntimeError(f"Sample sheet entries missing in count matrix: {missing_s}")
-
-            rows_parsed = []
-            col_sums = [0.0] * len(s_cols)
-            for ln in raw_text[1:]:
-                if not ln.strip():
-                    continue
-                parts = ln.split(delim)
-                if len(parts) < len(header):
-                    continue
-                gid = parts[0].strip()
-                vals = [float(x) for x in parts[1 : len(header)]]
-                for j, v in enumerate(vals):
-                    col_sums[j] += v
-                rows_parsed.append((gid, vals))
-
+            s_cols, rows_parsed, col_sums = contract.read_counts(src_counts, sample_groups)
             with counts_tsv.open("w", encoding="utf-8", newline="\n") as cfh, cpm_tsv.open(
                 "w", encoding="utf-8", newline="\n"
             ) as pfh:
                 cfh.write("gene_id\t" + "\t".join(s_cols) + "\n")
                 pfh.write("gene_id\t" + "\t".join(s_cols) + "\n")
                 for gid, vals in rows_parsed:
-                    cfh.write(gid + "\t" + "\t".join(str(int(round(v))) for v in vals) + "\n")
+                    cfh.write(gid + "\t" + "\t".join(str(v) for v in vals) + "\n")
                     cpms = [(v / (col_sums[j] / 1e6)) if col_sums[j] > 0 else 0.0 for j, v in enumerate(vals)]
                     pfh.write(gid + "\t" + "\t".join(f"{c:.4f}" for c in cpms) + "\n")
 
@@ -421,10 +315,14 @@ def main() -> None:
             input_checksums[gff_path.name] = sha256_short(gff_path)
 
             # Screen PE reads for 3'-UMI/poly(T) protocol mismatch BEFORE running fastp/alignment!
-            for s in samples[:3]:
+            if len({bool(s.get("fastq_2")) for s in samples}) > 1:
+                raise ValueError("Mixed SE and PE libraries are unsupported")
+            for s in samples:
                 fq1 = Path(s["fastq_1"])
                 fq2 = Path(s["fastq_2"]) if s.get("fastq_2") else None
-                if fq2 and fq1.exists() and fq2.exists():
+                if not fq1.is_file() or (fq2 and not fq2.is_file()):
+                    raise ValueError(f"Missing FASTQ file for {s['sample']}")
+                if fq2:
                     ok_proto, proto_msg = check_pe_library_protocol(fq1, fq2)
                     if not ok_proto:
                         raise RuntimeError(f"Sample '{s['sample']}': {proto_msg}")
@@ -433,6 +331,7 @@ def main() -> None:
             clean_gtf, tx2gene_tsv, transcripts_fa, gene_lengths = clean_gff_and_extract_transcripts(
                 genome_fa, gff_path, ref_dir
             )
+            shutil.copyfile(ref_dir / "transcript_audit.tsv", results_dir / "transcript_audit.tsv")
             state.set_step(
                 "preflight",
                 "completed",
@@ -463,7 +362,7 @@ def main() -> None:
 
                 qc_pct = 24 + int(14 * (idx_s - 1) / max(1, len(samples)))
                 state.set_step("qc", "running", qc_pct, f"fastp QC sample {idx_s}/{len(samples)}: {sname}")
-                if not (resume and done_flag.exists() and out1.exists() and jpath.exists()):
+                if not (resume and done_flag.exists() and out1.exists() and (not out2 or out2.exists()) and jpath.exists()):
                     cmd = ["fastp", "-i", str(fq1), "-o", str(out1), "-w", str(fastp_threads), "-j", str(jpath), "-h", str(hpath)]
                     if fq2 and out2:
                         cmd.extend(["-I", str(fq2), "-O", str(out2)])
@@ -521,12 +420,11 @@ def main() -> None:
                     with qsf.open("r", encoding="utf-8") as fh:
                         reader = csv.DictReader(fh, delimiter="\t")
                         for row in reader:
-                            gid = tx2gene.get(row["Name"], row["Name"])
-                            if gid not in gene_counts:
-                                gene_counts[gid] = {s: 0.0 for s in sample_names}
-                                gene_tpm[gid] = {s: 0.0 for s in sample_names}
+                            gid = tx2gene[row["Name"]]
                             gene_counts[gid][sname] += float(row["NumReads"])
                             gene_tpm[gid][sname] += float(row["TPM"])
+
+                contract.scaled_tpm(gene_counts, gene_tpm, sample_names)
 
                 with counts_tsv.open("w", encoding="utf-8", newline="\n") as cfh, tpm_tsv.open(
                     "w", encoding="utf-8", newline="\n"
@@ -594,8 +492,10 @@ def main() -> None:
                 parsed = []
                 for r in data_rows:
                     gid = r[0]
-                    length_kb = max(float(r[5]) / 1000.0, 0.1)
-                    cnts = [int(float(v)) for v in r[6 : 6 + len(sample_names)]]
+                    length_kb = float(r[5]) / 1000.0
+                    if len(r) != 6 + len(sample_names) or length_kb <= 0:
+                        raise ValueError(f"Invalid featureCounts record for {gid}")
+                    cnts = [int(v) for v in r[6:]]
                     rpks = [c / length_kb for c in cnts]
                     for j, val in enumerate(rpks):
                         rpk_sums[j] += val
@@ -624,6 +524,8 @@ def main() -> None:
         if annot_arg != "NONE" and Path(annot_arg).exists():
             input_checksums[Path(annot_arg).name] = sha256_short(Path(annot_arg))
 
+        if annot_arg != "NONE":
+            shutil.copyfile(annot_arg, results_dir / "annotation_input.tsv")
         r_cmd = [
             rscript_bin,
             cfg["r_script_path"],
@@ -667,6 +569,8 @@ def main() -> None:
             "parameters": {
                 "input_type": input_type,
                 "expression_unit": expression_unit,
+                "count_method": "scaledTPM" if input_type == "fastq" and aligner == "salmon" else "counts",
+                "ora_background": "finite_padj_and_lfc",
                 "aligner": aligner if input_type != "matrix" else "matrix_only",
                 "de_method": de_method,
                 "threads": threads,
@@ -686,6 +590,7 @@ def main() -> None:
             ],
         }
         (results_dir / "reproducibility_bundle.json").write_text(json.dumps(bundle, indent=2), encoding="utf-8")
+        contract.write_result_manifest(results_dir)
         state.finish("completed")
     except Exception as exc:
         traceback.print_exc()

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 def utc_now_iso() -> str:
@@ -88,6 +88,9 @@ class SampleEntry(BaseModel):
 
 class PreflightRequest(BaseModel):
     mode: Literal["local", "remote_ssh"] = "local"
+    upload_local_inputs: bool = False
+    control_group: str = ""
+    treatment_group: str = ""
     input_type: Literal["fastq", "matrix", "demo"] = "fastq"
     fastq_dir: str = ""
     genome_fasta: str = ""
@@ -108,7 +111,7 @@ class PreflightReport(BaseModel):
     detected_samples: List[SampleEntry] = Field(default_factory=list)
     genome_stats: Dict[str, Any] = Field(default_factory=dict)
     gff_stats: Dict[str, Any] = Field(default_factory=dict)
-    recommended_engine: Literal["kallisto", "salmon", "hisat2_featurecounts", "matrix_only"] = "salmon"
+    recommended_engine: Literal["kallisto", "salmon", "hisat2_featurecounts", "matrix_only", "demo_kmer"] = "salmon"
 
 
 # ---------------------------------------------------------------------------
@@ -117,6 +120,29 @@ class PreflightReport(BaseModel):
 
 
 class JobConfig(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def local_defaults(cls, values):
+        if isinstance(values, dict) and values.get("execution_mode", "local") == "local":
+            return {"aligner": "kallisto", "de_method": "py_nb", "tree_method": "upgma_local", **values}
+        return values
+
+    def validate_methods(self):
+        if self.plugin_id == "plant-gene-family":
+            if self.input_type == "matrix" or (self.input_type == "demo" and self.execution_mode == "remote_ssh"):
+                raise RuntimeError("Gene-family analysis requires reference files or a local demo.")
+            if self.execution_mode == "local" and (self.tree_method != "upgma_local" or self.seed_protein_fasta):
+                raise RuntimeError("Local family analysis supports HMM and UPGMA only. Use SSH for seed filtering or ML trees.")
+        if self.plugin_id == "plant-rnaseq":
+            if self.input_type == "fastq" and not self.auto_clean_gff:
+                raise RuntimeError("Transcript extraction requires GFF normalization.")
+            if self.execution_mode == "local":
+                if self.de_method != "py_nb":
+                    raise RuntimeError("Local RNA-seq supports Python moderated t only. Use SSH for DESeq2 or edgeR.")
+                if self.input_type == "fastq" and self.aligner != "kallisto":
+                    raise RuntimeError("Local FASTQ analysis requires Kallisto. Use SSH for Salmon or HISAT2.")
+
+
     job_name: str = Field(..., min_length=1, max_length=120)
     plugin_id: str = "plant-rnaseq"
     execution_mode: Literal["local", "remote_ssh"] = "local"

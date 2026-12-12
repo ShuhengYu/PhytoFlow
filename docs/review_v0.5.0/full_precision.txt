@@ -1,0 +1,24 @@
+7c7a66 raw 282 reported 282 changed 0 maxLFCerr 4.9999496174e-05 maxQerr 1.3933298959e-13
+c7b73b raw 331 reported 331 changed 0 maxLFCerr 4.9999826427e-05 maxQerr 1.6781021017e-13
+ed41a2 raw 440 reported 440 changed 0 maxLFCerr 4.9995988366e-05 maxQerr 5.5511151231e-16
+e75a3e raw 8870 reported 8870 changed 0 maxLFCerr 4.9999496996e-05 maxQerr 5.5511151231e-16
+3441a0 raw 9204 reported 9204 changed 0 maxLFCerr 4.999787054e-05 maxQerr 4.9960036108e-16
+4299cd raw 7162 reported 7162 changed 0 maxLFCerr 4.9993444143e-05 maxQerr 5.5511151231e-16
+0ab05e raw 17875 reported 17876 changed 1 maxLFCerr 4.9998931335e-05 maxQerr 5.5511151231e-16
+                              lfc           padj           bm   sig
+C04p37650.1_BnaDAR -0.99997919162 7.90270743e-05 4.0384958607 FALSE
+4cf09a raw 16917 reported 16917 changed 0 maxLFCerr 4.9998548543e-05 maxQerr 1.1363504593e-07
+4bd7d6 raw 16893 reported 16895 changed 2 maxLFCerr 4.9999261735e-05 maxQerr 2.5286877059e-07
+                              lfc             padj            bm   sig
+A02p42830.1_BnaDAR -0.99998667033 3.0599666626e-02  31.885422172 FALSE
+A09p03160.1_BnaDAR -0.99996328451 1.6762259644e-05 102.581422159 FALSE
+pair  n_corr  shared_global  Jaccard  r  rho  shared_in_corr  opposite_shared
+4cf09a 4bd7d6 45015 14918 0.78964641118 0.9822898601 0.98202948154 13237 0
+4cf09a 0ab05e 18133 16842 0.9382729805 0.99995851522 0.99998890855 5156 0
+7c7a66 c7b73b 16322 229 0.59635416667 0.96605235777 0.95811758273 183 0
+7c7a66 ed41a2 14415 281 0.63718820862 0.99973267513 0.99984158251 201 0
+e75a3e 3441a0 22860 8815 0.95204665731 0.98984896323 0.99004149944 8815 0
+e75a3e 4299cd 22104 6886 0.7528974415 0.97459116714 0.96653789181 6886 0
+ calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes
+calcNormFactors has been renamed to normLibSizes

@@ -5,7 +5,7 @@ Design invariants:
 - Every remote argument and path is strictly quoted with `shlex.quote`.
 - All uploaded scripts and JSON configs are LF-normalized (no Windows CRLF breakage on Linux).
 - Detached execution via `setsid nohup ... < /dev/null` so closing laptop never kills remote jobs.
-- Built-in shared-server CPU load guardrail to protect multi-user lab servers (e.g., gls).
+- Built-in shared-server CPU load guardrail to protect multi-user lab servers.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from phytoflow.config import ServerProfile
+from phytoflow.core.worker_contract import result_hashes
 
 
 def _ssh_base_cmd(profile: ServerProfile, connect_timeout: int = 8) -> List[str]:
@@ -32,7 +33,7 @@ def _ssh_base_cmd(profile: ServerProfile, connect_timeout: int = 8) -> List[str]
         "-o",
         "BatchMode=yes",
         "-o",
-        "StrictHostKeyChecking=accept-new",
+        "StrictHostKeyChecking=yes",
     ]
     if profile.ssh_alias:
         cmd.append(profile.ssh_alias)
@@ -53,7 +54,7 @@ def _scp_target(profile: ServerProfile, remote_path: str) -> Tuple[List[str], st
         "-o",
         "BatchMode=yes",
         "-o",
-        "StrictHostKeyChecking=accept-new",
+        "StrictHostKeyChecking=yes",
     ]
     if profile.ssh_alias:
         return cmd, f"{profile.ssh_alias}:{remote_path}"
@@ -167,8 +168,6 @@ def upload_path(profile: ServerProfile, local_path: Path, remote_path: str, recu
 
 def download_directory(profile: ServerProfile, remote_dir: str, local_dir: Path) -> None:
     """Pull lightweight results directory from remote server back to local desktop workspace."""
-    import shutil
-
     local_dir.mkdir(parents=True, exist_ok=True)
     clean_remote = remote_dir.rstrip("/")
     leaf_name = posixpath.basename(clean_remote)
@@ -178,19 +177,30 @@ def download_directory(profile: ServerProfile, remote_dir: str, local_dir: Path)
     target_sub = (resolved_local / leaf_name).resolve()
     if target_sub.parent != resolved_local:
         raise ValueError(f"Resolved download target {target_sub} is not a strict child of {resolved_local}")
-    if target_sub.exists():
-        shutil.rmtree(target_sub)
+    if (resolved_local / leaf_name).is_symlink() or target_sub.name != leaf_name:
+        raise ValueError("Unexpected download target")
     base_cmd, target = _scp_target(profile, clean_remote)
-    proc = subprocess.run(
-        base_cmd + ["-r", target, str(local_dir)],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=300,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"SCP download failed ({remote_dir} -> {local_dir}): {proc.stderr}")
+    with tempfile.TemporaryDirectory(dir=resolved_local, prefix=".incoming-") as tmp:
+        proc = subprocess.run(base_cmd + ["-r", target, tmp], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=300)
+        incoming = Path(tmp) / leaf_name
+        if proc.returncode or not incoming.is_dir() or incoming.is_symlink() or not any(incoming.iterdir()):
+            raise RuntimeError(f"Incomplete SCP download of {remote_dir}: {proc.stderr}")
+        if leaf_name == "results":
+            bundle = json.loads((incoming / "reproducibility_bundle.json").read_text(encoding="utf-8"))
+            manifest = incoming / "transfer_manifest.json"
+            if manifest.exists() or bundle.get("app_version") == "0.5.1":
+                if not manifest.is_file() or result_hashes(incoming) != json.loads(manifest.read_text(encoding="utf-8")):
+                    raise RuntimeError("Result manifest mismatch. Previous local results were preserved.")
+        backup = Path(tmp) / ".previous"
+        if target_sub.exists():
+            target_sub.rename(backup)
+        try:
+            incoming.rename(target_sub)
+        except OSError:
+            if backup.exists():
+                backup.rename(target_sub)
+            raise
 
 
 def compute_safe_threads(requested: int, profile: ServerProfile, cpu_count: int, load_1m: float) -> int:
@@ -290,43 +300,51 @@ def upload_bundle(
 
     Avoids triggering sshd MaxStartups rate limits on busy multi-user university/HPC servers.
     """
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
-        for rel_path, content in (text_files or {}).items():
-            data = content.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
-            info = tarfile.TarInfo(name=rel_path.lstrip("/"))
-            info.size = len(data)
-            info.mode = 0o644
-            tf.addfile(info, io.BytesIO(data))
-        for rel_path, local_p in (local_paths or {}).items():
-            arc = rel_path.lstrip("/")
-            if local_p.is_dir():
-                for child in sorted(local_p.rglob("*")):
-                    if child.is_file():
-                        sub_rel = child.relative_to(local_p).as_posix()
-                        tf.add(child, arcname=f"{arc}/{sub_rel}")
-            elif local_p.is_file():
-                tf.add(local_p, arcname=arc)
+    with tempfile.TemporaryFile() as buf:
+        with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+            for rel_path, content in (text_files or {}).items():
+                data = content.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
+                info = tarfile.TarInfo(name=rel_path.lstrip("/"))
+                info.size = len(data)
+                info.mode = 0o644
+                tf.addfile(info, io.BytesIO(data))
+            for rel_path, local_p in (local_paths or {}).items():
+                arc = rel_path.lstrip("/")
+                if local_p.is_dir():
+                    for child in sorted(local_p.rglob("*")):
+                        if child.is_file():
+                            sub_rel = child.relative_to(local_p).as_posix()
+                            tf.add(child, arcname=f"{arc}/{sub_rel}")
+                elif local_p.is_file():
+                    tf.add(local_p, arcname=arc)
 
-    payload = buf.getvalue()
-    remote_cmd = f"mkdir -p {shlex.quote(remote_root_dir)} && tar -xzf - -C {shlex.quote(remote_root_dir)}"
-    cmd = _ssh_base_cmd(profile, connect_timeout=15) + [remote_cmd]
-    import time
+        remote_cmd = f"mkdir -p {shlex.quote(remote_root_dir)} && tar -xzf - -C {shlex.quote(remote_root_dir)}"
+        cmd = _ssh_base_cmd(profile, connect_timeout=15) + [remote_cmd]
+        import time
 
-    last_exc: Optional[Exception] = None
-    for attempt in range(1, 3):
-        try:
-            proc = subprocess.run(cmd, input=payload, capture_output=True, timeout=timeout)
-            if proc.returncode != 0:
-                err = proc.stderr.decode("utf-8", errors="replace")
-                raise RuntimeError(f"SSH tar bundle staging failed to {remote_root_dir}: {err}")
-            return
-        except subprocess.TimeoutExpired as exc:
-            last_exc = exc
-            if attempt < 2:
-                time.sleep(4.0)
-    assert last_exc is not None
-    raise last_exc
+        last_exc: Optional[Exception] = None
+        for attempt in range(1, 3):
+            try:
+                buf.seek(0)
+                proc = subprocess.run(cmd, stdin=buf, capture_output=True, timeout=timeout)
+                if proc.returncode != 0:
+                    err = proc.stderr.decode("utf-8", errors="replace")
+                    raise RuntimeError(f"SSH tar bundle staging failed to {remote_root_dir}: {err}")
+                return
+            except subprocess.TimeoutExpired as exc:
+                last_exc = exc
+                if attempt < 2:
+                    time.sleep(4.0)
+        assert last_exc is not None
+        raise last_exc
+
+
+def read_remote_pid(profile: ServerProfile, remote_job_dir: str) -> int:
+    path = shlex.quote(posixpath.join(remote_job_dir, "runner.pid"))
+    rc, out, _ = run_ssh_command(profile, f"cat {path}", timeout=15, retries=1)
+    if rc or not out.strip().isdigit() or int(out.strip()) <= 1:
+        raise RuntimeError("No confirmed remote worker PID. Check the server job directory.")
+    return int(out.strip())
 
 
 def launch_detached_remote_pipeline(
@@ -339,9 +357,12 @@ def launch_detached_remote_pipeline(
     rna_python = posixpath.join(profile.conda_base, "envs", profile.rna_env, "bin", "python3")
     log_path = posixpath.join(remote_job_dir, "runner.log")
     pid_path = posixpath.join(remote_job_dir, "runner.pid")
+    launch_mark = posixpath.join(remote_job_dir, ".launched")
 
     cmd = (
-        f"mkdir -p {shlex.quote(remote_job_dir)} && "
+        f"mkdir -p {shlex.quote(remote_job_dir)} || exit 1; "
+        f"if ! mkdir {shlex.quote(launch_mark)} 2>/dev/null; then "
+        f"cat {shlex.quote(pid_path)}; exit $?; fi; "
         f"PYBIN={shlex.quote(rna_python)}; "
         f"[ -x \"$PYBIN\" ] || PYBIN=$(command -v python3); "
         f"setsid nohup \"$PYBIN\" -u {shlex.quote(remote_script_path)} "
@@ -349,10 +370,15 @@ def launch_detached_remote_pipeline(
         f"> {shlex.quote(log_path)} 2>&1 < /dev/null & "
         f"PID=$!; echo $PID > {shlex.quote(pid_path)}; echo $PID"
     )
-    rc, out, err = run_ssh_command(profile, cmd, timeout=60, retries=3)
+    try:
+        rc, out, err = run_ssh_command(profile, cmd, timeout=60, retries=1)
+    except subprocess.TimeoutExpired:
+        return read_remote_pid(profile, remote_job_dir)
     if rc != 0:
         raise RuntimeError(f"Failed to launch remote job: {err}")
-    pid_str = out.strip().splitlines()[-1].strip()
+    pid_str = out.strip().splitlines()[-1].strip() if out.strip() else ""
+    if not pid_str.isdigit() or int(pid_str) <= 1:
+        return read_remote_pid(profile, remote_job_dir)
     return int(pid_str)
 
 
@@ -403,7 +429,10 @@ def poll_remote_job(profile: ServerProfile, remote_job_dir: str, pid: Optional[i
 
 def cancel_remote_job(profile: ServerProfile, pid: int) -> bool:
     """Gracefully terminate a detached remote job process group (returns True only if signal succeeded)."""
+    if int(pid) <= 1:
+        return False
     rc, _, _ = run_ssh_command(
-        profile, f"kill -TERM -{int(pid)} 2>/dev/null || kill -TERM {int(pid)} 2>/dev/null", retries=1
+        profile, f"(kill -TERM -{int(pid)} 2>/dev/null || kill -TERM {int(pid)} 2>/dev/null) || exit 1; "
+                 f"for n in 1 2 3 4 5; do kill -0 -{int(pid)} 2>/dev/null || exit 0; sleep 1; done; exit 1", retries=1
     )
     return rc == 0

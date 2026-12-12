@@ -5,7 +5,7 @@ Pure-Python scientific implementations (cross-platform Win/macOS/Linux, zero ext
 - ExPASy ProtParam-compatible physicochemical properties (Length, MW kDa, pI, GRAVY, Aliphatic Index, Instability)
 - Built-in offline plant cis-regulatory element scanner (20 curated hormone/stress/defense/light elements)
 - Iterative conserved motif discovery (PWM-enriched ungapped motifs; detects WRKYGQK & zinc fingers offline)
-- Tandem vs Segmental/WGD duplication detection + exact Nei-Gojobori (1986) Ka/Ks with Jukes-Cantor correction
+- Distance classification of candidate pairs + Nei-Gojobori (1986) Ka/Ks with Jukes-Cantor correction
 - Local lightweight UPGMA/NJ Newick builder + synthetic WRKY demo generator for zero-server desktop trials
 """
 
@@ -19,6 +19,8 @@ import random
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
+
+from phytoflow.core import worker_contract as contract
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -198,78 +200,11 @@ def extract_plant_proteome_and_structures(
             genome[cur] = "".join(buf).upper()
 
     chrom_lengths = {c: len(s) for c, s in genome.items()}
-    chrom_map: Dict[str, str] = {}
-    for c in genome:
-        chrom_map[c] = c
-        chrom_map[c.lower()] = c
-        chrom_map.setdefault(re.sub(r"^chr", "", c, flags=re.IGNORECASE).lower(), c)
-
-    def resolve_chrom(raw_c: str) -> Optional[str]:
-        if raw_c in genome:
-            return raw_c
-        if raw_c.lower() in chrom_map:
-            return chrom_map[raw_c.lower()]
-        return chrom_map.get(re.sub(r"^chr", "", raw_c, flags=re.IGNORECASE).lower())
-
-    tx_to_gene: Dict[str, str] = {}
-    tx_cds: Dict[str, List[Tuple[str, int, int, str, int]]] = defaultdict(list)
-    tx_exons: Dict[str, List[Tuple[int, int]]] = defaultdict(list)
-    gene_coords: Dict[str, Tuple[str, int, int, str]] = {}
-    gene_symbols: Dict[str, str] = {}
-
     with _open_maybe_gz(gff_path) as fh:
-        for raw in fh:
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            cols = line.split("\t")
-            if len(cols) < 9:
-                continue
-            chrom = resolve_chrom(cols[0])
-            if not chrom:
-                continue
-            ftype = cols[2].lower()
-            attrs = _parse_gff_attrs(cols[8])
-            try:
-                start, end = int(cols[3]), int(cols[4])
-            except ValueError:
-                continue
-            strand = cols[6] if cols[6] in ("+", "-") else "+"
-            phase = int(cols[7]) if cols[7] in ("0", "1", "2") else 0
+        tx_to_gene, tx_exons, tx_cds, gene_coords, gene_symbols, quality = contract.parse_models(
+            fh, genome, _parse_gff_attrs, _normalize_plant_gene_id, coding=True, audit=out_dir / "transcript_audit.tsv"
+        )
 
-            if ftype == "gene":
-                raw_gid = attrs.get("ID") or attrs.get("gene_id")
-                if raw_gid:
-                    gid = _normalize_plant_gene_id(raw_gid, attrs)
-                    gene_coords[gid] = (chrom, start, end, strand)
-                    sym = (attrs.get("gene") or attrs.get("Name") or "").strip()
-                    if sym and sym != gid and not sym.startswith("gene-") and not sym.startswith("gene:"):
-                        gene_symbols[gid] = sym
-            elif ftype in ("mrna", "transcript", "lnc_rna", "ncrna", "primary_transcript"):
-                tid = attrs.get("ID") or attrs.get("transcript_id")
-                raw_gid = attrs.get("Parent") or attrs.get("gene_id") or attrs.get("locus_tag") or tid
-                if tid and raw_gid:
-                    gid = _normalize_plant_gene_id(raw_gid, attrs)
-                    tx_to_gene[tid] = gid
-                    gene_coords.setdefault(gid, (chrom, start, end, strand))
-                    sym = (attrs.get("gene") or "").strip()
-                    if sym and sym != gid and gid not in gene_symbols:
-                        gene_symbols[gid] = sym
-            elif ftype == "exon":
-                parent = attrs.get("Parent") or attrs.get("transcript_id")
-                if parent:
-                    for tid in parent.split(","):
-                        tx_exons[tid].append((start, end))
-            elif ftype == "cds":
-                parent = attrs.get("Parent") or attrs.get("transcript_id")
-                raw_gid = attrs.get("gene_id") or attrs.get("locus_tag")
-                if parent:
-                    for tid in parent.split(","):
-                        if tid not in tx_to_gene and raw_gid:
-                            tx_to_gene[tid] = _normalize_plant_gene_id(raw_gid, attrs)
-                        tx_cds[tid].append((chrom, start, end, strand, phase))
-
-    # Pick longest CDS/protein isoform per gene
     best_by_gene: Dict[str, Dict[str, Any]] = {}
     for tid, segs in tx_cds.items():
         gid = tx_to_gene.get(tid, tid)
@@ -295,7 +230,7 @@ def extract_plant_proteome_and_structures(
                 gid, (chrom, min(x[1] for x in segs), max(x[2] for x in segs), strand)
             )
             cds_intervals = sorted([(x[1], x[2]) for x in segs])
-            exon_intervals = sorted(tx_exons.get(tid, cds_intervals))
+            exon_intervals = tx_exons[tid]
             best_by_gene[gid] = {
                 "gene_id": gid,
                 "official_symbol": gene_symbols.get(gid, ""),
@@ -308,6 +243,7 @@ def extract_plant_proteome_and_structures(
                 "protein": prot_seq,
                 "cds_intervals": cds_intervals,
                 "exon_intervals": exon_intervals,
+                "exon_source": quality[tid][0], "metadata_conflicts": quality[tid][1],
             }
 
     prot_fa = out_dir / "longest_proteins.fa"
@@ -692,7 +628,7 @@ def classify_duplication_mode(
             return "Tandem"
         if dist <= proximal_max_bp:
             return "Proximal"
-    return "Dispersed / WGD-candidate"
+    return "Dispersed"
 
 
 def analyze_duplications_and_kaks(

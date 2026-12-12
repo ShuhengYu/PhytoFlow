@@ -55,7 +55,7 @@ def get_demo_tsv(chart_id: str) -> str:
 
     if chart_id == "pie_donut":
         rows = [
-            {"Category": "Dispersed / WGD-candidate", "Count": 142},
+            {"Category": "Dispersed", "Count": 142},
             {"Category": "Tandem duplication", "Count": 38},
             {"Category": "Proximal duplication", "Count": 16},
             {"Category": "Singleton", "Count": 24},

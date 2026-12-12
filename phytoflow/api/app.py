@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from phytoflow.core.de_table import read_de_table, significant
 from phytoflow import __app_name__, __version__
 from phytoflow.charts import BioChartManager, CHART_SPEC_MAP, get_demo_tsv
 from phytoflow.charts.engine import JOB_ARTIFACT_CHARTS
@@ -178,7 +179,10 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
 
     @app.post("/api/jobs", response_model=JobState)
     def submit_job(config: JobConfig) -> JobState:
-        return job_manager.submit_job(config)
+        try:
+            return job_manager.submit_job(config)
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/api/jobs/{job_id}", response_model=JobState)
     def get_job(job_id: str) -> JobState:
@@ -235,20 +239,19 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
             return {"rows": [], "total": 0, "total_all": 0, "page": 1, "page_size": page_size, "has_file": False}
         deg_file = _resolve_safe_job_file(Path(state.local_work_dir), raw_deg)
         try:
-            df = pd.read_csv(deg_file, sep="\t")
+            df = read_de_table(deg_file)
         except pd.errors.EmptyDataError:
             return {"rows": [], "total": 0, "total_all": 0, "page": 1, "page_size": page_size, "has_file": True}
         except pd.errors.ParserError as exc:
             raise HTTPException(status_code=400, detail=f"Malformed DEG table: {exc}")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         total_all = int(len(df))
-        for col in ("log2FoldChange", "padj", "pvalue", "baseMean"):
-            if col in df.columns:
-                df[col] = pd.to_numeric(df[col], errors="coerce")
         if q.strip() and "gene_id" in df.columns:
             needle = q.strip().lower()
             df = df[df["gene_id"].astype(str).str.lower().str.contains(needle, regex=False)]
         if only_sig and {"log2FoldChange", "padj"}.issubset(df.columns):
-            df = df[(df["padj"] < padj_max) & (df["log2FoldChange"].abs() >= lfc_min)]
+            df = df[significant(df, lfc_min, padj_max)]
 
         asc = sort_dir.lower() != "desc"
         if sort_by == "abs_lfc" and "log2FoldChange" in df.columns:
@@ -393,6 +396,13 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
+    def active_table(job, name):
+        if name in ("deg_results.tsv", "enrichment_results.tsv"):
+            selected = job.outputs.get(Path(name).stem)
+            if selected:
+                return Path(selected)
+        return Path(job.local_work_dir) / "results" / name
+
     @app.get("/api/charts/job-artifacts")
     def charts_job_artifacts() -> List[Dict[str, object]]:
         items: List[Dict[str, object]] = []
@@ -405,7 +415,7 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
                 continue
             artifacts: List[Dict[str, object]] = []
             for fname, rec_charts in JOB_ARTIFACT_CHARTS.items():
-                cand = (res_dir / fname).resolve()
+                cand = active_table(st, fname).resolve()
                 if job_root in cand.parents and cand.exists() and cand.is_file():
                     artifacts.append({
                         "filename": fname,
@@ -430,7 +440,7 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
             raise HTTPException(status_code=403, detail="Invalid artifact filename")
         if not req.artifact_name.lower().endswith((".tsv", ".csv", ".txt", ".xlsx")):
             raise HTTPException(status_code=400, detail="Only tabular result files (.tsv/.csv/.txt/.xlsx) can be imported")
-        raw_path = Path(st.local_work_dir) / "results" / req.artifact_name
+        raw_path = active_table(st, req.artifact_name)
         safe_path = _resolve_safe_job_file(Path(st.local_work_dir), raw_path)
         try:
             return chart_manager.import_job_file(

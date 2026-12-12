@@ -82,7 +82,7 @@ def auto_map_columns(spec: ChartSpec, table: ParsedTable) -> Dict[str, object]:
             if chosen:
                 break
         # 1b. Substring match for hints with length >= 2
-        if chosen is None:
+        if chosen is None and role.key != "padj":
             for hint in role.hints:
                 h = hint.lower()
                 if len(h) < 2:

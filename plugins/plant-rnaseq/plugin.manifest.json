@@ -57,8 +57,8 @@
       "label_zh": "非模式植物 GO / KEGG 注释表（可选）",
       "type": "file",
       "required": false,
-      "help": "Tab-delimited gene_id, term_id, term_name, ontology(GO_BP/GO_MF/GO_CC/KEGG) or eggNOG-mapper output.",
-      "help_zh": "支持自定义四列制表符注释表或 eggNOG-mapper 注释结果，用于任意非模式植物富集分析。",
+      "help": "Tab-delimited gene_id, term_id, term_name, optional ontology (GO_BP/GO_MF/GO_CC/KEGG). Convert other formats first.",
+      "help_zh": "制表符列为 gene_id、term_id、term_name，可选 ontology。请先转换其他注释格式。",
       "section": "inputs"
     }
   ],
@@ -81,8 +81,8 @@
       "type": "select",
       "default": "deseq2",
       "options": ["deseq2", "edger", "py_nb"],
-      "help": "DESeq2/edgeR via R on remote server; pure-Python Negative Binomial / Wald fallback in zero-R local mode.",
-      "help_zh": "远程模式默认调用 R DESeq2/edgeR；本机零 R 环境下自动提供纯 Python 负二项/Wald 引擎。",
+      "help": "Remote R runs DESeq2 or edgeR. Local analysis uses a Python moderated t test.",
+      "help_zh": "远端使用 DESeq2 或 edgeR。本地使用 Python 实现的调节 t 检验。",
       "section": "parameters"
     },
     {
