@@ -67,7 +67,11 @@ After building the desktop folder, run `python scripts/smoke_desktop.py dist --u
 
 The check launches the packaged service with a temporary data directory and tests both demo workflows, all 24 chart previews, filtering, zoom, export state and responsive layouts in Chinese and English. It uses a browser and leaves verification of the native window and platform file dialogs to a separate desktop test.
 
-## Replay a BioChart export
+The [follow-up validation](docs/review_v0.5.2/VALIDATION_zh.md) distinguishes native UI
+checks, saved-file checks and plant reprocessing from the results of the original release.
+See the [comparison guide](scripts/compare/README.md) for the experiments behind Tables S7–S10.
+
+## Replay a BioChart export from the candidate build
 
 Each newly exported chart ZIP includes the plotting table, settings, rendering modules,
 license, pinned direct Python requirements and a bilingual README. Review the table and
@@ -75,6 +79,11 @@ recipe before sharing. In a compatible fresh Python environment, extract the who
 install its requirements and run `python reproduce_chart.py`. Rendering is offline once
 the dependencies are installed. The desktop executable and a source checkout are not needed.
 Older ZIPs do not acquire the new runtime automatically. Re-export them with the updated build.
+
+The script verifies the exact bytes and shape of the normalized table. Preserve line endings
+when moving it between operating systems. Review `import_warnings` in `recipe.json` for limits
+that applied during import. The table in the ZIP contains all retained rows, including rows
+that may be hidden in a plot. The new files are written to `reproduced/` beside the launcher.
 
 ## License
 

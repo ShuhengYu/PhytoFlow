@@ -59,6 +59,8 @@ def widths(rows):
         lens = [19,9,12,12,12,12,12,12]
     elif rows[0][0] == "Route":
         lens = [17,12,12,11,11,11,13,13]
+    elif rows[0][0] == "Crop":
+        lens = [14,13,13,13,11,9,12,15]
     return [w/sum(lens) for w in lens]
 
 
@@ -177,8 +179,9 @@ def latex(parts):
             lines.append(r"\begin{minipage}{\textwidth}\centering\includegraphics[width=.96\textwidth]{"+
                          img+r"}\par\raggedright\small "+esc(caption)+r"\end{minipage}\par")
         elif k=="text":
-            lines.append("".join(r"\url{"+v+"}" if v.startswith("https://") else esc(v)
-                                 for v in re.split(r"(https://[^\s]+(?<!\.))",b)))
+            # Avoid TeX turning literal command-line options into en dashes.
+            lines.append("".join(r"\url{"+v+"}" if v.startswith("https://") else "-{}-" if v=="--" else esc(v)
+                                 for v in re.split(r"(https://[^\s]+(?<!\.)|(?<!\S)--(?=[a-z]))",b)))
             lines.append("")
         else:
             lines.append({"#":r"\section*{","##":r"\subsection*{","###":r"\subsubsection*{"}[k]+esc(b)+"}")

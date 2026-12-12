@@ -16,7 +16,7 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 @pytest.mark.parametrize("source,word,tex,n_tables,n_figs", [
     ("PhytoFlow_Manuscript_Draft", "PhytoFlow_Manuscript", "PhytoFlow_Manuscript", 3, 4),
-    ("Supplementary_Information", "PhytoFlow_Supplementary_Information", "Supplementary_Information", 9, 1),
+    ("Supplementary_Information", "PhytoFlow_Supplementary_Information", "Supplementary_Information", 12, 1),
 ])
 def test_paper_sources_and_exports(source,word,tex,n_tables,n_figs):
     md = (M/f"{source}.md").read_text(encoding="utf8")
@@ -48,10 +48,10 @@ def test_paper_sources_and_exports(source,word,tex,n_tables,n_figs):
             expected.append(line.lstrip("# "))
     assert [s for s in text if s] == expected
     flat = t.replace(r"\_\allowbreak{}", "_").replace(r"\textbar{}", "|").replace(r"\textless{}", "<")
-    flat = flat.replace(r"\%", "%").replace(r"\&", "&").replace("---","—").replace("--","–")
+    flat = flat.replace(r"\%", "%").replace(r"\&", "&").replace("---","—").replace("--","–").replace("-{}-","--")
     flat = re.sub(r"\\url\{([^}]+)\}",r"\1",flat)
     for s in expected:
-        s = s.replace("’","'").replace("--","–")
+        s = s.replace("’","'")
         assert s in flat, s
 
 
