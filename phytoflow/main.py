@@ -97,17 +97,22 @@ def cli() -> None:
         try:
             import webview  # type: ignore
 
+            # All file exports use download links. WebView2 otherwise cancels
+            # these requests, and GTK/WKWebView omit their native save dialog.
+            webview.settings["ALLOW_DOWNLOADS"] = True
+            dialog = getattr(webview, "FileDialog", None)
+
             class DesktopBridge:
                 """Native OS file/folder dialog helpers exposed to frontend via window.pywebview.api."""
 
                 def pick_file(self) -> str:
                     win = webview.windows[0]
-                    res = win.create_file_dialog(webview.OPEN_DIALOG)
+                    res = win.create_file_dialog(dialog.OPEN if dialog else webview.OPEN_DIALOG)
                     return str(res[0]) if res else ""
 
                 def pick_directory(self) -> str:
                     win = webview.windows[0]
-                    res = win.create_file_dialog(webview.FOLDER_DIALOG)
+                    res = win.create_file_dialog(dialog.FOLDER if dialog else webview.FOLDER_DIALOG)
                     return str(res[0]) if res else ""
 
             webview.create_window(

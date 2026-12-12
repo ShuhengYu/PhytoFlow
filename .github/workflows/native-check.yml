@@ -56,7 +56,7 @@ jobs:
           fi
           python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files']"
       - name: Reproduce the packaged demo outside the checkout
-        if: always()
+        if: always() && hashFiles('demo-chart.zip') != ''
         shell: bash
         run: |
           python -I - <<'PY'

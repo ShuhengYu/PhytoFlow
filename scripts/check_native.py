@@ -70,7 +70,7 @@ def close_panel(target=None):
         import AppKit
         app = AppKit.NSApplication.sharedApplication()
         panel = app.modalWindow()
-        if panel is not None and panel.isKindOfClass_(AppKit.NSOpenPanel):
+        if panel is not None and panel.isKindOfClass_(AppKit.NSSavePanel):
             if target is None:
                 panel.performSelectorOnMainThread_withObject_waitUntilDone_('cancel:',None,False)
             else:
@@ -91,7 +91,11 @@ def close_panel(target=None):
                     time.sleep(1)
                 if not panel.isKeyWindow():
                     return False
-                if target.is_file():
+                if not panel.isKindOfClass_(AppKit.NSOpenPanel):
+                    panel.performSelectorOnMainThread_withObject_waitUntilDone_(
+                        'setNameFieldStringValue:',target.name,False)
+                    time.sleep(.8)
+                elif target.is_file():
                     # Use Go to Folder on the hosted runner. Unlike a down-arrow,
                     # this does not depend on the current Finder view or focus.
                     board=AppKit.NSPasteboard.generalPasteboard()
@@ -114,7 +118,11 @@ def close_panel(target=None):
                 if target is None:
                     panel.response(Gtk.ResponseType.CANCEL)
                 else:
-                    panel.set_filename(str(target))
+                    if panel.get_action()==Gtk.FileChooserAction.SAVE:
+                        panel.set_current_folder(str(target.parent))
+                        panel.set_current_name(target.name)
+                    else:
+                        panel.set_filename(str(target))
                     GLib.timeout_add(600,lambda current=panel:current.response(Gtk.ResponseType.OK))
         done.set()
         return False
@@ -158,21 +166,6 @@ def exercise():
             wait(lambda:js("document.querySelectorAll('.job-item .status-pill.completed').length")>prior,70)
             receipt[view]=True
             save()
-        from phytoflow.charts.engine import BioChartManager
-        manager=BioChartManager(Path(os.environ['PHYTOFLOW_DATA_DIR'])/'native-charts')
-        sample=manager.load_demo('volcano_plot')
-        result=manager.render_chart(chart_id='volcano_plot',dataset_id=sample['dataset_id'],
-                                    mapping=sample['suggested_mapping'],options={'dpi':120})
-        with ZipFile(manager.resolve_render_file(result['render_id'],'zip')) as archive:
-            assert archive.testzip() is None
-            assert all(archive.getinfo(f).file_size>0 for f in [
-                'runtime/phytoflow/charts/engine.py','requirements.txt','README.txt',
-                'volcano_plot.svg','volcano_plot.png','volcano_plot.pdf'])
-        receipt['chart_files']=True
-        save()
-        if os.getenv('GITHUB_ACTIONS')=='true':
-            import shutil
-            shutil.copyfile(manager.resolve_render_file(result['render_id'],'zip'), 'demo-chart.zip')
         directory=Path(os.environ["PHYTOFLOW_DATA_DIR"]).resolve()/'校验 example'
         directory.mkdir()
         fixture=directory/'sample 01.tsv'
@@ -195,6 +188,35 @@ def exercise():
                 wait(lambda:js("window.testReturn!==null"),7)
                 receipt[method+'_selected']=False
             save()
+        w.create_file_dialog=original_dialog
+        js("document.querySelector('[data-view=\"studio\"]').click()")
+        wait(lambda:js("!!document.querySelector('[data-chart-id=\"volcano_plot\"]')"))
+        js("document.querySelector('[data-chart-id=\"volcano_plot\"]').click()")
+        wait(lambda:js("!!(document.getElementById('bc-dl-zip').href && document.getElementById('bc-canvas-img').naturalWidth)"))
+        receipt['chart_preview']=True
+        save()
+        # pywebview defaults to the user Downloads folder for a macOS save.
+        folder=Path.home()/'Downloads' if sys.platform=='darwin' else directory
+        folder.mkdir(exist_ok=True)
+        path=folder/('phytoflow-ci-'+str(os.getpid())+'.zip')
+        assert not path.exists()
+        js("setTimeout(()=>document.getElementById('bc-dl-zip').click(),100);true")
+        time.sleep(2)
+        wait(lambda:close_panel(path),15)
+        receipt['save_dialog']=True
+        save()
+        from zipfile import is_zipfile
+        wait(lambda:path.is_file() and is_zipfile(path),15)
+        with ZipFile(path) as archive:
+            assert archive.testzip() is None
+            assert all(archive.getinfo(f).file_size>0 for f in [
+                'runtime/phytoflow/charts/engine.py','requirements.txt','README.txt',
+                'volcano_plot.svg','volcano_plot.png','volcano_plot.pdf'])
+        receipt['chart_files']=True
+        receipt['native_download']=True
+        if os.getenv('GITHUB_ACTIONS')=='true':
+            import shutil
+            shutil.copyfile(path, 'demo-chart.zip')
         receipt['passed']=all(receipt.get(key) for key in ('pick_directory_selected','pick_file_selected'))
     except Exception as e:
         close_panel()
