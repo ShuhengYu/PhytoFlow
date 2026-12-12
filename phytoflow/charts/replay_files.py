@@ -48,6 +48,8 @@ GUIDE = """PhytoFlow BioChart   {version}   /   {chart}
 在 Windows 上可用 py -m venv .venv 创建环境，后续把 python 换成 .venv\\Scripts\\python.exe。
 在 macOS 或 Linux 上可用 python3 -m venv .venv，后续把 python 换成 .venv/bin/python。
 表格是导入处理后的数据。若导入时截断过行列，本包无法恢复原始文件。
+可在 recipe.json 查看 table_shape 和 import_warnings。脚本校验输入表 SHA-256。
+请勿用 Excel 另存、修改换行符或改写输入表。换数据请在应用中重新导入和导出。
 字体、系统和库版本可能影响外观。PDF 和 SVG 的文件摘要也可能因元数据而异。
 
 Extract all files. Review the full plotting table and recipe before sharing.
@@ -66,7 +68,8 @@ instead of the online install, then run the reproduction script as above.
     python -m pip install --no-index --find-links wheels -r requirements.txt
 
 After installation, regeneration is offline. Look in reproduced/ for new PNG, PDF and SVG files.
-The table contains the data retained by the importer. Check any import limits and warnings.
+Check table_shape and import_warnings in recipe.json. The script checks the exact SHA-256
+of the normalized table. Keep it unchanged, including line endings. Reimport new data in the app.
 Fonts, dependencies and metadata can affect appearance and file hashes.
 """
 

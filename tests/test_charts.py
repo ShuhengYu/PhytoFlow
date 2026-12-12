@@ -199,7 +199,7 @@ def test_biochart_job_import_security_csp_and_reproduce(tmp_path: Path) -> None:
     # Reproducible ZIP bundle actually reproduces the figure cleanly
     zip_res = client.get(f"{rdata['files']['zip']}?token={ftok}")
     assert zip_res.status_code == 200
-    repro_dir = tmp_path / "repro_extract"
+    repro_dir = tmp_path / "重绘 example 🌱"
     with zipfile.ZipFile(io.BytesIO(zip_res.content)) as zf:
         zf.extractall(repro_dir)
     import json
@@ -207,7 +207,14 @@ def test_biochart_job_import_security_csp_and_reproduce(tmp_path: Path) -> None:
     recipe = json.loads((repro_dir / "recipe.json").read_text(encoding="utf-8"))
     out = reproduce_from_bundle(repro_dir / "input_data.tsv", recipe, repro_dir / "out")
     assert Path(out["svg"]).exists() and Path(out["pdf"]).exists() and Path(out["png"]).exists()
-    subprocess.run([sys.executable, "-I", str(repro_dir / "reproduce_chart.py")],
-                   cwd=tmp_path, check=True, timeout=120)
+    replay = subprocess.run([sys.executable, "-I", "-X", "utf8=0", str(repro_dir / "reproduce_chart.py")],
+                            cwd=tmp_path, check=True, timeout=120, stdout=subprocess.PIPE)
+    assert b"reproduced/" in replay.stdout
+    assert recipe["table_shape"] and "import_warnings" in recipe
+    data = repro_dir / "input_data.tsv"
+    assert data.read_bytes()==(repro_dir / "reproduced" / data.name).read_bytes()
+    data.write_bytes(data.read_bytes()+b"\n")
+    with pytest.raises(ValueError, match="input_data.tsv has changed"):
+        reproduce_from_bundle(data, recipe, repro_dir / "out")
     for ext in ("svg", "pdf", "png"):
         assert (repro_dir / "reproduced" / ("volcano_plot." + ext)).stat().st_size > 0

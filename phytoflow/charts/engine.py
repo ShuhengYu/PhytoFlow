@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 import shutil
@@ -265,7 +266,11 @@ class BioChartManager:
 
         render_id = "ch_" + secrets.token_hex(8)
         out_dir = self.root / render_id
+        data_tsv = table.df.to_csv(sep="\t", index=False, lineterminator="\r\n")
         recipe = {
+            "input_sha256": hashlib.sha256(data_tsv.encode("utf-8")).hexdigest(),
+            "table_shape": list(table.df.shape),
+            "import_warnings": list(table.warnings),
             "phytoflow_version": __version__,
             "rendered_at_utc": datetime.now(timezone.utc).isoformat(),
             "chart_id": chart_id,
@@ -289,7 +294,7 @@ class BioChartManager:
                         chart_id=chart_id,
                         dpi=dpi,
                         recipe=recipe,
-                        data_tsv=table.to_tsv(max_rows=None),
+                        data_tsv=data_tsv,
                     )
                 except Exception:
                     plt.close(fig)
@@ -334,15 +339,29 @@ def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_di
     """Standalone helper used by exported `reproduce_chart.py` scripts."""
     chart_id = str(recipe["chart_id"])
     renderer = ALL_RENDERERS[chart_id]
-    table = parse_local_file(data_tsv_path, encoding="utf-8", delimiter="tab", source_kind="reproduce")
+    # This is the normalized export, not the original upload. In particular a
+    # compressed XLSX can expand past the text upload limit. Never truncate it
+    # or interpret gene identifiers, empty strings or "NA" as missing values.
+    if "input_sha256" in recipe:
+        raw = data_tsv_path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != recipe["input_sha256"]:
+            raise ValueError("input_data.tsv has changed. Restore the table from the original ZIP.")
+        import io
+        df = pd.read_csv(io.BytesIO(raw), sep="\t", dtype=str, keep_default_na=False, skip_blank_lines=False)
+        if list(df.shape) != recipe["table_shape"]:
+            raise ValueError("Input dimensions do not match recipe.json.")
+        data_tsv = raw.decode("utf-8")
+    else:
+        table = parse_local_file(data_tsv_path, encoding="utf-8", delimiter="tab", source_kind="reproduce")
+        df, data_tsv = table.df, table.to_tsv(max_rows=None)
     opts = dict(recipe.get("options") or {})
     dpi = int(recipe.get("dpi", 300))
     font_size = float(recipe.get("font_size", 10.0))
     with MPL_RENDER_LOCK:
         with publication_rc(font_size=font_size):
-            fig, _ = renderer(table.df, dict(recipe.get("mapping") or {}), opts)
+            fig, _ = renderer(df, dict(recipe.get("mapping") or {}), opts)
             try:
-                files = save_figure_bundle(fig, out_dir, chart_id, dpi, recipe, table.to_tsv(max_rows=None))
+                files = save_figure_bundle(fig, out_dir, chart_id, dpi, recipe, data_tsv)
             except Exception:
                 plt.close(fig)
                 raise

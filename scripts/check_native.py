@@ -79,17 +79,29 @@ def close_panel(target=None):
                 if os.getenv('GITHUB_ACTIONS')!='true':
                     raise RuntimeError('macOS file selection requires a dedicated CI runner')
                 import Quartz
-                print('active, key, permitted',app.isActive(),panel.isKeyWindow(),
-                      Quartz.CGPreflightPostEventAccess(), flush=True)
-                for code in ([125,36] if target.is_file() else [36]):
-                    if app.modalWindow()!=panel or not app.isActive() or not panel.isKeyWindow():
-                        return False
-                    if not Quartz.CGPreflightPostEventAccess():
-                        raise RuntimeError('Runner does not grant UI event permission')
+                if not Quartz.CGPreflightPostEventAccess():
+                    raise RuntimeError('Runner does not grant UI event permission')
+                def key(code,flags=0):
+                    if not app.isActive() or app.modalWindow()!=panel:
+                        return
                     for down in (True,False):
                         event=Quartz.CGEventCreateKeyboardEvent(None,code,down)
+                        Quartz.CGEventSetFlags(event,flags)
                         Quartz.CGEventPost(Quartz.kCGHIDEventTap,event)
-                    time.sleep(.75)
+                    time.sleep(1)
+                if not panel.isKeyWindow():
+                    return False
+                if target.is_file():
+                    # Use Go to Folder on the hosted runner. Unlike a down-arrow,
+                    # this does not depend on the current Finder view or focus.
+                    board=AppKit.NSPasteboard.generalPasteboard()
+                    board.clearContents()
+                    board.setString_forType_(str(target),AppKit.NSPasteboardTypeString)
+                    key(5,Quartz.kCGEventFlagMaskCommand | Quartz.kCGEventFlagMaskShift)
+                    key(9,Quartz.kCGEventFlagMaskCommand)
+                    key(36)
+                    board.clearContents()
+                key(36)
             return True
         return False
     from gi.repository import Gtk, GLib
