@@ -89,16 +89,40 @@ def close_panel(target=None):
                 import Quartz
                 if not Quartz.CGPreflightPostEventAccess():
                     raise RuntimeError('Runner does not grant UI event permission')
+                opening = panel.isKindOfClass_(AppKit.NSOpenPanel)
+                def focused():
+                    return app.isActive() and app.modalWindow()==panel and panel.isKeyWindow()
                 def key(code,flags=0):
-                    if not app.isActive() or app.modalWindow()!=panel:
-                        return
+                    # Go to Folder can take key focus inside the same Open panel.
+                    if not app.isActive() or app.modalWindow()!=panel or (not opening and not focused()):
+                        return False
                     for down in (True,False):
                         event=Quartz.CGEventCreateKeyboardEvent(None,code,down)
                         Quartz.CGEventSetFlags(event,flags)
                         Quartz.CGEventPost(Quartz.kCGHIDEventTap,event)
                     time.sleep(1)
-                if not panel.isKeyWindow():
+                    return True
+                if not focused():
                     return False
+                if not opening:
+                    # A hosted Save As panel can become key while its default name
+                    # and button are still loading. Only accept our named fixture.
+                    def ready():
+                        return focused() and str(panel.nameFieldStringValue()) in (target.name, target.stem)
+                    if not ready():
+                        return False
+                    time.sleep(1.25)
+                    if not ready() or not key(36):
+                        return False
+                    receipt.setdefault('mac_save_presses', {})[target.name] = 1
+                    # Never send another Return to a new panel or a confirmation.
+                    for _ in range(12):
+                        if not ready():
+                            return True
+                        time.sleep(.25)
+                    if ready() and key(36):
+                        receipt['mac_save_presses'][target.name] = 2
+                    return True
                 if target.is_file():
                     # Use Go to Folder on the hosted runner. Unlike a down-arrow,
                     # this does not depend on the current Finder view or focus.
@@ -109,7 +133,7 @@ def close_panel(target=None):
                     key(9,Quartz.kCGEventFlagMaskCommand)
                     key(36)
                     board.clearContents()
-                key(36)
+                return key(36)
             return True
         return False
     from gi.repository import Gtk, GLib
@@ -325,7 +349,7 @@ def exercise():
 
 if __name__=='__main__':
     if os.getenv('GITHUB_ACTIONS')=='true':
-        faulthandler.dump_traceback_later(170,exit=True)
+        faulthandler.dump_traceback_later(240,exit=True)
     real_start=webview.start
     def start():
         real_start(exercise)
