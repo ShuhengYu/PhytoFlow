@@ -163,6 +163,18 @@ async function check(page, port) {
       assert(large.inspector.auto_matrix);
       assert.equal(await page.inputValue("[data-chart-opt=view]"), "matrix");
     }
+    if (id==="interaction_network") {
+      // Drop a new file without blurring the previous number input first.
+      await click("[data-bc-in=upload]");
+      await page.fill("[data-chart-opt=labels]", "18");
+      const network = {name:"edges.tsv",mimeType:"text/plain",buffer:Buffer.from("source\ttarget\nA\tB\nB\tC\n")};
+      await renderAction(()=>page.setInputFiles("#bc-file-input",network));
+      await page.fill("#bc-inspector input","B");
+      assert.equal(await page.inputValue("[data-chart-opt=labels]"), "18");
+      assert(await page.isVisible("#bc-inspector"));
+      const focused=await renderAction(()=>click("#bc-inspector button"));
+      assert.equal(focused.stats.focus,"B");
+    }
     if (id==="genome_circos") {
       await snapshot("circos");
       await page.fill('[data-chart-opt="genes"]',"WRKY1, WRKY5");

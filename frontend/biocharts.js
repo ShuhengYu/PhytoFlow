@@ -530,16 +530,15 @@
       })
       .join("");
     box.querySelectorAll("select, input, textarea").forEach((el) => {
-      el.addEventListener("change", () => {
+      // A deferred change on blur can otherwise invalidate a newer file-drop preview.
+      const editEvent = el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input";
+      el.addEventListener(editEvent, () => {
         markPreviewStale();
         if (spec.id === "synteny_atlas" && ["window","focus","min_pairs"].includes(el.dataset.chartOpt)) {
           chartOption("offset").value = 0;
         }
         if (el.dataset.chartOpt === "view") viewSwitcher(spec);
       });
-      if (el.type === "text" || el.type === "number" || el.type === "textarea") {
-        el.addEventListener("input", markPreviewStale);
-      }
     });
     viewSwitcher(spec);
   }
@@ -1196,8 +1195,7 @@
     ["bc-opt-palette", "bc-opt-dpi", "bc-opt-title", "bc-opt-xlabel", "bc-opt-ylabel", "bc-opt-width", "bc-opt-height", "bc-opt-fontsize"].forEach((id) => {
       const el = $(id);
       if (!el) return;
-      el.addEventListener("change", markPreviewStale);
-      if (el.tagName === "INPUT") el.addEventListener("input", markPreviewStale);
+      el.addEventListener(el.tagName === "INPUT" ? "input" : "change", markPreviewStale);
     });
   }
 
