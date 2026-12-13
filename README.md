@@ -1,26 +1,33 @@
-# PhytoFlow 0.6.0a2 · BioChart preview
+# PhytoFlow v0.6.0a3 · Alpha 3 试用版
 
-This preview branch adds seven research charts with 15 views. Start with the [Chinese trial guide](docs/BIOCHART_v0.6.0_zh.md). Run `python scripts/build_biochart_examples.py dist/gallery_new` to create the offline gallery with simulated data. Use an empty output path. Preview jobs use a separate data directory by default. The release links and paper records below refer to the stable v0.5.2 release.
+A bilingual plant omics desktop workbench for RNA-seq, gene families and **31 offline chart types**. Compare up to three full differential expression tables in Gene evidence, inspect individual genes, and save a portable project with your filters and notes.
 
-## Stable version 0.5.2
+**[下载 v0.6.0a3 · Download](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.6.0a3)**　·　[校验值 · SHA-256](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/SHA256SUMS.txt)　·　[基因证据指南](docs/EVIDENCE_v0.6.0a3_zh.md)　·　[绘图专题指南](docs/BIOCHART_v0.6.0_zh.md)　·　[更新记录](CHANGELOG.md)
 
-PhytoFlow is a Python desktop workbench for plant RNA sequencing, protein families and 24 offline chart types. It can submit analyses to a Linux system through OpenSSH. English and Chinese interface text, example data and HTML reports are included. See the [patch notes](CHANGELOG.md) and [v0.5.1 scientific verification record](docs/review_v0.5.1/VALIDATION_zh.md).
+| Platform · 平台 | Desktop archive · 程序包 | Start · 启动方式 |
+| --- | --- | --- |
+| Windows x64 | [PhytoFlow-Windows-x64.zip](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/PhytoFlow-Windows-x64.zip) | 完整解压，双击 `PhytoFlow.exe`，保留 `_internal` |
+| macOS Apple silicon · M 系列 | [PhytoFlow-macOS-arm64.zip](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/PhytoFlow-macOS-arm64.zip) | 解压后将 `PhytoFlow.app` 移至「应用程序」 |
+| macOS Intel | [PhytoFlow-macOS-x86_64.zip](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/PhytoFlow-macOS-x86_64.zip) | 解压后将 `PhytoFlow.app` 移至「应用程序」 |
+| Linux x64 | [PhytoFlow-Linux-x64.tar.gz](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/PhytoFlow-Linux-x64.tar.gz) | 解压后运行 `./PhytoFlow/PhytoFlow`，可加 `--web` |
 
-## Desktop downloads
+本版为公开试用版。默认沿用 0.6 试用工作区，与 [v0.5.2 稳定版](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2) 分开。自定义的 `PHYTOFLOW_DATA_DIR` 优先。请在退出前把需要保留的项目与图稿另存为 ZIP。项目含输入数据和备注，分享前请检查权限和隐私。
 
-Choose the archive for your processor on the [v0.5.2 release page](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2). Check its SHA-256 against the attached `SHA256SUMS.txt` before extracting. The refreshed packages were built from [aa59b29](https://github.com/ShuhengYu/PhytoFlow/tree/aa59b29850785bc77f5bd01dbdda5630d4fd744f). The original [v0.5.2 tag](https://github.com/ShuhengYu/PhytoFlow/tree/780d250d00661a6468dee3fe374465f293ad5000) predates that refresh. To rebuild the distributed version, use the linked build commit. The automatic GitHub source archives on the release page follow the original tag.
+**快速体验**　打开「基因证据」，选择「达标未入图」，查看模拟基因 DemoA01。它在三份结果中均达标，按表达方差排第 15。将热图行数从 10 改为 15，再点「更新结果」。该基因会进入热图，三份结果共同达标的基因仍为 8 个。也可以在详情页把基因定位到火山图。
 
-The current archives include offline notices. Keep `RUNTIME_NOTICES.txt`, `RUNTIME_COMPONENTS.json` and `THIRD_PARTY_LICENSES.md` with the application. Look in `_internal` on Windows and Linux, or in `Contents/Resources` on macOS. Earlier downloads have different checksums. The standalone notice ZIPs on the release page document the previous build only.
+**First run**　Check the archive against the release checksum before extracting it. Keep the whole folder together. Windows uses Edge WebView2. Linux builds target Ubuntu 24.04 x86-64. Add `--web` to use a local browser. The programs have no publisher signature. The Mac builds are not notarized. Follow the Mac instructions below if necessary.
 
-当前四端安装包已内置许可公告。若此前下载过同名旧包，请一并更新程序与校验表。发行页上名称含 Notices 的独立附件用于核查历史包。Linux 新包使用系统图标主题。
+The preview has its own 0.6 workspace by default. Keep it separate from the stable workspace if setting `PHYTOFLOW_DATA_DIR`. The [standalone audit script](scripts/audit_evidence.py) checks saved gene evidence projects with the Python 3.10+ standard library. Run `python -I -S scripts/audit_evidence.py PhytoFlow_Evidence.zip`. To generate a simulated offline gallery with 15 views across seven topics, use `python scripts/build_biochart_examples.py dist/gallery_new` with a new output path.
 
-Windows and Linux archives contain a PhytoFlow directory. For Linux without a supported WebView backend, use `./PhytoFlow/PhytoFlow --web` with the system browser. The desktop builds have no publisher signature.
+Keep `RUNTIME_NOTICES.txt`, `RUNTIME_COMPONENTS.json` and `THIRD_PARTY_LICENSES.md` with the application. Look in `_internal` on Windows and Linux or `Contents/Resources` on macOS.
 
-The archived manuscript uses v0.5.1 for the primary analysis and v0.5.2 for follow-up checks. The manuscript files in this repository are historical validation records. The count-level review archive is distributed separately.
+## Historical results and stable release
+
+The numerical manuscript records use v0.5.1 and v0.5.2. They do not describe this preview. The refreshed [stable downloads](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2) use [aa59b29](https://github.com/ShuhengYu/PhytoFlow/tree/aa59b29850785bc77f5bd01dbdda5630d4fd744f), which postdates the original v0.5.2 tag. See the [scientific verification record](docs/review_v0.5.1/VALIDATION_zh.md).
 
 ### First launch on macOS · Mac 首次打开
 
-Both v0.5.2 Mac executables have ad hoc signatures. They lack Apple Developer ID signatures and notarization, so macOS may block the first launch. The automated native window tests did not cover first launch after download on a user's Mac.
+Both v0.6.0a3 Mac executables have ad hoc signatures. They lack Apple Developer ID signatures and notarization, so macOS may block the first launch. The automated native window tests did not cover first launch after download on a user's Mac.
 
 | About This Mac · 关于本机 | Download · 下载文件 |
 | --- | --- |
@@ -94,13 +101,13 @@ The figure script reads [validation.json](docs/review_v0.5.1/validation.json) an
 
 After building the desktop folder, run `python scripts/smoke_desktop.py dist --ui` from the checkout. The optional UI test needs Node.js, Playwright and a Chromium browser on the development machine. Set `PHYTOFLOW_BROWSER=chrome` to use an installed Chrome. End users do not need Node.js or Playwright.
 
-The check launches the packaged service with a temporary data directory and tests both demo workflows, all 24 chart previews, filtering, zoom, export state and responsive layouts in Chinese and English. It uses a browser and leaves verification of the native window and platform file dialogs to a separate desktop test.
+The check launches the packaged service with a temporary data directory and tests both demo workflows, gene evidence projects, all 31 chart previews, filtering, zoom, export state and responsive layouts in Chinese and English. It uses a browser and leaves verification of the native window and platform file dialogs to a separate desktop test.
 
 The [follow-up validation](docs/review_v0.5.2/VALIDATION_zh.md) distinguishes native UI
 checks, saved-file checks and plant reprocessing from the results of the original release.
 See the [comparison guide](scripts/compare/README.md) for the experiments behind Tables S7–S10.
 
-## Replay a BioChart export from the refreshed v0.5.2 packages
+## Replay a BioChart export from v0.6.0a3
 
 Each newly exported chart ZIP includes the plotting table, settings, rendering modules,
 license, pinned direct Python requirements and a bilingual README. Review the table and
@@ -113,6 +120,8 @@ The script verifies the exact bytes and shape of the normalized table. Preserve 
 when moving it between operating systems. Review `import_warnings` in `recipe.json` for limits
 that applied during import. The table in the ZIP contains all retained rows, including rows
 that may be hidden in a plot. The new files are written to `reproduced/` beside the launcher.
+
+Open an exported ZIP in the chart gallery to edit it without executing bundled code. Cross-platform recomputation of log values can differ at the last few digits. A checksum mismatch still stops strict script replay. See the [comparison rules](docs/EVIDENCE_v0.6.0a3_zh.md) before opting in to a separate roundoff report.
 
 ## License
 

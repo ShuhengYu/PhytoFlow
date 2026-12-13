@@ -38,6 +38,8 @@ from phytoflow.core.models import (
 from phytoflow.core.plugins import PluginRegistry
 from phytoflow.core.preflight import run_preflight
 from phytoflow.core.remote_ssh import probe_server
+from phytoflow.api.evidence import install_evidence
+from phytoflow.api.chart_restore import install_restore
 
 
 def _resolve_safe_job_file(job_root: Path, candidate: Path) -> Path:
@@ -127,7 +129,7 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
         profile_store=profile_store,
         plugin_registry=plugin_registry,
     )
-    chart_manager = BioChartManager(data_dir=resolved_data)
+    chart_manager = BioChartManager(data_dir=resolved_data, session=True)
 
     # Store managers & derived read-only file token on app.state for tests
     app.state.profile_store = profile_store
@@ -303,7 +305,9 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
             return {"rows": [], "total": 0, "total_all": 0, "page": 1, "page_size": page_size, "has_file": False}
         tbl_file = _resolve_safe_job_file(Path(state.local_work_dir), raw_tbl)
         try:
-            df = pd.read_csv(tbl_file, sep="\t")
+            # Literal IDs such as 001 and NA must agree with the evidence and chart views.
+            df = pd.read_csv(tbl_file, sep="\t", keep_default_na=False,
+                             dtype={key: str for key in ("gene_id", "family_name", "chrom", "transcript_id")})
         except pd.errors.EmptyDataError:
             return {"rows": [], "total": 0, "total_all": 0, "page": 1, "page_size": page_size, "has_file": True}
         except pd.errors.ParserError as exc:
@@ -408,6 +412,9 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
             if selected:
                 return Path(selected)
         return Path(job.local_work_dir) / "results" / name
+
+    install_evidence(app, job_manager, chart_manager, active_table, _resolve_safe_job_file)
+    install_restore(app, chart_manager)
 
     @app.get("/api/charts/job-artifacts")
     def charts_job_artifacts() -> List[Dict[str, object]]:

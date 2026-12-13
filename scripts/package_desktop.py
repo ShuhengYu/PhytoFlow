@@ -3,11 +3,16 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import platform
 from pathlib import Path
+import plistlib
 import shutil
 import subprocess
 import sys
+
+if __package__:
+    from .desktop_notices import target_machine
+else:
+    from desktop_notices import target_machine
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {
@@ -19,7 +24,7 @@ TARGETS = {
 
 
 def package(arch: str) -> None:
-    machine = platform.machine().lower().replace("amd64", "x86_64")
+    machine = target_machine().lower().replace("amd64", "x86_64")
     if machine != arch or sys.maxsize < 2**32:
         raise RuntimeError(f"Expected 64-bit {arch}, found {machine} ({sys.maxsize=})")
     name, fmt = TARGETS[sys.platform, arch]
@@ -35,12 +40,25 @@ def package(arch: str) -> None:
         actual = subprocess.check_output(["lipo", "-archs", exe], text=True).strip()
         if arch not in actual.split():
             raise RuntimeError(f"Expected {arch} in {exe}, found {actual}")
+        # Verify the bytes after the ditto round trip, including the .app metadata.
+        sys.path.insert(0, str(ROOT))
+        from phytoflow import __version__
+        meta = plistlib.loads((exe.parents[1] / "Info.plist").read_bytes())
+        if (meta.get("CFBundleVersion") != __version__ or
+                meta.get("CFBundleIdentifier") != "org.phytoflow.workbench"):
+            raise RuntimeError("macOS bundle identity or version does not match this build")
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", "--verbose=2",
+                        str(exe.parents[2])], check=True)
+        print(f"Verified macOS bundle {__version__} ({actual}) after extraction")
     else:
         path = Path(shutil.make_archive(str(ROOT / name), fmt, root_dir=dist, base_dir="PhytoFlow"))
         # Only extract the archive created locally above, preserving Linux executable bits.
         shutil.unpack_archive(path, extracted)
+    checksum = hashlib.sha256()
     with path.open("rb") as f:
-        digest = hashlib.file_digest(f, "sha256").hexdigest()
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            checksum.update(chunk)
+    digest = checksum.hexdigest()
     print(f"Built and extracted {path.name} on {machine} ({digest})")
 
 

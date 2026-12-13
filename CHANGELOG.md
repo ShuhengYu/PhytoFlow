@@ -2,6 +2,18 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v0.6.0a3] — 2026-12-13
+
+**Alpha 3 · 公开试用版**　请按处理器选择下方的桌面包。Apple M 系列选 `macOS-arm64`，Intel Mac 选 `macOS-x86_64`。下载完整程序包并核验 `SHA256SUMS.txt`。Windows 和 Linux 请保留整个目录。Mac 解压后将应用移至「应用程序」。本版未使用 Apple Developer ID 签名，未公证。请参阅 [Mac 首次启动与校验说明](https://github.com/ShuhengYu/PhytoFlow/blob/v0.6.0a3/README.md#first-launch-on-macos--mac-首次打开)。若系统提示损坏、恶意软件或哈希不符，请停止使用。
+
+- 新增基因证据工作区。并排查看最多三份差异结果，区分未受检与未达标，按基因查明热图选行原因，添加备注并保存项目。
+- 工坊现有 31 类离线图，含 7 个植物研究专题、15 种专题视图。支持回开图稿 ZIP、火山图定位和图中数据核查。
+- 修正临界数值判定和跨平台复现提示。项目和图稿均含数据，分享前请检查权限。默认使用独立的 0.6 试用目录。
+
+**English**　Compare gene-level evidence, annotate candidates, reopen plot bundles, and audit project statistics with Python's standard library. This alpha adds seven plant visualization topics and 15 views. It retains strict checks on exported tables and reports small platform differences in derived display values. The preview uses a separate workspace by default.
+
+[基因证据 · Gene evidence](https://github.com/ShuhengYu/PhytoFlow/blob/v0.6.0a3/docs/EVIDENCE_v0.6.0a3_zh.md) · [绘图专题 · Charts](https://github.com/ShuhengYu/PhytoFlow/blob/v0.6.0a3/docs/BIOCHART_v0.6.0_zh.md) · [稳定版 · Stable v0.5.2](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2)
+
 ## [v0.5.2] — 2026-12-12
 
 - Redesigned the bilingual desktop interface, workflow summaries, job history, server setup and plugin navigation.

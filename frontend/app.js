@@ -14,6 +14,9 @@ const I18N = {
     nav_rnaseq: "转录组分析",
     nav_gf: "基因家族分析",
     nav_jobs: "任务与结果",
+    nav_evidence: "基因证据",
+    bc_reopen: "打开复现 ZIP",
+    bc_recent: "本次会话的最近绘图",
     nav_studio: "绘图工坊",
     nav_servers: "服务器",
     nav_plugins: "插件中心",
@@ -254,6 +257,9 @@ const I18N = {
     nav_rnaseq: "RNA-seq",
     nav_gf: "Gene families",
     nav_jobs: "Jobs & results",
+    nav_evidence: "Gene evidence",
+    bc_reopen: "Open plot ZIP",
+    bc_recent: "Recent charts in this session",
     nav_studio: "Plot studio",
     nav_servers: "Servers",
     nav_plugins: "Plugins",
@@ -567,7 +573,8 @@ async function api(url, opts = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.detail || `HTTP ${res.status}`);
+    const detail = Array.isArray(data.detail) ? data.detail.map(e => e.msg).join(" · ") : data.detail;
+    throw new Error(detail || `HTTP ${res.status}`);
   }
   return data;
 }
@@ -622,6 +629,7 @@ function applyLang(lang) {
   if ($("gf-linked-rna").options[0]) $("gf-linked-rna").options[0].textContent = t("opt_no_link");
   if ($("view-jobs").classList.contains("active")) renderSelectedJob(true);
   if (window.BioCharts) window.BioCharts.onLangChange();
+  window.Evidence?.languageChanged();
   if ($("view-studio").classList.contains("active")) {
     loadStudioPlots($("studio-job-select").value);
   }
@@ -729,6 +737,7 @@ function switchView(name) {
   window.scrollTo(0, 0);
 
   if (name === "jobs") refreshJobs();
+  if (name === "evidence") window.Evidence?.show();
   if (name === "genefamily") refreshLinkedRnaSelector();
   if (name === "studio") {
     refreshStudioSelector();
@@ -1236,6 +1245,7 @@ async function renderSelectedJob(forceReloadSubtabs = false) {
   $("btn-open-folder").style.display = job.local_work_dir ? "inline-flex" : "none";
   $("btn-copy-path").style.display = job.local_work_dir ? "inline-flex" : "none";
   $("btn-goto-studio").style.display = isDone ? "inline-flex" : "none";
+  $("btn-goto-evidence").style.display = isDone ? "inline-flex" : "none";
 
   const repLink = $("btn-open-report");
   if (isDone && job.outputs?.report_html) {
@@ -1692,6 +1702,10 @@ async function init() {
 
   $("btn-open-folder").onclick = () => openSelectedJobFolder(false);
   $("btn-copy-path").onclick = () => openSelectedJobFolder(true);
+  $("btn-goto-evidence").onclick = () => {
+    const job = state.jobs.find(j => j.job_id === state.selectedJobId);
+    if (job?.status === "completed") window.Evidence?.openJob(job);
+  };
   $("btn-goto-studio").onclick = () => {
     switchStudioTab("job");
     switchView("studio");

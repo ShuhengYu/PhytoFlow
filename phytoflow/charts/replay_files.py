@@ -15,11 +15,12 @@ SOURCES = (
         "__init__", "demo_data", "engine", "io_parser", "renderers_advanced",
         "renderers_basic", "renderers_omics", "specs", "style", "replay_files",
         "schema", "studio_catalog", "studio_demo", "studio_common", "anchor_import",
-        "synteny", "circos", "networks", "profiles",
+        "synteny", "circos", "networks", "profiles", "table_check",
     )),
 )
 
 DRIVER = '''"""Replay a trusted PhytoFlow export with its bundled chart code."""
+import argparse
 import json
 from pathlib import Path
 import sys
@@ -35,16 +36,36 @@ except ModuleNotFoundError as exc:
     raise SystemExit(f"Missing {exc.name}. See README.txt and install requirements.txt.") from exc
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--allow-derived-roundoff", action="store_true",
+                        help="Report tightly bounded display differences separately. See README.txt.")
+    args = parser.parse_args()
     recipe = json.loads((here / "recipe.json").read_text(encoding="utf-8"))
-    reproduce_from_bundle(here / "input_data.tsv", recipe, here / "reproduced")
-    print("Reproduced in the reproduced/ folder next to this script.")
+    if not recipe.get("input_sha256"):
+        raise SystemExit("Missing input checksum. Restore recipe.json from the original ZIP.")
+    folder = "reproduced_roundoff" if args.allow_derived_roundoff else "reproduced"
+    try:
+        reproduce_from_bundle(here / "input_data.tsv", recipe, here / folder,
+                              allow_derived_roundoff=args.allow_derived_roundoff)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    result = json.loads((here / folder / "recipe.json").read_text(encoding="utf-8"))
+    if result.get("plot_data_sha256") != recipe.get("plot_data_sha256"):
+        print("WARNING: derived table hashes differ. See derived_comparison in the new recipe.json.")
+    print(f"Reproduced in the {folder}/ folder next to this script.")
 '''
 
 GUIDE = """PhytoFlow BioChart   {version}   /   {chart}
 
 请先完整解压。此包包含绘图时使用的输入表、绘图配置、图片和绘图模块源码。
 对外分享前请核对 input_data.tsv 及 recipe.json。只运行来源可信的脚本。
-研究专题另含 *_plot_data.tsv，记录图中数值或成员归属。复现脚本核对它的 SHA-256。
+研究专题和火山图另含 *_plot_data.tsv，记录图中数值或成员归属。复现脚本核对它的 SHA-256。
+默认严格复现。图中表摘要不一致时脚本会停止。若提示只有显示值存在微小差异，
+可另行运行 python reproduce_chart.py --allow-derived-roundoff，在 reproduced_roundoff 生成副本。
+仅允许火山图纵坐标、环形热图的 z 分数或对数值出现同号非零的微小差异。
+限原图中表不超过 24 MiB，同时要求绝对差不超过 1e-12、相对差不超过 1e-10。
+ID、行序、原始效应值、P 值、检验判定、标记和其余字段必须一致。原始表和输入的校验仍严格执行。
+若有差异，新 recipe.json 的 derived_comparison 记录两份摘要与最大差异。请保留原包。
 为保留前导零，请用文本模式导入表格。结果表中疑似公式的文本会加单引号，输入表保留原值。
 共线性双文件导入复现从合并后的表格开始。样品地图含原始经纬度，分享前请核实权限。
 复现无需安装 PhytoFlow。请先安装与原环境兼容的 Python，并在解压目录打开终端。
@@ -58,7 +79,7 @@ GUIDE = """PhytoFlow BioChart   {version}   /   {chart}
 字体、系统和库版本可能影响外观。PDF 和 SVG 的文件摘要也可能因元数据而异。
 
 Extract all files. Review the full plotting table and recipe before sharing.
-Research views include a checked *_plot_data.tsv. Import IDs as text. The derived table
+Research views and volcano plots include a checked *_plot_data.tsv. Import IDs as text. The derived table
 prefixes formula-like labels with an apostrophe. The input table preserves original values.
 Anchor replay begins at the joined table. Sample maps include the submitted coordinates.
 Run only trusted scripts. No PhytoFlow checkout, server or desktop installation is needed.
@@ -79,6 +100,18 @@ After installation, regeneration is offline. Look in reproduced/ for new PNG, PD
 Check table_shape and import_warnings in recipe.json. The script checks the exact SHA-256
 of the normalized table. Keep it unchanged, including line endings. Reimport new data in the app.
 Fonts, dependencies and metadata can affect appearance and file hashes.
+
+The default replay stops on a plot table digest mismatch. If the diagnostic names only
+small display differences, a separate run is possible with
+
+    python reproduce_chart.py --allow-derived-roundoff
+
+The separate reproduced_roundoff/ folder records both hashes and observed differences
+in recipe.json under derived_comparison when they differ. Keep the original ZIP.
+Only nonzero, same-sign volcano Y or radial heatmap z/log values may differ, with
+absolute difference <= 1e-12 AND relative difference <= 1e-10 using the smaller magnitude.
+The saved plot table must be at most 24 MiB. Input and saved table checksums remain strict.
+IDs, order, effect sizes, P values, calls, markers and all other fields must match.
 """
 
 

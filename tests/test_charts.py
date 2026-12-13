@@ -76,6 +76,15 @@ def test_all_charts_demo_render_and_exports(tmp_path: Path, chart_id: str) -> No
         assert {"recipe.json", "input_data.tsv", "reproduce_chart.py", "requirements.txt",
                 "README.txt", "runtime/LICENSE", "runtime/phytoflow/charts/engine.py"}.issubset(names)
 
+    reopened = client.post("/api/charts/reopen", content=zip_r.content)
+    assert reopened.status_code == 200, reopened.text
+    payload = reopened.json()
+    assert payload["chart_id"] == chart_id
+    assert payload["original"]["input_sha256"] == ren["input_sha256"]
+    assert payload["original"]["plot_data_sha256"] == ren["plot_data_sha256"]
+    assert payload["dataset"]["rows"] == ds["rows"]
+    assert payload["dataset"]["source_meta"]["demo"] is True
+
 
 def test_io_parser_bom_gb18030_xlsx_and_gene_id_preservation() -> None:
     # 1. UTF-8 BOM + gene IDs that Excel/pandas often mangles (MARCH1, 00123)

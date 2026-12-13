@@ -126,7 +126,7 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium --only-shell
-      - name: Run both demos and 31 chart previews from the extracted archive
+      - name: Verify both demos, gene evidence, project recovery and 31 chart previews in the extracted app
         run: python scripts/smoke_desktop.py build/release-check --ui
       - uses: actions/upload-artifact@v4
         with:
@@ -175,4 +175,11 @@ jobs:
           awk '/^## \[v/{if (++i == 2) exit; next} i==1{print}' CHANGELOG.md > release.md
           echo "Verified builds and UI tests: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" >> release.md
           echo "Verify the download against SHA256SUMS.txt. Packages have no publisher signature or Apple notarization. Linux supports browser mode via --web." >> release.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "PhytoFlow $GITHUB_REF_NAME" --notes-file release.md release-assets/*
+          title="PhytoFlow $GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_NAME" == v0.6.0a3 ]]; then
+            title="$title · Alpha 3 试用版"
+            native=$(gh run list -w native-check.yml -b main -c "$GITHUB_SHA" -s success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            test -n "$native"
+            echo "Native window and file dialog tests: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$native" >> release.md
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes-file release.md release-assets/*

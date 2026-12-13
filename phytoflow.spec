@@ -96,8 +96,14 @@ coll = COLLECT(
 
 # macOS .app bundle target (Darwin only)
 if sys.platform == "darwin":
+    from phytoflow import __version__
+    import re
+
+    marketing_version = re.match(r"\d+\.\d+\.\d+", __version__).group()
     app = BUNDLE(
         coll,
         name="PhytoFlow.app",
         bundle_identifier="org.phytoflow.workbench",
+        version=marketing_version,
+        info_plist={"CFBundleVersion": __version__, "CFBundleDisplayName": "PhytoFlow"},
     )

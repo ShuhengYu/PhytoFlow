@@ -2,10 +2,12 @@
 import ctypes
 import faulthandler
 import importlib.metadata
+import io
 import json
 import os
 from pathlib import Path
 import platform
+from queue import Empty, Queue
 import sys
 import tempfile
 import threading
@@ -45,8 +47,14 @@ def close_panel(target=None):
                 if name.value == '#32770':
                     if target is None:
                         user.PostMessageW(wt.HWND(hwnd), 0x10, 0, 0)
+                    elif not user.IsWindowEnabled(wt.HWND(hwnd)):
+                        return True
                     elif target.is_dir() or not target.exists():
                         # The dialog was opened at the fixture folder with a default save name.
+                        user.GetDlgItem.restype = wt.HWND
+                        accept = user.GetDlgItem(wt.HWND(hwnd), 1)
+                        if not accept or not user.IsWindowEnabled(wt.HWND(accept)):
+                            return True
                         user.PostMessageW(wt.HWND(hwnd),0x111,1,0)
                     else:
                         edits=[]
@@ -140,6 +148,29 @@ def wait(fn,timeout=30):
 def exercise():
     w=webview.windows[0]
     js=w.evaluate_js
+    # Windows may create and delete a zero-byte probe during Save As. Reading it
+    # before the dialog returns can itself block the rename. Observe completion
+    # of the real bridge operation before opening any of the result files.
+    original_save = main._save_chart
+    saves = Queue()
+    def observe_save(*args, **kwargs):
+        try:
+            ok = original_save(*args, **kwargs)
+        except Exception as exc:
+            saves.put(exc)
+            raise
+        saves.put(ok)
+        return ok
+    def check_save(file, expected=True):
+        try:
+            outcome = saves.get(timeout=20)
+        except Empty:
+            raise TimeoutError(f"No native save result for {file.name}") from None
+        if isinstance(outcome, Exception):
+            raise outcome
+        assert outcome is expected, (file.name, outcome)
+        assert file.is_file() is expected, (file.name, "unexpected file state")
+    main._save_chart = observe_save
     try:
         wait(lambda:js("!!(document.querySelector('#btn-run-job') && window.pywebview && window.pywebview.api.pick_file)"))
         receipt['native']=str(webview.renderer)
@@ -193,15 +224,20 @@ def exercise():
         save()
         # Keep the default export filename but start in an empty test directory.
         def save_in_fixture(kind, directory, save_filename):
-            return original_dialog(kind, directory=str(fixture.parent),save_filename=save_filename)
+            result = original_dialog(kind, directory=str(fixture.parent),save_filename=save_filename)
+            if result:
+                actual = Path(result if isinstance(result, str) else result[0])
+                if actual.resolve() != (fixture.parent / save_filename).resolve():
+                    raise AssertionError(f"Unexpected destination for {save_filename}")
+            return result
         w.create_file_dialog=save_in_fixture
         path=directory/'volcano_plot_reproducible_bundle.zip'
         assert not path.exists()
         assert js("!!window.pywebview.api.save_chart")
         js("setTimeout(()=>document.getElementById('bc-dl-zip').click(),100);true")
         wait(close_panel,15)
-        time.sleep(1.5)
-        assert not path.exists()
+        check_save(path, False)
+        time.sleep(.5)  # Allow the JS promise to release the button.
         receipt['save_cancelled']=True
         save()
         js("setTimeout(()=>document.getElementById('bc-dl-zip').click(),100);true")
@@ -210,7 +246,8 @@ def exercise():
         receipt['save_dialog']=True
         save()
         from zipfile import is_zipfile
-        wait(lambda:path.is_file() and is_zipfile(path),15)
+        check_save(path)
+        assert is_zipfile(path)
         w.create_file_dialog=original_dialog
         with ZipFile(path) as archive:
             assert archive.testzip() is None
@@ -222,21 +259,56 @@ def exercise():
         if os.getenv('GITHUB_ACTIONS')=='true':
             import shutil
             shutil.copyfile(path, 'demo-chart.zip')
+        previous_table = js("document.getElementById('bc-dl-table').getAttribute('href')")
         js("document.getElementById('bc-btn-back').click()")
         js("document.querySelector('[data-chart-id=\"network_venn\"]').click()")
-        wait(lambda:js("!!document.getElementById('bc-dl-table').getAttribute('href')"),30)
+        wait(lambda:js("(()=>{const el=document.getElementById('bc-dl-table');return !el.hidden && "
+                       "!!el.getAttribute('href') && el.getAttribute('href')!=="+json.dumps(previous_table)+"})()"),30)
         table=directory/'network_venn_plot_data.tsv'
         w.create_file_dialog=save_in_fixture
         js("setTimeout(()=>document.getElementById('bc-dl-table').click(),100);true")
         time.sleep(1.5)
         wait(lambda:close_panel(table),15)
-        wait(lambda:table.is_file(),15)
+        check_save(table)
+        content = table.read_bytes()
         w.create_file_dialog=original_dialog
         import csv
-        with table.open(encoding='utf-8-sig', newline='') as stream:
+        with io.StringIO(content.decode('utf-8-sig'), newline='') as stream:
             rows=list(csv.DictReader(stream, delimiter='\t'))
         assert len(rows)==154 and sum(row['set_count']=='3' for row in rows)==5
         receipt['native_table']=True
+        js("document.querySelector('[data-view=\"evidence\"]').click()")
+        wait(lambda: js("document.getElementById('ev-count')?.textContent==='36 / 36'"))
+        js("document.querySelector('#view-evidence [data-subset=\"omitted\"]').click()")
+        wait(lambda: js("document.getElementById('ev-count')?.textContent==='4 / 36'"))
+        js("document.querySelector('#ev-table [data-mark]').click()")
+        js("document.getElementById('ev-candidates').click()")
+        wait(lambda: js("document.getElementById('ev-count')?.textContent==='1 / 36'"))
+        project=directory/'PhytoFlow_Evidence.zip'
+        w.create_file_dialog=save_in_fixture
+        js("setTimeout(()=>document.querySelector('#view-evidence [data-export=\"zip\"]').click(),100);true")
+        time.sleep(2)
+        wait(lambda:close_panel(project),25)
+        check_save(project)
+        assert is_zipfile(project)
+        w.create_file_dialog=original_dialog
+        with ZipFile(project) as archive:
+            assert archive.testzip() is None
+            assert len(json.loads(archive.read('workspace.json'))["notes"])==1
+            assert json.loads(archive.read('summary.json'))["shared"]==8
+            assert archive.read('Membership.pdf').startswith(b"%PDF")
+            assert all(archive.getinfo(name).file_size for name in ('report.html','candidates.tsv','evidence.tsv','inputs/fit_1.tsv'))
+        receipt['native_evidence_project']=True
+        if os.getenv('GITHUB_ACTIONS')=='true':
+            shutil.copyfile(project, 'demo-evidence.zip')
+        save()
+        wait(lambda: js("document.getElementById('view-evidence').getAttribute('aria-busy')==='false'"))
+        js("document.querySelector('#view-evidence [data-chart=\"radial_heatmap\"]').click()")
+        wait(lambda:js("!!document.querySelector('#bc-reopen-note button') && !!document.getElementById('bc-dl-table').getAttribute('href')"))
+        js("document.querySelector('#bc-reopen-note button').click()")
+        wait(lambda: js("document.getElementById('view-evidence').classList.contains('active') && document.getElementById('ev-count').textContent==='1 / 36'"))
+        receipt['native_evidence_chart']=True
+        receipt['save_callbacks']=4
         receipt['passed']=all(receipt.get(key) for key in ('pick_directory_selected','pick_file_selected'))
     except Exception as e:
         close_panel()
@@ -246,13 +318,14 @@ def exercise():
             print(state['status'],state.get('error',''),flush=True)
         receipt['failure']=str(e)
     finally:
+        main._save_chart = original_save
         save()
         w.destroy()
 
 
 if __name__=='__main__':
     if os.getenv('GITHUB_ACTIONS')=='true':
-        faulthandler.dump_traceback_later(105,exit=True)
+        faulthandler.dump_traceback_later(170,exit=True)
     real_start=webview.start
     def start():
         real_start(exercise)

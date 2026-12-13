@@ -6,6 +6,7 @@ import hashlib
 import json
 import secrets
 import shutil
+import tempfile
 import threading
 from collections import OrderedDict
 from datetime import datetime, timezone
@@ -23,8 +24,9 @@ from phytoflow.charts.renderers_basic import BASIC_RENDERERS
 from phytoflow.charts.renderers_omics import OMICS_RENDERERS
 from phytoflow.charts.specs import CHART_SPEC_MAP, CHART_SPECS, ChartSpec
 from phytoflow.charts.style import JOURNAL_PALETTES, publication_rc, save_figure_bundle
+from phytoflow.charts.table_check import DERIVED, LIMIT as DIAGNOSTIC_LIMIT, derived_difference, replay_recipe
 from phytoflow.charts.studio_common import STUDIO_RENDERERS, options as studio_options
-from phytoflow.charts import synteny, circos, networks, profiles  # register studio renderers
+from phytoflow.charts import synteny, circos, networks, profiles as _profile_charts  # noqa: F401 (register renderers)
 from phytoflow.charts.anchor_import import join_anchors
 from phytoflow.core.mpl_lock import MPL_RENDER_LOCK
 
@@ -134,15 +136,32 @@ def auto_map_columns(spec: ChartSpec, table: ParsedTable) -> Dict[str, object]:
 class BioChartManager:
     """Thread-safe manager for parsed datasets and rendered BioChart vector artifacts."""
 
-    def __init__(self, data_dir: Path, max_datasets: int = 24, max_renders: int = 40) -> None:
+    def __init__(self, data_dir: Path, max_datasets: int = 24, max_renders: int = 40, *, session=False) -> None:
         self.root = (data_dir / "biocharts").resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        # Desktop downloads can contain the entire input table. Each running
+        # instance owns a private cache. Never sweep other sessions or job folders.
+        self._session = None
+        if session:
+            self._session = tempfile.TemporaryDirectory(prefix="session_", dir=self.root, ignore_cleanup_errors=True)
+            self.root = Path(self._session.name)
         self.max_datasets = max_datasets
         self.max_renders = max_renders
         self._lock = threading.Lock()
         self._render_lock = MPL_RENDER_LOCK
         self._datasets: OrderedDict[str, ParsedTable] = OrderedDict()
+        self._references: OrderedDict[str, tuple[str, str, bytes]] = OrderedDict()
         self._renders: OrderedDict[str, Dict[str, Path]] = OrderedDict()
+
+    def close(self) -> None:
+        """Release only this instance's temporary exports once serving has stopped."""
+        with self._lock:
+            self._datasets.clear()
+            self._references.clear()
+            self._renders.clear()
+            session, self._session = self._session, None
+        if session is not None:
+            session.cleanup()
 
     def get_catalog(self) -> Dict[str, object]:
         return {
@@ -160,14 +179,23 @@ class BioChartManager:
             "job_artifact_charts": JOB_ARTIFACT_CHARTS,
         }
 
-    def store_dataset(self, table: ParsedTable, chart_id: Optional[str] = None) -> Dict[str, object]:
+    def store_dataset(self, table: ParsedTable, chart_id: Optional[str] = None, *,
+                      reference: Optional[bytes] = None) -> Dict[str, object]:
         if chart_id in STUDIO_RENDERERS and table.warnings:
             raise ValueError("Input would be incomplete. Subset it first. " + " ".join(table.warnings))
         ds_id = "ds_" + secrets.token_hex(8)
+        ref = None
+        if chart_id in DERIVED and reference and len(reference) <= DIAGNOSTIC_LIMIT:
+            ref = (chart_id, hashlib.sha256(reference).hexdigest(), reference)
         with self._lock:
             self._datasets[ds_id] = table
+            if ref:
+                self._references[ds_id] = ref
+                while sum(len(r[2]) for r in self._references.values()) > DIAGNOSTIC_LIMIT:
+                    self._references.popitem(last=False)
             while len(self._datasets) > self.max_datasets:
-                self._datasets.popitem(last=False)
+                expired, _ = self._datasets.popitem(last=False)
+                self._references.pop(expired, None)
         suggested = auto_map_columns(CHART_SPEC_MAP[chart_id], table) if (chart_id and chart_id in CHART_SPEC_MAP) else {}
         return {
             "dataset_id": ds_id,
@@ -358,20 +386,23 @@ class BioChartManager:
                     shutil.rmtree(out_dir, ignore_errors=True)
                     raise
 
-        with self._lock:
-            self._renders[render_id] = files
-            while len(self._renders) > self.max_renders:
-                old_id, _ = self._renders.popitem(last=False)
-                old_dir = self.root / old_id
-                if old_dir.exists() and self.root in old_dir.parents:
-                    shutil.rmtree(old_dir, ignore_errors=True)
+        self._register_files(render_id, files)
 
+        delta = None
+        with self._lock:
+            ref = self._references.get(dataset_id)
+        if (ref and ref[0] == chart_id and plot_tsv and ref[1] != recipe.get("plot_data_sha256")
+                and recipe["input_sha256"] == table.source_meta.get("restored_input")):
+            delta = derived_difference(chart_id, ref[2], plot_tsv)
         return {
             "render_id": render_id,
             "chart_id": chart_id,
+            **({"derived_comparison": delta} if delta else {}),
             "stats": stats_meta,
             "inspector": inspector,
             "mapping": effective_map,
+            "plot_data_sha256": recipe.get("plot_data_sha256"),
+            "input_sha256": recipe["input_sha256"],
             "files": {
                 "png": f"/api/charts/file/{render_id}/png",
                 "svg": f"/api/charts/file/{render_id}/svg",
@@ -382,6 +413,34 @@ class BioChartManager:
             },
         }
 
+    def _register_files(self, render_id, files):
+        expired = []
+        with self._lock:
+            self._renders[render_id] = files
+            while len(self._renders) > self.max_renders:
+                old_id, _ = self._renders.popitem(last=False)
+                expired.append(self.root / old_id)
+        for old in expired:
+            if old.parent == self.root and not old.is_symlink():
+                shutil.rmtree(old, ignore_errors=True)
+
+    def export_evidence(self, fmt, writer):
+        """Use the same download and native Save As paths as chart exports."""
+        if fmt not in ("zip", "pdf", "table"):
+            raise ValueError("Unknown report format.")
+        key = "ev_" + secrets.token_hex(12)
+        folder = self.root / key
+        folder.mkdir(mode=0o700)
+        try:
+            output = writer(folder)
+            if output.resolve().parent != folder or not output.is_file():
+                raise ValueError("Invalid export.")
+            self._register_files(key, {fmt:output})
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return {"render_id":key, "format":fmt, "name":output.name, "file":f"/api/charts/file/{key}/{fmt}"}
+
     def resolve_render_file(self, render_id: str, fmt: str) -> Optional[Path]:
         if fmt not in ("png", "svg", "pdf", "zip", "recipe", "table"):
             return None
@@ -390,12 +449,13 @@ class BioChartManager:
         if not files or fmt not in files:
             return None
         cand = files[fmt].resolve()
-        if self.root not in cand.parents or not cand.exists() or not cand.is_file():
+        if cand.parent != self.root / render_id or not cand.is_file():
             return None
         return cand
 
 
-def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_dir: Path) -> Dict[str, str]:
+def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_dir: Path, *,
+                          allow_derived_roundoff: bool = False) -> Dict[str, str]:
     """Standalone helper used by exported `reproduce_chart.py` scripts."""
     chart_id = str(recipe["chart_id"])
     renderer = ALL_RENDERERS[chart_id]
@@ -421,7 +481,9 @@ def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_di
         with publication_rc(font_size=font_size):
             fig, stats = renderer(df, dict(recipe.get("mapping") or {}), opts)
             try:
-                files = save_figure_bundle(fig, out_dir, chart_id, dpi, recipe, data_tsv, stats.get("_table"))
+                plot_tsv = stats.get("_table")
+                checked = replay_recipe(data_tsv_path.parent, chart_id, recipe, plot_tsv, allow_derived_roundoff)
+                files = save_figure_bundle(fig, out_dir, chart_id, dpi, checked, data_tsv, plot_tsv)
             except Exception:
                 plt.close(fig)
                 raise

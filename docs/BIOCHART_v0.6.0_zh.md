@@ -1,4 +1,4 @@
-# PhytoFlow 0.6.0a2 绘图工坊试用手册
+# PhytoFlow 0.6.0a3 绘图工坊试用手册
 
 **2026 年 12 月 13 日 · Windows x64、Linux x64、macOS ARM64 和 Intel 试用版**
 

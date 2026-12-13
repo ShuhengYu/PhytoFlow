@@ -23,6 +23,9 @@
     rev: 0,
     renderedRev: -1,
     pendingRender: false,
+    opening: 0,
+    recent: [],
+    restored: null,
   };
 
   function setExportsEnabled(enabled) {
@@ -46,6 +49,11 @@
   }
 
   function markPreviewStale() {
+    bcState.opening++;
+    if (bcState.restored) {
+      bcState.restored.edited = true;
+      originNote();
+    }
     bcState.rev += 1;
     setExportsEnabled(false);
     $("bc-inspector").hidden = true;
@@ -213,6 +221,9 @@
   /* ---------------- WORKBENCH SCREEN ---------------- */
 
   function showGalleryScreen() {
+    bcState.opening++;
+    $("bc-zip-message").hidden = true;
+    listRecent();
     $("bc-workbench-screen").style.display = "none";
     $("bc-gallery-screen").style.display = "block";
     const last = [...document.querySelectorAll("[data-chart-id]")].find(c => c.dataset.chartId === bcState.activeChart?.id);
@@ -221,11 +232,16 @@
   }
 
   async function openChartWorkbench(chartId, autoLoadDemo = true) {
+    const opening = ++bcState.opening;
     await ensureInitialized();
+    if (opening !== bcState.opening) return;
     const spec = (bcState.catalog?.charts || []).find((c) => c.id === chartId);
     if (!spec) return toast(`Unknown chart: ${chartId}`);
 
     bcState.activeChart = spec;
+    bcState.restored = null;
+    $("bc-reopen-note").hidden = true;
+    $("bc-zip-message").hidden = true;
     bcState.dataset = null;
     bcState.lastUploadPayload = null;
     bcState.lastRender = null;
@@ -258,6 +274,12 @@
     $("bc-opt-title").value = "";
     $("bc-opt-xlabel").value = "";
     $("bc-opt-ylabel").value = "";
+    $("bc-opt-dpi").querySelectorAll("[data-custom]").forEach(node => node.remove());
+    $("bc-opt-dpi").value = "300";
+    $("bc-opt-palette").value = "nature";
+    $("bc-opt-width").value = "7.6";
+    $("bc-opt-height").value = "5.2";
+    $("bc-opt-fontsize").value = "10";
     $("bc-sheet-row").style.display = "none";
     $("bc-export-bar").style.display = "none";
     $("bc-canvas-img").style.display = "none";
@@ -268,11 +290,12 @@
 
     const opened = bcState.rev;
     await refreshJobArtifacts();
-    if (bcState.activeChart !== spec || bcState.rev !== opened) return;
+    if (opening !== bcState.opening || bcState.activeChart !== spec || bcState.rev !== opened) return;
     if (autoLoadDemo) {
       switchInputTab("demo");
       await loadDemoAndRender();
     }
+    return true;
   }
 
   function updateWorkbenchHeader() {
@@ -309,6 +332,8 @@
 
   // A pending input must never be rendered or exported with the previous table.
   function replaceDataset() {
+    bcState.restored = null;
+    $("bc-reopen-note").hidden = true;
     bcState.dataset = null;
     bcState.lastRender = null;
     bcState.pendingRender = false;
@@ -336,7 +361,7 @@
     $("bc-canvas-img").style.display = "none";
     $("bc-canvas-empty").style.display = "block";
     $("bc-canvas-empty").textContent = t("bc_canvas_empty");
-    for (const key of ["focus","order","genes"]) {
+    for (const key of ["focus","order","genes","pin_genes"]) {
       const el = document.querySelector(`[data-chart-opt="${key}"]`);
       if (el) el.value = "";
     }
@@ -421,7 +446,11 @@
         const reqTag = role.required ? '<span style="color:var(--danger)">*</span>' : "";
         if (role.kind === "multi_numeric" || role.kind === "multi_any") {
           const picked = new Set(Array.isArray(suggested[role.key]) ? suggested[role.key] : []);
-          const chips = cols
+          const order = [...picked];
+          const selected = cols.filter(c => picked.has(c.name));
+          const sorted = selected.every((c, i) => c.name === order[i]) ? cols
+            : [...selected.sort((a,b) => order.indexOf(a.name) - order.indexOf(b.name)), ...cols.filter(c => !picked.has(c.name))];
+          const chips = sorted
             .map((c) => {
               const checked = picked.has(c.name) ? "checked" : "";
               const badge = c.type === "numeric" ? "#" : "Aa";
@@ -544,7 +573,7 @@
   }
 
   function optionLabel(choice, spec) {
-    if (spec.category !== "studio" || !choice.label.includes(" / ")) return choice.label;
+    if ((spec.category !== "studio" && spec.id !== "volcano_plot") || !choice.label.includes(" / ") || !/[\u4e00-\u9fff]/.test(choice.label)) return choice.label;
     return choice.label.split(" / ")[isEn() ? 1 : 0];
   }
 
@@ -559,7 +588,7 @@
   function viewSwitcher(spec) {
     const box = $("bc-view-switcher");
     const view = spec.options.find(opt => opt.key === "view");
-    if (spec.category !== "studio" || !view) return;
+    if ((spec.category !== "studio" && spec.id !== "volcano_plot") || !view) return;
     const select = document.querySelector('[data-chart-opt="view"]');
     if (spec.id === "synteny_atlas") {
       for (const key of ["window","offset"]) {
@@ -857,7 +886,9 @@
       member_sets:"所属集合",duplicate_entries:"去重条目",nodes:"节点",edges:"边",profiles:"绘制行数",
       input_rows:"输入行数",measurements:"数值列",groups:"分组",row_labels:"行标签",transform:"变换",
       samples:"样品",locations:"地点",co_located_sites:"多样品地点",map:"底图",pairs:"组合",
-      missing:"缺失组合",with_padj:"有校正值",significant:"达阈值"
+      missing:"缺失组合",with_padj:"有校正值",significant:"达阈值",
+      n_genes:"有效检验",n_up:"上调",n_down:"下调",n_na_excluded:"缺失排除",n_underflow_p0:"P 值为零",
+      n_pinned:"已突出",n_pin_missing:"指定 ID 未绘制",n_clipped:"纵轴截顶",p_scale:"P 值口径"
     };
     const values = {z:"行标准化",raw:"原值",log:"log₂(x+1)",heat:"热图",bar:"柱形"};
     const entries = Object.entries(res.stats || {})
@@ -929,6 +960,8 @@
 
       showStats(res);
       showInspector(res);
+      rememberPlot(res, chartSnap, dsSnap);
+      originNote();
       $("bc-canvas-status").textContent = t("bc_canvas_ready");
     } catch (err) {
       if (seq === bcState.renderSeq && revSnap === bcState.rev) {
@@ -968,6 +1001,7 @@
 
   async function handleFileUpload(file) {
     if (!file || !bcState.activeChart) return;
+    if (/\.zip$/i.test(file.name)) return reopen(file);
     const prepRev = replaceDataset();
     bcState.lastUploadPayload = null;
     if (file.size > 15 * 1024 * 1024) {
@@ -1107,9 +1141,8 @@
   }
 
   async function openWithJobArtifact(jobId, artifactName, chartId) {
-    await openChartWorkbench(chartId, false);
+    if (!await openChartWorkbench(chartId, false)) return;
     switchInputTab("job");
-    await refreshJobArtifacts();
     if ($("bc-job-select")) {
       $("bc-job-select").value = jobId;
       syncArtifactDropdown();
@@ -1118,9 +1151,157 @@
     await handleImportJobArtifact(jobId, artifactName);
   }
 
+  // Session history links to registered renders, never to user-supplied file paths.
+  function rememberPlot(res, spec, ds) {
+    bcState.recent.unshift({
+      id:res.render_id, chart:spec.id, file:ds.filename, image:res.files.png,
+      stamp:new Date().toTimeString().slice(0,8), label:$("bc-opt-title").value.trim(),
+    });
+    bcState.recent.length = Math.min(bcState.recent.length, 6);
+  }
+
+  function listRecent() {
+    const box = $("bc-recent-items");
+    box.replaceChildren();
+    $("bc-recents").hidden = !bcState.recent.length;
+    if (!bcState.recent.length) return;
+    for (const entry of bcState.recent) {
+      const btn = document.createElement("button");
+      const name = chartName(bcState.catalog.charts.find(c => c.id === entry.chart));
+      btn.className = "bc-snapshot";
+      btn.title = entry.file;
+      const img = document.createElement("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.src = chartFileUrl(entry.image);
+      img.onerror = () => { img.hidden = true; };
+      const txt = document.createElement("span");
+      txt.textContent = entry.label || name;
+      const tag = document.createElement("small");
+      tag.textContent = entry.stamp + " · " + (entry.label ? name : entry.file);
+      btn.append(img, txt, tag);
+      btn.onclick = () => reopen(null, entry.id);
+      box.append(btn);
+    }
+    const clear = document.createElement("button");
+    clear.className = "btn ghost small";
+    clear.textContent = isEn() ? "Clear list" : "清空列表";
+    clear.onclick = () => { bcState.recent = []; listRecent(); };
+    box.append(clear);
+  }
+
+  function originNote() {
+    const info = bcState.restored;
+    if (!info) return;
+    const box = $("bc-reopen-note");
+    box.hidden = false;
+    box.classList.remove("attention");
+    const add = (zh,en) => isEn() ? en : zh;
+    const prefix = bcState.dataset?.source_meta?.demo ? add("模拟数据 · ", "Simulated · ") : "";
+    if (!info.original) {
+      const tag = bcState.dataset?.source_meta?.tag;
+      const scope = bcState.dataset?.source_meta?.common;
+      box.textContent = prefix + (bcState.activeChart.id === "volcano_plot"
+        ? add("来自基因证据 · 分析 "+tag+"。黑边圈出指定基因，颜色仍按阈值判定。","From Gene evidence · fit "+tag+". Outlines highlight pinned IDs. Colour shows the cutoff-based call.")
+        : bcState.activeChart.id === "radial_heatmap"
+        ? add("来自基因证据。已按方差选行，原变换已应用。工坊默认按行标准化。", "From Gene evidence. Variance selection and the input transform are already applied. Row z scores are shown by default.")
+        : scope ? add("来自基因证据 · 仅共同受检基因中的达标成员。","From Gene evidence · calls among jointly tested genes only.")
+        : add("来自基因证据 · 各表所有达标成员。", "From Gene evidence · all qualifying calls per fit."));
+      const back = document.createElement("button");
+      back.className = "btn ghost small";
+      back.textContent = add("返回基因证据","Back to evidence");
+      back.onclick = () => switchView("evidence");
+      box.append(" ",back);
+      return;
+    }
+    const {version,input_sha256,plot_data_sha256} = info.original;
+    let text = add("已核对原输入，沿用归档参数，使用当前程序重绘。","Saved input verified. Rendering the saved settings with this installation.");
+    const res = bcState.lastRender;
+    if (info.edited) {
+      text = add("已编辑。更新图形后可另存新副本，原包保持不变。","Edited. Render and save a new copy. The original ZIP remains unchanged.");
+    } else if (res) {
+      const same = input_sha256 === res.input_sha256 && (!plot_data_sha256 || plot_data_sha256 === res.plot_data_sha256);
+      box.classList.toggle("attention", !same);
+      text = same ? (plot_data_sha256
+        ? add("已重绘，输入与图中数据的 SHA-256 均与原包一致。","Re-rendered. Input and plotted table SHA-256 match the saved ZIP.")
+        : add("已重绘，输入 SHA-256 一致。原包未提供图中数据摘要。","Re-rendered. Input SHA-256 matches. The original has no plotted table digest."))
+        : add("本次重绘的输入或图中数据与原包不同，请核对映射、参数与版本。","Input or plotted data differ from the original. Review mappings, settings and versions.");
+      const delta = res.derived_comparison;
+      if (!same && input_sha256 === res.input_sha256 && delta) {
+        const field = delta.column === "neg_log10_display" ? add("火山图纵坐标","volcano Y") : add("热图变换值","transformed heatmap");
+        const count = Number(delta.cells).toLocaleString("en-US");
+        const gap = Number(delta.max_abs).toExponential(2);
+        text = add(
+          "输入 SHA-256 一致，图中表摘要不同。仅 "+count+" 个"+field+"有差异，最大绝对差 "+gap+"。其余字段一致。请保留原包。",
+          "Input SHA-256 matches. Plot table SHA-256 differs only in "+count+" "+field+" values (max absolute difference "+gap+"). Other fields match. Keep the original ZIP."
+        );
+      }
+    }
+    box.textContent = prefix + "PhytoFlow " + version + " · " + text;
+  }
+
+  async function openPrepared(spec) {
+    if (!await openChartWorkbench(spec.chart_id, false)) return;
+    applyDataset(spec.dataset);
+    buildColumnMapper(bcState.activeChart, spec.dataset, spec.mapping);
+    buildChartOptionsForm(bcState.activeChart, spec.options);
+    for (const [key,id] of Object.entries({palette:"palette",dpi:"dpi",title:"title",xlabel:"xlabel",ylabel:"ylabel",width:"width",height:"height",font_size:"fontsize"})) {
+      const el = $("bc-opt-"+id);
+      if (spec.options[key] == null) continue;
+      if (key === "dpi" && ![...el.options].some(o => o.value === String(spec.options.dpi))) {
+        const opt = new Option(spec.options.dpi+" DPI", String(spec.options.dpi));
+        opt.dataset.custom = "1";
+        el.add(opt);
+      }
+      el.value = spec.options[key];
+    }
+    switchInputTab("upload");
+    bcState.restored = {original:spec.original, edited:false};
+    originNote();
+    await renderCurrentChart();
+  }
+
+  async function reopen(file, id) {
+    const key = ++bcState.opening;
+    const rev = bcState.rev;
+    const gallery = $("bc-gallery-screen").style.display !== "none";
+    const box = $(gallery ? "bc-zip-message" : "bc-reopen-note");
+    box.hidden = false;
+    box.textContent = isEn() ? "Checking saved data and settings…" : "正在核对数据与绘图参数…";
+    box.classList.remove("attention");
+    try {
+      if (file && file.size > 48*1024*1024) throw new Error(isEn() ? "ZIP exceeds 48 MiB." : "ZIP 超过 48 MiB。");
+      const payload = await api("/api/charts/reopen" + (id ? "/"+encodeURIComponent(id) : ""), {
+        method:"POST", headers:{"Content-Type":"application/octet-stream"}, body:file || undefined
+      });
+      if (key !== bcState.opening || rev !== bcState.rev) return;
+      await openPrepared(payload);
+    } catch (err) {
+      if (key !== bcState.opening) return;
+      box.textContent = (isEn() ? "Could not open the chart. " : "无法回开图稿。") + err.message;
+      box.classList.add("attention");
+    }
+  }
+
   /* ---------------- EVENT BINDINGS ---------------- */
 
   function bindWorkbenchEvents() {
+    $("bc-open-zip").onclick = () => $("bc-zip-input").click();
+    $("bc-zip-input").onchange = e => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (file) reopen(file);
+    };
+    const gallery = $("bc-gallery-screen");
+    gallery.addEventListener("dragover", e => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    });
+    gallery.addEventListener("drop", e => {
+      e.preventDefault();
+      const file=e.dataTransfer?.files?.[0];
+      if (file && /\.zip$/i.test(file.name)) reopen(file);
+      else toast(isEn() ? "Choose a chart before importing a table." : "要导入表格，请先选择图表。");
+    });
     for (const fmt of ["png", "svg", "pdf", "zip", "table"]) {
       const link = $("bc-dl-" + fmt);
       let saving = false;
@@ -1201,6 +1382,8 @@
 
   function onLangChange() {
     if (!bcState.catalog) return;
+    listRecent();
+    originNote();
     renderGalleryControls();
     renderGalleryGrid();
     if (bcState.activeChart) {
@@ -1219,6 +1402,7 @@
 
   window.BioCharts = {
     ensureInitialized,
+    openPrepared,
     openChartWorkbench,
     openWithJobArtifact,
     onLangChange,

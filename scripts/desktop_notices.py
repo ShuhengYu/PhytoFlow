@@ -4,11 +4,14 @@ from __future__ import annotations
 import hashlib
 import importlib.metadata as metadata
 import json
+import os
 from pathlib import Path
 import platform
 import re
 import subprocess
 import sys
+import sysconfig
+import tarfile
 
 HERE = Path(__file__).resolve().parent
 TEXT = HERE / "license_texts"
@@ -17,6 +20,18 @@ LEGAL = re.compile(r"^(?:.*[_\-.])?(?:licen[cs]e|notice|copying|copyright|author
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def target_machine():
+    """A restricted Windows process can lack PROCESSOR_ARCHITECTURE."""
+    machine = platform.machine()
+    if not machine and sys.platform == "win32":
+        machine = {"win-amd64": "AMD64", "win-arm64": "ARM64", "win32": "x86"}.get(
+            sysconfig.get_platform(), ""
+        )
+    if not machine:
+        raise ValueError("Cannot identify the target architecture.")
+    return machine
 
 
 def allowed(name):
@@ -54,6 +69,60 @@ def dpkg_documents(paths):
         if not copyright_file.is_file():
             raise ValueError(f"No copyright for {package}")
         yield package, version, f"https://launchpad.net/ubuntu/+source/{src}/{srcver}", copyright_file
+
+
+def staged_documents(paths, directory):
+    """Match locally staged Ubuntu bindings to the actual package and its copyright text.
+
+    Native CI uses installed packages. A local build can also use typelibs
+    unpacked without root. These have no entry in the system dpkg database.
+    Read the original .debs as data, without installing them or running scripts.
+    """
+    pending = {p.resolve() for p in paths}
+    if not pending:
+        return
+    if not directory:
+        raise ValueError("Set PHYTOFLOW_STAGED_DEBS to the directory of original Ubuntu packages.")
+    for deb in sorted(Path(directory).glob("*.deb")):
+        fields = subprocess.check_output(
+            ["dpkg-deb", "--show", "--showformat=${Package}|${Version}|${Source}", str(deb)],
+            text=True,
+        ).strip().split("|")
+        name, version, src = fields
+        src_name = src.partition(" ")[0] or name
+        src_version = src.partition("(")[2].rstrip(")") or version
+        matched = set()
+        copyright_bytes = None
+        with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", str(deb)], stdout=subprocess.PIPE) as child:
+            with tarfile.open(fileobj=child.stdout, mode="r|") as archive:
+                for member in archive:
+                    if not member.isfile():
+                        continue
+                    item = member.name.removeprefix("./")
+                    candidates = [p for p in pending if p.as_posix().endswith("/" + item)]
+                    is_notice = item == f"usr/share/doc/{name}/copyright"
+                    if not (candidates or is_notice):
+                        continue
+                    if not 0 < member.size <= 32 * 1024 * 1024:
+                        raise ValueError("Invalid staged runtime file size.")
+                    data = archive.extractfile(member).read()
+                    if is_notice:
+                        copyright_bytes = data
+                    matched.update(p for p in candidates if p.read_bytes() == data)
+            child.stdout.read()
+            if child.wait():
+                raise ValueError(f"Cannot read {deb.name}")
+        if not matched:
+            continue
+        notice = next(p for p in next(iter(matched)).parents if p.name == "usr") / "share/doc" / name / "copyright"
+        if not copyright_bytes or not notice.is_file() or notice.read_bytes() != copyright_bytes:
+            raise ValueError(f"Missing or inconsistent staged notice for {name}")
+        pending.difference_update(matched)
+        yield name, version, f"https://launchpad.net/ubuntu/+source/{src_name}/{src_version}", notice
+        if not pending:
+            return
+    if pending:
+        raise ValueError("No matching staged package for " + ", ".join(sorted(p.name for p in pending)))
 
 
 def build(analysis, output):
@@ -129,10 +198,14 @@ def build(analysis, output):
         system = [path for path in sources if str(path).startswith(("/usr/", "/lib/")) and "/site-packages/" not in str(path)]
         for name, ver, url, path in dpkg_documents(system):
             add(name, ver, url, [path])
+        staged = [p for p in sources if not p.as_posix().startswith(("/usr/", "/lib/"))
+                  and "/usr/lib/" in p.as_posix() and (p.suffix == ".typelib" or ".so" in p.name)]
+        for name, ver, url, path in staged_documents(staged, os.getenv("PHYTOFLOW_STAGED_DEBS")):
+            add(name, ver, url, [path])
         add("Ubuntu common licenses", "system", "https://www.debian.org/legal/licenses/",
             Path("/usr/share/common-licenses").glob("*"))
     records.sort(key=lambda row: row["component"].lower())
-    data = {"python": version, "platform": sys.platform, "machine": platform.machine(), "packages": records}
+    data = {"python": version, "platform": sys.platform, "machine": target_machine(), "packages": records}
     index = output / "RUNTIME_COMPONENTS.json"
     index.write_text(json.dumps(data, indent=2) + "\n", encoding="utf8")
     doc = output / "RUNTIME_NOTICES.txt"

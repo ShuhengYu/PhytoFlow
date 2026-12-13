@@ -8,6 +8,9 @@ async function check(page, port) {
   page.on("pageerror", error => errors.push(error.message));
   const click = selector => page.locator(selector).first().click();
   const view = name => click(`[data-view="${name}"]`);
+  const ready = () => page.waitForSelector("#view-evidence[aria-busy=false]");
+  const counted = n => page.waitForFunction(expected =>
+    document.querySelector("#ev-count")?.textContent.startsWith(expected + " /"),String(n));
   const choose = (name, value) => click(`label:has(input[name="${name}"][value="${value}"])`);
   await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
   await view("jobs");
@@ -29,6 +32,16 @@ async function check(page, port) {
     await click(button);
     await page.waitForSelector(".job-item.active .status-pill.completed", { timeout: 90000 });
     assert((await page.innerText("#detail-title")).includes(title));
+    await click("#btn-goto-evidence");
+    await ready();
+    if (name==="rnaseq") {
+      await page.waitForSelector("#ev-results:visible");
+      assert(await page.isVisible(".ev-kpi[data-subset=in_a]"));
+      assert(await page.isVisible("#ev-top"));
+    } else {
+      await page.waitForSelector("[data-source=family] .ev-filelabel span",{state:"attached"});
+    }
+    await view("jobs");
   }
   await page.fill("#job-search", "no-matching-job");
   assert(!await page.isVisible(".job-detail-card"));
@@ -207,6 +220,9 @@ async function check(page, port) {
       assert.equal(all.stats.samples,result.stats.samples);
     }
     if (id === "volcano_plot") {
+      const zoom=await renderAction(()=>click("[data-quick-view=near]"));
+      assert.equal(zoom.stats.n_up,result.stats.n_up);
+      assert.equal(zoom.stats.n_down,result.stats.n_down);
       await page.fill("#bc-opt-title", "Review");
       assert.equal(await page.locator("#bc-dl-svg[href]").count(), 0);
       assert(await page.isDisabled("#bc-btn-zoom"));
@@ -215,9 +231,100 @@ async function check(page, port) {
     }
     await click("#bc-btn-back");
   }
+  await view("evidence");
+  await click("#ev-demo");
+  await ready();
+  await counted(36);
+  assert.equal(await page.textContent("[data-subset=union] strong"),"29");
+  await click("[data-scope=common]");
+  await click('[data-pattern="111"]');
+  await counted(8);
+  assert(await page.isChecked("#ev-common"));
+  await click("[data-subset=omitted]");
+  await counted(4);
+  await click("[data-gene]");
+  await page.waitForSelector("#ev-dialog[open]");
+  const note="WRKY <check> & review";
+  await page.fill("#ev-annotation",note);
+  await click("#ev-save-note");
+  await click("#ev-candidates");
+  await counted(1);
+  assert.equal(await page.textContent(".ev-note"),note);
+  const [dl] = await Promise.all([page.waitForEvent("download"),click('[data-export="zip"]')]);
+  const archive={name:"study.zip",mimeType:"application/zip",buffer:require("fs").readFileSync(await dl.path())};
+  await ready();
+  await click("#ev-new");
+  await click("#ev-undo");
+  await counted(1);
+  await click("#ev-new");
+  await page.setInputFiles("#ev-archive",archive);
+  await ready();
+  await counted(1);
+  assert.equal(await page.textContent(".ev-note"),note);
+  assert.equal(await page.getAttribute('[data-scope="common"]',"aria-pressed"),"true");
+  await page.fill("#ev-top","7");
+  assert(!await page.isVisible("#ev-results"));
+  await click("#ev-apply");
+  await ready();
+  await counted(36);
+  assert.equal(await page.textContent("[data-subset=selected] strong"),"7");
+  const heat=await renderAction(()=>click("[data-chart=radial_heatmap]"));
+  assert(heat.files.table && heat.plot_data_sha256);
+  await click("#bc-reopen-note button");
+  await ready();
+  await click("#ev-candidates");
+  await counted(1);
+  await click("#ev-table [data-gene]");
+  await page.waitForSelector("#ev-dialog[open]");
+  const volcano=await renderAction(()=>click('#ev-dialog [data-pin][data-tag="A"]'));
+  assert.equal(volcano.stats.n_pinned,1);
+  assert.equal(volcano.stats.n_pin_missing,0);
+  assert(volcano.files.table);
+  await click("#bc-reopen-note button");
+  await ready();
+  await counted(1);
+  const set=await renderAction(()=>click("[data-chart=network_venn]"));
+  assert.equal(set.stats.members,29);
+  const saved=new URL(await page.getAttribute("#bc-dl-zip","href"),page.url()).href;
+  const bundle={name:"sets.zip",mimeType:"application/zip",buffer:await (await page.request.get(saved)).body()};
+  await click("#bc-btn-back");
+  if (!await page.isVisible(".bc-snapshot")) await click("#bc-recents summary");
+  const recent=await renderAction(()=>click(".bc-snapshot"));
+  assert.equal(recent.plot_data_sha256,set.plot_data_sha256);
+  await click("#bc-btn-back");
+  const restored=await renderAction(()=>page.setInputFiles("#bc-zip-input",bundle));
+  assert.equal(restored.input_sha256,set.input_sha256);
+  assert.equal(restored.plot_data_sha256,set.plot_data_sha256);
+  assert.equal(await page.locator("#bc-reopen-note.attention").count(),0);
+  await click("#bc-btn-back");
+  await page.setInputFiles("#bc-zip-input",archive);
+  await page.waitForSelector("#bc-zip-message.attention");
+  await view("evidence");
+  await click("#ev-new");
+  const literal={name:"fit.tsv",mimeType:"text/plain",buffer:Buffer.from("gene_id\tlogFC\tFDR\n001\t0.9999999999999999\t0.049999999999999996\nNA\t0\t0\n")};
+  await page.setInputFiles("#ev-file-fit_1",literal);
+  await ready();
+  await click("#ev-paste");
+  await page.fill("#ev-list","NA\n001\nabsent");
+  await click("#ev-use-list");
+  await ready();
+  await click("#ev-apply");
+  await ready();
+  await counted(3);
+  await click("[data-subset=in_a]");
+  await counted(2);
+  await page.fill("#ev-search","001");
+  await page.check("#ev-exact");
+  await counted(1);
+  assert.equal(await page.textContent("[data-gene]"),"001");
+  const boundary = await page.locator("#ev-table").innerText();
+  assert(boundary.includes("0.9999999999999999") && boundary.includes("0.049999999999999996"));
+  await click("#ev-demo");
+  await ready();
+  await snapshot("evidence");
   for (const lang of ["zh", "en"]) {
     await click(`[data-lang="${lang}"]`);
-    for (const name of ["rnaseq", "genefamily", "jobs", "studio", "servers", "plugins"]) {
+    for (const name of ["rnaseq", "genefamily", "jobs", "evidence", "studio", "servers", "plugins"]) {
       await view(name);
       for (const width of [1440, 1060, 1024, 920, 768, 390]) {
         await page.setViewportSize({ width, height: 700 });
@@ -227,8 +334,8 @@ async function check(page, port) {
     await click("#btn-toggle-theme");
   }
   assert.deepEqual(errors, []);
-  assert.equal(tables,7);
-  console.log("UI passed: both workflows, filters, zoom, 31 chart previews, 7 data tables, anchor import and recovery, member selection, matrix paste, family tracks, stale exports, 72 page and 21 workbench layout checks");
+  assert.equal(tables,8);
+  console.log("UI passed: both workflows, job evidence, notes, project recovery, literal IDs, 31 chart previews, 8 data tables, chart ZIPs, recent renders, anchor import, matrix paste, family tracks, stale exports, 84 page and 24 workbench layout checks");
 }
 
 (async () => {

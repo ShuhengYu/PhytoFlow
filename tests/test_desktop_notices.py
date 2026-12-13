@@ -6,6 +6,27 @@ from scripts import desktop_notices as notices
 from scripts.smoke_desktop import verify_notices
 
 
+def test_machine_uses_python_platform_when_windows_env_is_missing(monkeypatch):
+    monkeypatch.setattr(notices.sys, "platform", "win32")
+    monkeypatch.setattr(notices.platform, "machine", lambda: "")
+    monkeypatch.setattr(notices.sysconfig, "get_platform", lambda: "win-amd64")
+    assert notices.target_machine() == "AMD64"
+    monkeypatch.setattr(notices.sysconfig, "get_platform", lambda: "unknown")
+    with pytest.raises(ValueError):
+        notices.target_machine()
+
+
+def test_local_ubuntu_binding_requires_its_matching_package(tmp_path):
+    binding=tmp_path/"usr"/"lib"/"Example.typelib"
+    binding.parent.mkdir(parents=True)
+    binding.write_bytes(b"example")
+    assert not list(notices.staged_documents([],None))
+    with pytest.raises(ValueError,match="PHYTOFLOW_STAGED_DEBS"):
+        list(notices.staged_documents([binding],None))
+    with pytest.raises(ValueError,match="No matching staged package"):
+        list(notices.staged_documents([binding],tmp_path))
+
+
 def test_windows_filters(monkeypatch):
     monkeypatch.setattr(notices.sys, "platform", "win32")
     assert notices.allowed("webview/lib/runtimes/win-x64/native/WebView2Loader.dll")

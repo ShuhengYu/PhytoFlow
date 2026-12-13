@@ -182,19 +182,12 @@ def module_trait(c, o):
     if len(mods) > 40 or len(traits) > 30:
         raise ValueError("Choose at most 40 modules and 30 traits.")
     r = numeric(c["r"], "r", -1, 1)
-    if "padj" in c and re.sub(r"[^a-z]", "", str(c["padj"].name).lower()) in {
-        "p",
-        "pval",
-        "pvalue",
-        "rawp",
-        "rawpval",
-        "rawpvalue",
-        "pvalueraw",
-        "nominalp",
-        "nominalpvalue",
-    }:
+    p_label = re.sub(r"[^a-z]", "", str(c["padj"].name).lower()) if "padj" in c else ""
+    if p_label in {"p", "pval", "pvalue", "pvalueraw", "praw"} or p_label.startswith(
+        ("rawp", "unadj", "notpadj", "nominalp", "log", "neglog")
+    ):
         raise ValueError(
-            "The selected column appears to contain raw P values. Map adjusted P or leave it blank."
+            "The selected column appears to contain raw P or transformed values. Map adjusted P or leave it blank."
         )
     q = numeric(c["padj"], "padj", 0, 1, optional=True) if "padj" in c else np.full(len(r), np.nan)
     arr = np.full((len(mods), len(traits)), np.nan)
@@ -209,7 +202,7 @@ def module_trait(c, o):
     bubble = o["view"] == "bubbles"
     cmap = plt.get_cmap(get_cmap(o["palette"], diverging=True))
     caption = "Provided correlations" + (
-        f"   /   * adjusted P ≤ {o['alpha']:g}" if tested.any() else "   /   No adjusted P supplied"
+        f"   /   * adjusted P ≤ {o['alpha']}" if tested.any() else "   /   No adjusted P supplied"
     )
     o["height"] = min(14, max(o["height"], len(mods) * 0.30 + 1.3))
     o["width"] = min(16, max(o["width"], len(traits) * 0.6 + 2.7))
@@ -247,7 +240,7 @@ def module_trait(c, o):
         marker = "*" if significant[i, j] else ("?" if tested.any() and not tested[i, j] else "")
         tip = f"{mods[i]} · {traits[j]} · r = {v:.6g}"
         if tested[i, j]:
-            tip += f" · adjusted P = {sig[i, j]:.5g}"
+            tip += f" · adjusted P = {float(sig[i, j])!r}"
         hits.append((ax, (j, i), tip))
         text = (format(v, ".2g") if abs(v) < 0.005 and v else f"{v:.2f}") if o["labels"] else ""
         if bubble and len(mods) > 14 and o["labels"]:

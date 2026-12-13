@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import re
 from typing import Dict, List, Tuple
 
@@ -12,6 +13,7 @@ from matplotlib.patches import FancyBboxPatch, Rectangle
 from scipy import stats
 
 from phytoflow.charts.io_parser import numeric_series
+from phytoflow.charts.studio_common import plot_table
 from phytoflow.charts.style import get_palette, place_non_overlapping_labels, style_axes
 
 
@@ -20,13 +22,30 @@ def _natural_chrom_key(name: str) -> Tuple[object, ...]:
     return tuple((0, int(p)) if p.isdigit() else (1, p.lower()) for p in parts if p != "")
 
 
+def _statistic(df: pd.DataFrame, col: str) -> pd.Series:
+    """Do not round a borderline P value or log2FC onto a different side of its cutoff."""
+    if col not in df.columns:
+        raise ValueError(f"Column '{col}' not found in table.")
+    def parse(value):
+        if pd.isna(value) or str(value).strip().lower() in {"", "na", "nan", "n/a", ".", "null", "none"}:
+            return np.nan
+        try:
+            number = float(value)
+            if np.isfinite(number):
+                return number
+        except (ValueError, TypeError, OverflowError):
+            pass
+        raise ValueError(f"Invalid numeric value in '{col}'. Use NA for missing values.")
+    return df[col].map(parse).astype(float)
+
+
 def _validate_sig_column(df: pd.DataFrame, p_col: str, p_scale: str) -> pd.Series:
     if not p_col or p_col not in df.columns:
         raise ValueError(
             "No significance (padj/FDR) column mapped. Select an adjusted P-value (padj/FDR) column, "
             "or explicitly switch Significance Scale to 'Raw P-value' and map your raw P column."
         )
-    s = numeric_series(df, p_col)
+    s = _statistic(df, p_col)
     valid = s.dropna()
     if valid.empty:
         raise ValueError(f"Significance column '{p_col}' contains no valid numeric values.")
@@ -51,12 +70,19 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     padj_cut = float(opts.get("padj_cut", 0.05))
     top_n = max(0, min(int(opts.get("top_n", 10)), 30))
     pin_raw = str(opts.get("pin_genes", "") or "")
-    pin_set = {x.strip().upper() for x in pin_raw.split(",") if x.strip()}
+    if p_scale not in ("padj","raw_p") or not (0 < padj_cut <= 1 and 0 <= lfc_cut <= 100):
+        raise ValueError("Invalid volcano thresholds or significance scale.")
+    try:
+        pin_set = {x.strip() for x in next(csv.reader([pin_raw],skipinitialspace=True,strict=True)) if x.strip()}
+    except csv.Error as exc:
+        raise ValueError("Check the comma-separated gene IDs.") from exc
+    if len(pin_set) > 500 or len(pin_raw)>30000:
+        raise ValueError("Use at most 500 pinned IDs and 30,000 characters.")
 
     p_ser = _validate_sig_column(df, p_col, p_scale)
     work = pd.DataFrame({
         "gene": df[g_col].astype(str),
-        "lfc": numeric_series(df, lfc_col),
+        "lfc": _statistic(df, lfc_col),
         "padj": p_ser,
     })
     n_na_dropped = int(work[["lfc", "padj"]].isna().any(axis=1).sum())
@@ -67,8 +93,18 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     p_arr = work["padj"].to_numpy(dtype=float)
     n_underflow_p0 = int(np.sum(p_arr == 0.0))
     pos_p = p_arr[p_arr > 0.0]
-    floor_p = max(1e-300, float(pos_p.min()) * 0.1) if len(pos_p) > 0 else 1e-300
-    work["neglog10p"] = -np.log10(np.clip(p_arr, floor_p, 1.0))
+    floor_p = max(float(np.nextafter(0.0,1.0)), float(pos_p.min()) * 0.1) if len(pos_p) else 1e-300
+    # Apply display limits after computing the full label score. Zoom changes
+    # only the point positions, never the inferred state or the selected IDs.
+    view = opts.get("view", "full")
+    if view not in ("full","near","medium"):
+        raise ValueError("Unknown volcano view.")
+    threshold_y = -np.log10(padj_cut)
+    cap = max(10 if view=="near" else 50, float(np.ceil(threshold_y))+2) if view!="full" else np.inf
+    score = -np.log10(np.where(p_arr==0, floor_p, p_arr))
+    work["full_score"] = score
+    work["clipped"] = score>cap
+    work["neglog10p"] = np.minimum(score,cap)
 
     if lfc_cut == 0.0:
         up = work[(work["padj"] < padj_cut) & (work["lfc"] > 0.0)]
@@ -77,45 +113,61 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
         up = work[(work["padj"] < padj_cut) & (work["lfc"] >= lfc_cut)]
         down = work[(work["padj"] < padj_cut) & (work["lfc"] <= -lfc_cut)]
     ns = work[~work.index.isin(up.index) & ~work.index.isin(down.index)]
+    work["call"] = np.select([work.index.isin(up.index), work.index.isin(down.index)],["up","down"],"other")
+    work["pinned"] = work["gene"].isin(pin_set)
+    pinned = work[work["pinned"]]
 
     pal = get_palette(str(opts.get("palette", "nature")), 4)
     col_up, col_dn = pal[0], pal[3] if len(pal) > 3 else pal[1]
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.4)), float(opts.get("height", 5.2))))
-    ax.scatter(ns["lfc"], ns["neglog10p"], s=14, color="#CBD5E1", alpha=0.55, linewidths=0, label=f"NS ({len(ns):,})", rasterized=True)
-    ax.scatter(down["lfc"], down["neglog10p"], s=20, color=col_dn, alpha=0.80, linewidths=0, label=f"Down ({len(down):,})", rasterized=True)
-    ax.scatter(up["lfc"], up["neglog10p"], s=20, color=col_up, alpha=0.80, linewidths=0, label=f"Up ({len(up):,})", rasterized=True)
+    for group,label,color,size,alpha in [(ns,"NS","#CBD5E1",14,.55),(down,"Down",col_dn,20,.8),(up,"Up",col_up,20,.8)]:
+        ordinary = group[~group["clipped"]]
+        ax.scatter(ordinary["lfc"],ordinary["neglog10p"],s=size,color=color,alpha=alpha,linewidths=0,
+                   label=f"{label} ({len(group):,})",rasterized=True)
+        high = group[group["clipped"]]
+        if len(high):
+            ax.scatter(high["lfc"],high["neglog10p"],s=size+3,marker="^",color=color,
+                       alpha=alpha,linewidths=0,rasterized=True)
 
     ax.axvline(lfc_cut, color="#475569", ls="--", lw=1.0)
     if lfc_cut > 0.0:
         ax.axvline(-lfc_cut, color="#475569", ls="--", lw=1.0)
-    ax.axhline(-np.log10(max(padj_cut, 1e-300)), color="#475569", ls="--", lw=1.0)
+    ax.axhline(threshold_y, color="#475569", ls="--", lw=1.0)
 
     label_pts: List[Tuple[float, float, str, str]] = []
     seen_genes = set()
-    if pin_set:
-        pinned = work[work["gene"].str.upper().isin(pin_set)]
-        for r in pinned.itertuples():
-            c = col_up if r.lfc >= 0 else col_dn
-            ax.scatter([r.lfc], [r.neglog10p], s=48, color=c, edgecolors="#0F172A", lw=1.1, zorder=6)
+    if not pinned.empty:
+        colors = pinned["call"].map({"up":col_up,"down":col_dn,"other":"#CBD5E1"})
+        for clipped,marker in [(False,"o"),(True,"^")]:
+            subset=pinned["clipped"]==clipped
+            if subset.any():
+                ax.scatter(pinned.loc[subset,"lfc"],pinned.loc[subset,"neglog10p"],s=48,c=list(colors[subset]),
+                           marker=marker,edgecolors="#0F172A",lw=1.1,zorder=6)
+        for r in pinned.head(24).itertuples():
             label_pts.append((float(r.lfc), float(r.neglog10p), r.gene, "#0F172A"))
             seen_genes.add(r.gene)
-    if top_n > 0:
-        sig = pd.concat([up, down]).assign(_score=lambda d: d["neglog10p"] * np.abs(d["lfc"])).sort_values("_score", ascending=False)
+    if top_n > 0 and len(label_pts)<24:
+        target = min(24,len(label_pts)+top_n)
+        sig = pd.concat([up, down]).assign(_score=lambda d: d["full_score"] * np.abs(d["lfc"])).sort_values("_score", ascending=False)
         for r in sig.itertuples():
             if r.gene in seen_genes:
                 continue
             label_pts.append((float(r.lfc), float(r.neglog10p), r.gene, col_up if r.lfc >= 0 else col_dn))
             seen_genes.add(r.gene)
-            if len(label_pts) >= top_n + len(pin_set):
+            if len(label_pts) >= target:
                 break
     place_non_overlapping_labels(ax, label_pts, fontsize=7.8, max_labels=min(24, len(label_pts)))
 
     ax.set_xlabel(str(opts.get("xlabel") or "log2(Fold Change)"))
     ax.set_ylabel(str(opts.get("ylabel") or f"-log10({p_label})"))
-    ymax = max(1.0, float(work["neglog10p"].max()))
+    ymax = max(1.0, threshold_y, float(work["neglog10p"].max()))
     ax.set_ylim(top=ymax * 1.13)
-    if n_underflow_p0 > 0:
+    n_clipped=int(work["clipped"].sum())
+    if n_clipped:
+        ax.text(0.98,0.97,f"▲  {n_clipped:,} scores above {cap:g} shown at {cap:g}",transform=ax.transAxes,
+                ha="right",va="top",fontsize=7.4,color="#475569")
+    elif n_underflow_p0 > 0:
         ax.text(0.98, 0.97, f"{n_underflow_p0} gene(s) with P=0 capped at floor", transform=ax.transAxes, ha="right", va="top", fontsize=7.4, color="#64748B")
     ax.set_title(str(opts.get("title") or f"Differential Expression Volcano (Up: {len(up):,} | Down: {len(down):,})"), pad=26)
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.09), ncol=3, frameon=False, fontsize=8.4)
@@ -128,6 +180,14 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
         "n_down": len(down),
         "p_scale": p_scale,
         "n_underflow_p0": n_underflow_p0,
+        "n_clipped": n_clipped,
+        "n_pinned": int(len(pinned)),
+        "n_pin_missing": int(len(pin_set - set(pinned["gene"]))),
+        "_table": plot_table(
+            ["gene_id","log2FoldChange","pvalue" if p_scale=="raw_p" else "padj","neg_log10_display","clipped","call","pinned"],
+            work[["gene","lfc","padj","neglog10p","clipped","call","pinned"]].itertuples(index=False,name=None),
+            roundtrip=True,
+        ),
     }
 
 
@@ -138,11 +198,16 @@ def render_ma_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str,
     padj_cut = float(opts.get("padj_cut", 0.05))
     top_n = max(0, min(int(opts.get("top_n", 8)), 25))
 
+    if p_scale not in ("padj", "raw_p") or not (0 < padj_cut <= 1 and 0 <= lfc_cut <= 100):
+        raise ValueError("Invalid MA thresholds or significance scale.")
     p_ser = _validate_sig_column(df, p_col, p_scale)
+    means = _statistic(df, m_col)
+    if (means < 0).any():
+        raise ValueError("MA plot requires non-negative mean expression.")
     work = pd.DataFrame({
         "gene": df[g_col].astype(str),
-        "mean": numeric_series(df, m_col),
-        "lfc": numeric_series(df, lfc_col),
+        "mean": means,
+        "lfc": _statistic(df, lfc_col),
         "padj": p_ser,
     }).dropna(subset=["mean", "lfc", "padj"])
     if work.empty:

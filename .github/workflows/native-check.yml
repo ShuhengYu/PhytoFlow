@@ -1,8 +1,8 @@
 name: Native desktop acceptance
 on:
   push:
-    branches: [codex/validation-052]
-    paths: ['scripts/check_native.py', '.github/workflows/native-check.yml']
+    branches: [main]
+    paths: ['phytoflow/**', 'frontend/**', 'plugins/**', 'scripts/**', 'phytoflow.spec', 'requirements.txt', '.github/workflows/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -65,7 +65,9 @@ jobs:
           else
             ./dist/PhytoFlow/PhytoFlow.exe
           fi
-          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files']"
+          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files'] and r['native_evidence_project'] and r['native_evidence_chart'] and r['save_callbacks']==4"
+          python -I -S scripts/audit_evidence.py demo-evidence.zip
+          test -s demo-chart.zip
       - name: Reproduce the packaged demo outside the checkout
         if: always() && hashFiles('demo-chart.zip') != ''
         shell: bash

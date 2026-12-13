@@ -10,7 +10,6 @@ from functools import wraps
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from matplotlib import font_manager, rc_context
 
 from .studio_catalog import STUDIO_SPECS
@@ -118,7 +117,7 @@ def register(name, max_rows):
             ):
                 fig, stats = fn(cols, opts)
                 headers, rows = stats.pop("_data")
-                stats["_table"] = plot_table(headers, rows)
+                stats["_table"] = plot_table(headers, rows, preserve=name == "module_trait")
                 if hits := stats.pop("_hits", None):
                     stats["_inspect"]["points"] = _image_points(fig, hits)
                 return fig, stats
@@ -129,7 +128,7 @@ def register(name, max_rows):
     return bind
 
 
-def plot_table(headers, rows):
+def plot_table(headers, rows, *, roundtrip=False, preserve=False):
     """Export plot-level values separately from the exact, unmodified input."""
     buf = io.StringIO(newline="")
     writer = csv.writer(buf, delimiter="\t", lineterminator="\r\n")
@@ -140,7 +139,13 @@ def plot_table(headers, rows):
             if len(value) > 1 and value.lstrip().startswith(("=", "+", "-", "@")):
                 return "'" + value
         elif isinstance(value, (float, np.floating)):
-            return format(float(value), ".15g") if np.isfinite(value) else ""
+            if roundtrip:
+                return repr(float(value)) if np.isfinite(value) else ""
+            if not np.isfinite(value):
+                return ""
+            text = format(float(value), ".15g")
+            # Preserve the threshold decision even for an adjacent binary64 value.
+            return repr(float(value)) if preserve and float(text) != value else text
         return value
 
     writer.writerow(headers)
@@ -160,8 +165,17 @@ def _image_points(fig, hits):
     return points
 
 
+_DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+
+
 def numeric(s, key, lo=-1e15, hi=1e15, *, optional=False, integer=False):
-    vals = pd.to_numeric(s, errors="coerce").to_numpy(dtype=float)
+    # pandas 2 can parse 0.05000000000000001 as 0.05. Round directly to
+    # binary64 before evaluating a cutoff or testing integer coordinates.
+    def parse(value):
+        text = str(value).strip()
+        return float(text) if _DECIMAL.fullmatch(text) else np.nan
+
+    vals = np.fromiter((parse(x) for x in s), dtype=float, count=len(s))
     bad = ~np.isfinite(vals) | (vals < lo) | (vals > hi)
     if integer:
         bad |= vals != np.floor(vals)

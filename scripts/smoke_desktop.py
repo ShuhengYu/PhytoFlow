@@ -21,7 +21,10 @@ from phytoflow.charts.replay_files import SOURCES
 def verify_notices(resources):
     """Check each shipped notice body, even when the index still looks intact."""
     notices = (resources / "RUNTIME_NOTICES.txt").read_bytes()
-    packages = json.loads((resources / "RUNTIME_COMPONENTS.json").read_text(encoding="utf8"))["packages"]
+    metadata = json.loads((resources / "RUNTIME_COMPONENTS.json").read_text(encoding="utf8"))
+    packages = metadata["packages"]
+    if "machine" in metadata and not metadata["machine"]:
+        raise ValueError("Missing runtime architecture")
     if not packages or any(not row["texts"] for row in packages):
         raise ValueError("Incomplete runtime license index")
     expected = {item["sha256"] for row in packages for item in row["texts"]}
@@ -62,6 +65,7 @@ def main():
     print("Verified chart replay sources:", len(SOURCES), flush=True)
     for path in ("LICENSE", "THIRD_PARTY_LICENSES.md", "phytoflow/core/worker_contract.py","frontend/index.html",
                  "frontend/styles.css", "frontend/app.js", "frontend/biocharts.js", "frontend/botanical.svg",
+                 "frontend/evidence.css", "frontend/evidence.js",
                  "plugins/plant-rnaseq/scripts/run_deseq2_enrich.R",
                  "plugins/plant-gene-family/scripts/run_genefamily_remote.py"):
         if (resources / path).read_bytes() != (ROOT/path).read_bytes():

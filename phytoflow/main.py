@@ -174,6 +174,8 @@ def cli() -> None:
     finally:
         server.should_exit = True
         server_thread.join(timeout=3.0)
+        if not server_thread.is_alive():
+            server.config.app.state.chart_manager.close()
         try:
             sock.close()
         except OSError:

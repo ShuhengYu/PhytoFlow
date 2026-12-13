@@ -674,7 +674,7 @@ body:has(.lightbox.open) { overflow: hidden; }
   .sidebar .nav-btn { width: 14%; padding: 11px; }
   .sidebar-footer { padding: 8px 5px 0; margin-top: 6px; }
   .sidebar .toolbar-row, .app-shell .sidebar .lang-switch { flex-direction: row; }
-  .main-area { padding: 16px 12px; }
+  .main-area { width: 100%; max-width: 100%; padding: 16px 12px; }
   .view-header { margin-bottom: 14px; gap: 12px; }
   .view-header h1 { font-size: 22px; }
   .view-header > .header-actions .btn { padding-inline: 12px; }

@@ -25,7 +25,9 @@ def main():
     args = ap.parse_args()
     if not __debug__:
         raise SystemExit('Enable assertions')
-    python = str(args.python.resolve())
+    # Resolving the executable symlink bypasses pyvenv.cfg on Unix. Preserve
+    # the requested environment when the child starts in an unrelated folder.
+    python = str(args.python.expanduser().absolute())
     with TemporaryDirectory() as temp:
         root = Path(temp)
         subprocess.run([python,'-I','-c','import importlib.util as u; assert not u.find_spec("phytoflow")'],cwd=temp,check=True)
@@ -48,7 +50,7 @@ def main():
             for f in ['input_data.tsv','recipe.json']:
                 assert (dest/f).read_text(encoding='utf8')==(d/f).read_text(encoding='utf8'), (name,f)
             table_hash = None
-            if spec.category == 'studio':
+            if spec.category == 'studio' or name=='volcano_plot':
                 tsv = name + '_plot_data.tsv'
                 assert (dest/tsv).read_bytes() == (d/tsv).read_bytes()
                 table_hash = hashlib.sha256((dest/tsv).read_bytes()).hexdigest()
