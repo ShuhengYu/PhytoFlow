@@ -8,6 +8,7 @@ from PyInstaller.utils.hooks import collect_submodules
 
 sys.path.insert(0, SPECPATH)
 from phytoflow.charts.replay_files import SOURCES
+from scripts import desktop_notices
 
 block_cipher = None
 
@@ -56,12 +57,17 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "IPython", "jupyter"],
+    excludes=["tkinter", "IPython", "jupyter", "pytest", "_pytest", "readline",
+              "apport", "apport_python_hook", "botocore", "PyInstaller"],
     cipher=block_cipher,
     noarchive=False,
 )
 
 a.datas = [item for item in a.datas if "__pycache__" not in item[0] and not item[0].endswith(".pyc")]
+# Select desktop assets before assembling or signing the application.
+a.binaries = [item for item in a.binaries if desktop_notices.allowed(item[0])]
+a.datas = [item for item in a.datas if desktop_notices.allowed(item[0])]
+a.datas += desktop_notices.build(a, Path(workpath) / "legal")
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(

@@ -27,7 +27,17 @@ def main():
     if sys.platform == "darwin":
         resources = dist / "PhytoFlow.app/Contents/Resources"
         exe = resources.parent / "MacOS/PhytoFlow"
-    for path in ("phytoflow/core/worker_contract.py","frontend/index.html",
+    notices = (resources / "RUNTIME_NOTICES.txt").read_text(encoding="utf8")
+    metadata = json.loads((resources / "RUNTIME_COMPONENTS.json").read_text(encoding="utf8"))
+    if not metadata["packages"] or not all(
+        row["texts"] and all(item["sha256"] in notices for item in row["texts"])
+        for row in metadata["packages"]
+    ):
+        raise ValueError("Incomplete runtime license index")
+    if os.name == "nt" and "Microsoft Corporation" not in notices:
+        raise ValueError("WebView2 notice missing")
+    print("Offline notice entries:", len(metadata["packages"]))
+    for path in ("LICENSE", "THIRD_PARTY_LICENSES.md", "phytoflow/core/worker_contract.py","frontend/index.html",
                  "frontend/styles.css", "frontend/app.js", "frontend/biocharts.js", "frontend/botanical.svg",
                  "plugins/plant-rnaseq/scripts/run_deseq2_enrich.R",
                  "plugins/plant-gene-family/scripts/run_genefamily_remote.py"):

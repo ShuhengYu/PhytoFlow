@@ -96,7 +96,18 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
-          /usr/bin/python3 -m venv --system-site-packages .native
+          /usr/bin/python3 -m venv .native
+          # Expose only the two Ubuntu bindings needed by WebKitGTK.
+          site=$(.native/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          for binding in gi cairo; do
+            test -d "/usr/lib/python3/dist-packages/$binding"
+            ln -s "/usr/lib/python3/dist-packages/$binding" "$site/$binding"
+          done
+          # PyInstaller resolves the system PyGObject version via importlib.metadata.
+          for info in /usr/lib/python3/dist-packages/{PyGObject,pygobject,pycairo}*.{egg,dist}-info; do
+            if test -e "$info"; then ln -s "$info" "$site/"; fi
+          done
+          .native/bin/python -c 'from importlib.metadata import version; import gi, cairo; print(version("PyGObject"))'
           echo "$PWD/.native/bin" >> "$GITHUB_PATH"
       - name: Install dependencies
         run: |
