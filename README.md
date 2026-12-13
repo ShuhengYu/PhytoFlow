@@ -4,9 +4,30 @@ PhytoFlow is a Python desktop workbench for plant RNA sequencing, protein famili
 
 ## Desktop downloads
 
-Use the archive for your processor on the [Releases page](https://github.com/ShuhengYu/PhytoFlow/releases). Check the SHA-256 against SHA256SUMS.txt before extracting. Windows and Linux archives contain a PhytoFlow directory. The macOS archive contains PhytoFlow.app. These builds have no publisher signature or Apple notarization. For a Linux desktop without a supported WebView backend, use `./PhytoFlow/PhytoFlow --web` with the system browser.
+Choose the archive for your processor on the [v0.5.2 release page](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2). Check its SHA-256 against the attached `SHA256SUMS.txt` before extracting. The refreshed packages were built from [81f9b8e](https://github.com/ShuhengYu/PhytoFlow/tree/81f9b8ee3b6dc933838c7287a08cf75a7dd469b9). The original tag predates that refresh.
+
+Windows and Linux archives contain a PhytoFlow directory. For Linux without a supported WebView backend, use `./PhytoFlow/PhytoFlow --web` with the system browser. The desktop builds have no publisher signature.
 
 The manuscript and its numerical snapshot refer to v0.5.1. The v0.5.2 desktop update retains those analysis methods. The private count-level review archive is distributed separately.
+
+### First launch on macOS · Mac 首次打开
+
+Both v0.5.2 Mac executables have ad hoc signatures. They lack Apple Developer ID signatures and notarization, so macOS may block the first launch. The automated native window tests did not cover first launch after download on a user's Mac.
+
+| About This Mac · 关于本机 | Download · 下载文件 |
+| --- | --- |
+| Apple silicon · Apple 芯片（M 系列） | `PhytoFlow-macOS-arm64.zip` |
+| Intel processor · Intel 处理器 | `PhytoFlow-macOS-x86_64.zip` |
+
+1. In Terminal, type `shasum -a 256` followed by a space, drag the **Mac ZIP** into the window and press Return. Compare all 64 characters with the same filename in the trusted release record. A match confirms file integrity only.
+2. If you trust the source and your institution allows it, extract the ZIP, move `PhytoFlow.app` to Applications and open it. If the alert only says Apple cannot verify the developer or check the app for malware, choose **Done**. Follow [Apple's instructions](https://support.apple.com/en-us/102445) under **System Settings → Privacy & Security → Open Anyway** for PhytoFlow only.
+3. **Stop** if the digest differs or macOS reports damage or malware. If the option is unavailable on a managed Mac, contact IT. Keep system protections enabled.
+
+两个 Mac 版本均为临时签名，尚未使用 Apple Developer ID 签名或通过 Apple 公证。首次启动时系统可能拦截应用。自动化窗口测试未覆盖用户下载后的首次启动。
+
+1. 在「终端」输入 `shasum -a 256` 并加一个空格，拖入上表对应的 **Mac 安装包 ZIP** 后回车。与可信发行记录中同名文件的 64 位摘要逐位核对。摘要一致只说明文件相同。
+2. 确认来源可信、摘要一致且单位允许后，解压并将 `PhytoFlow.app` 移至「应用程序」再打开。仅当提示 Apple 无法验证开发者或无法检查是否含恶意软件时，点「完成」，再按 [Apple 官方说明](https://support.apple.com/zh-cn/102445) 前往「系统设置 → 隐私与安全性」，仅对 PhytoFlow 选择「仍要打开」并确认。
+3. **摘要不符、提示已损坏或检测到恶意软件时，请停止操作。** 受管理的 Mac 若无此选项，请联系单位 IT 人员。请保留系统安全保护。
 
 ## Start from a checkout
 
