@@ -1,0 +1,230 @@
+"""Shared validation and styling for plant research charts."""
+
+from __future__ import annotations
+
+import csv
+import io
+import math
+import re
+from functools import wraps
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib import font_manager, rc_context
+
+from .studio_catalog import STUDIO_SPECS
+from .style import get_palette
+
+INK = "#203546"
+MUTED = "#5C7082"
+PALE = "#DFE9EB"
+SPECS = {s.id: s for s in STUDIO_SPECS}
+STUDIO_RENDERERS = {}
+_CJK = ("Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", "WenQuanYi Zen Hei")
+_INSTALLED = {f.name for f in font_manager.fontManager.ttflist}
+
+
+def label(value, n=20):
+    value = str(value)
+    return value if len(value) <= n else value[: n - 1] + "…"
+
+
+def target_ids(text):
+    if not isinstance(text, str) or len(text) > 30000:
+        raise ValueError("Use up to 180 IDs.")
+    keys = [part.strip() for part in re.split(r"[,，\r\n\t]+", text)]
+    targets = list(dict.fromkeys(key for key in keys if key))
+    if len(targets) > 180 or any(len(key) > 160 for key in targets):
+        raise ValueError("Use up to 180 IDs of at most 160 characters.")
+    return targets
+
+
+def options(spec, raw):
+    opts = dict(raw)
+    for opt in spec.options:
+        v = opts.get(opt.key, opt.default)
+        if opt.input_type == "number":
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                raise ValueError(f"Invalid number for {opt.key}") from None
+            if (
+                not math.isfinite(v)
+                or not opt.min_val <= v <= opt.max_val
+                or (opt.step == 1 and not v.is_integer())
+            ):
+                raise ValueError(f"{opt.key} must be within {opt.min_val}–{opt.max_val}.")
+            if opt.step == 1:
+                v = int(v)
+        elif opt.input_type == "select" and v not in dict(opt.choices):
+            raise ValueError(f"Unsupported {opt.key} for {spec.id}.")
+        elif opt.input_type == "checkbox" and not isinstance(v, bool):
+            raise ValueError(f"Expected true or false for {opt.key}.")
+        opts[opt.key] = v
+    for k in ("order", "title", "focus", "xlabel", "ylabel"):
+        value = opts.get(k, "")
+        if (
+            not isinstance(value, str)
+            or len(value) > (512 if k == "order" else 120)
+            or not value.isprintable()
+        ):
+            raise ValueError(f"Invalid or excessively long {k}.")
+        opts[k] = value.strip()
+    opts.setdefault("width", 7.6)
+    opts.setdefault("height", 5.2)
+    opts.setdefault("palette", "nature")
+    return opts
+
+
+def register(name, max_rows):
+    def bind(fn):
+        @wraps(fn)
+        def render(df, mapping, raw):
+            spec = SPECS[name]
+            opts = options(spec, raw)
+            if not 1 <= len(df) <= max_rows:
+                raise ValueError(f"{spec.name_en}: select 1–{max_rows:,} rows before plotting.")
+            cols = {}
+            used = set()
+            for role in spec.roles:
+                v = mapping.get(role.key)
+                if not v:
+                    if role.required:
+                        raise ValueError(f"请选择对应列 / Map {role.label_en} ({role.key}).")
+                    continue
+                multi = role.kind.startswith("multi")
+                if multi != isinstance(v, list):
+                    raise ValueError(f"Invalid mapping for {role.key}.")
+                for c in v if multi else [v]:
+                    if not isinstance(c, str) or c not in df or c in used:
+                        raise ValueError(f"Missing or reused column for {role.key}.")
+                    used.add(c)
+                if multi:
+                    cols[role.key] = df[v]
+                else:
+                    col = df[v].astype(str).str.strip()
+                    if role.required and (col == "").any():
+                        raise ValueError(
+                            f"{role.key}: empty cell in row {int(np.where(col == '')[0][0]) + 2}."
+                        )
+                    if col.str.len().max() > 160:
+                        raise ValueError(f"{role.key}: values longer than 160 characters.")
+                    cols[role.key] = col
+            fonts = ["DejaVu Sans", *[f for f in _CJK if f in _INSTALLED][:1]]
+            opts["_mapping"] = mapping
+            with rc_context(
+                {"font.family": fonts, "text.parse_math": False, "font.size": raw.get("font_size", 10)}
+            ):
+                fig, stats = fn(cols, opts)
+                headers, rows = stats.pop("_data")
+                stats["_table"] = plot_table(headers, rows)
+                if hits := stats.pop("_hits", None):
+                    stats["_inspect"]["points"] = _image_points(fig, hits)
+                return fig, stats
+
+        STUDIO_RENDERERS[name] = render
+        return render
+
+    return bind
+
+
+def plot_table(headers, rows):
+    """Export plot-level values separately from the exact, unmodified input."""
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf, delimiter="\t", lineterminator="\r\n")
+
+    def cell(value):
+        if isinstance(value, str):
+            # Text identifiers are never intended to execute as spreadsheet formulas.
+            if len(value) > 1 and value.lstrip().startswith(("=", "+", "-", "@")):
+                return "'" + value
+        elif isinstance(value, (float, np.floating)):
+            return format(float(value), ".15g") if np.isfinite(value) else ""
+        return value
+
+    writer.writerow(headers)
+    for row in rows:
+        writer.writerow(map(cell, row))
+    return buf.getvalue()
+
+
+def _image_points(fig, hits):
+    """Locate clickable marks in the actual, tightly cropped preview, independent of DPI."""
+    fig.canvas.draw()
+    bbox = fig.get_tightbbox(fig.canvas.get_renderer()).padded(plt.rcParams["savefig.pad_inches"])
+    points = []
+    for ax, xy, key in hits:
+        x, y = ax.transData.transform(xy) / fig.dpi
+        points.append([round((x - bbox.x0) / bbox.width, 6), round((bbox.y1 - y) / bbox.height, 6), key])
+    return points
+
+
+def numeric(s, key, lo=-1e15, hi=1e15, *, optional=False, integer=False):
+    vals = pd.to_numeric(s, errors="coerce").to_numpy(dtype=float)
+    bad = ~np.isfinite(vals) | (vals < lo) | (vals > hi)
+    if integer:
+        bad |= vals != np.floor(vals)
+    if optional:
+        bad &= s.to_numpy() != ""
+    if bad.any():
+        row = int(np.flatnonzero(bad)[0]) + 2
+        raise ValueError(f"{key} · row {row}: expected {'integer ' if integer else ''}in [{lo:g}, {hi:g}].")
+    return vals
+
+
+def unique_colors(keys, opts, limit=12):
+    keys = list(dict.fromkeys(keys))
+    if len(keys) > limit or "" in keys:
+        raise ValueError(f"Use at most {limit} distinct, non-empty group names.")
+    colors = get_palette(opts["palette"], len(keys))
+    if len(set(colors)) < len(keys):
+        colors = [plt.get_cmap("turbo")(float(i)) for i in np.linspace(0.07, 0.94, len(keys))]
+    return dict(zip(keys, colors))
+
+
+def canvas(o, title, caption=""):
+    fig = plt.figure(figsize=(o["width"], o["height"]))
+    fs = plt.rcParams["font.size"]
+    fig.text(0.5, 0.96, o["title"] or title, color=INK, fontsize=fs + 2, weight="bold", ha="center", va="top")
+    if caption:
+        fig.text(
+            0.5,
+            0.96 - (fs + 7) / (o["height"] * 72),
+            caption,
+            color=MUTED,
+            ha="center",
+            va="top",
+            fontsize=fs * 0.81,
+        )
+    return fig
+
+
+def note(fig, s):
+    fig.text(0.5, 0.013, s, ha="center", va="bottom", color=MUTED, fontsize=plt.rcParams["font.size"] * 0.77)
+
+
+def axis_labels(ax, o, x="", y=""):
+    ax.set_xlabel(o["xlabel"] or x, weight="normal", color=INK)
+    ax.set_ylabel(o["ylabel"] or y, weight="normal", color=INK)
+
+
+def compact_legend(fig, colors, *, y=0.032):
+    from matplotlib.lines import Line2D
+
+    handles = [
+        Line2D([], [], marker="o", color=v, ms=6, linestyle="", label=label(k, 38 if len(colors) < 3 else 19))
+        for k, v in colors.items()
+    ]
+    fig.legend(
+        handles=handles,
+        loc="lower center",
+        ncol=3 if len(handles) == 6 else min(5, len(handles)),
+        frameon=False,
+        labelcolor=INK,
+        columnspacing=1.1,
+        handletextpad=0.3,
+        fontsize="small",
+        bbox_to_anchor=(0.5, y),
+        borderaxespad=0,
+    )

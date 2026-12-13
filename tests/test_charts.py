@@ -1,4 +1,4 @@
-"""Comprehensive unit, API, security, and rendering tests for the 24-tool PhytoFlow BioChart Gallery."""
+"""Unit, API, security and rendering tests for the PhytoFlow BioChart gallery."""
 
 from __future__ import annotations
 
@@ -20,25 +20,26 @@ from phytoflow.charts.io_parser import MAX_UPLOAD_BYTES, parse_uploaded_payload
 from phytoflow.core.models import JobConfig, JobState
 
 
-def test_biochart_catalog_has_all_24_charts_and_thumbnails(tmp_path: Path) -> None:
+def test_biochart_catalog_has_all_charts_and_thumbnails(tmp_path: Path) -> None:
     app = create_app(data_dir=tmp_path)
     client = TestClient(app)
     res = client.get("/api/charts/catalog")
     assert res.status_code == 200
     data = res.json()
-    assert data["total"] == 24
-    assert len(data["charts"]) == 24
+    assert data["total"] == 31
+    assert len({c["id"] for c in data["charts"]}) == 31
     cats = {c["id"]: c["count"] for c in data["categories"]}
     assert cats["basic"] == 10
     assert cats["advanced"] == 7
     assert cats["omics"] == 7
+    assert cats["studio"] == 7
     for ch in data["charts"]:
         assert "<svg " in ch["thumbnail_svg"]
         assert ch["name_zh"] and ch["name_en"]
 
 
 @pytest.mark.parametrize("chart_id", [spec.id for spec in CHART_SPECS])
-def test_all_24_charts_demo_render_and_exports(tmp_path: Path, chart_id: str) -> None:
+def test_all_charts_demo_render_and_exports(tmp_path: Path, chart_id: str) -> None:
     app = create_app(data_dir=tmp_path)
     client = TestClient(app)
 

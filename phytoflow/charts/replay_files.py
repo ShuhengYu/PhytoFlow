@@ -10,10 +10,12 @@ import scipy
 
 SOURCES = (
     "LICENSE", "phytoflow/__init__.py", "phytoflow/core/__init__.py",
-    "phytoflow/core/mpl_lock.py",
+    "phytoflow/core/mpl_lock.py", "phytoflow/charts/land_110m.json",
     *(f"phytoflow/charts/{s}.py" for s in (
         "__init__", "demo_data", "engine", "io_parser", "renderers_advanced",
-        "renderers_basic", "renderers_omics", "specs", "style", "replay_files"
+        "renderers_basic", "renderers_omics", "specs", "style", "replay_files",
+        "schema", "studio_catalog", "studio_demo", "studio_common", "anchor_import",
+        "synteny", "circos", "networks", "profiles",
     )),
 )
 
@@ -42,6 +44,9 @@ GUIDE = """PhytoFlow BioChart   {version}   /   {chart}
 
 请先完整解压。此包包含绘图时使用的输入表、绘图配置、图片和绘图模块源码。
 对外分享前请核对 input_data.tsv 及 recipe.json。只运行来源可信的脚本。
+研究专题另含 *_plot_data.tsv，记录图中数值或成员归属。复现脚本核对它的 SHA-256。
+为保留前导零，请用文本模式导入表格。结果表中疑似公式的文本会加单引号，输入表保留原值。
+共线性双文件导入复现从合并后的表格开始。样品地图含原始经纬度，分享前请核实权限。
 复现无需安装 PhytoFlow。请先安装与原环境兼容的 Python，并在解压目录打开终端。
 推荐在新虚拟环境中执行下列命令。首次安装依赖需要联网或本地软件包。
 已有所需依赖后可完全离线重绘。结果位于 reproduced 目录，原图不变。
@@ -53,6 +58,9 @@ GUIDE = """PhytoFlow BioChart   {version}   /   {chart}
 字体、系统和库版本可能影响外观。PDF 和 SVG 的文件摘要也可能因元数据而异。
 
 Extract all files. Review the full plotting table and recipe before sharing.
+Research views include a checked *_plot_data.tsv. Import IDs as text. The derived table
+prefixes formula-like labels with an apostrophe. The input table preserves original values.
+Anchor replay begins at the joined table. Sample maps include the submitted coordinates.
 Run only trusted scripts. No PhytoFlow checkout, server or desktop installation is needed.
 Use a fresh virtual environment. The original Python was {python}. From the extracted folder run
 

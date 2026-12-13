@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phytoflow"
-version = "0.5.2"
+version = "0.6.0a2"
 description = "Cross-platform one-click plant multi-omics desktop workbench (RNA-seq, gene family, and extensible bioinformatics plugins)"
 readme = "README.md"
 license = { text = "MIT" }
@@ -33,6 +33,9 @@ dev = [
 
 [project.scripts]
 phytoflow = "phytoflow.main:cli"
+
+[tool.setuptools.package-data]
+"phytoflow.charts" = ["land_110m.json"]
 
 [tool.setuptools.packages.find]
 include = ["phytoflow*"]

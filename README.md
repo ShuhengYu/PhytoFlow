@@ -1,4 +1,8 @@
-# PhytoFlow 0.5.2
+# PhytoFlow 0.6.0a2 · BioChart preview
+
+This preview branch adds seven research charts with 15 views. Start with the [Chinese trial guide](docs/BIOCHART_v0.6.0_zh.md). Run `python scripts/build_biochart_examples.py dist/gallery_new` to create the offline gallery with simulated data. Use an empty output path. Preview jobs use a separate data directory by default. The release links and paper records below refer to the stable v0.5.2 release.
+
+## Stable version 0.5.2
 
 PhytoFlow is a Python desktop workbench for plant RNA sequencing, protein families and 24 offline chart types. It can submit analyses to a Linux system through OpenSSH. English and Chinese interface text, example data and HTML reports are included. See the [patch notes](CHANGELOG.md) and [v0.5.1 scientific verification record](docs/review_v0.5.1/VALIDATION_zh.md).
 

@@ -49,14 +49,151 @@ async function check(page, port) {
   assert(await page.isVisible("[data-chart-id=pca_score]"));
   await page.fill("#bc-search", "");
   const ids = await page.locator(".bc-card").evaluateAll(cards => cards.map(card => card.dataset.chartId));
-  assert.equal(new Set(ids).size, 24);
+  assert.equal(new Set(ids).size, 31);
+  let tables = 0;
+  const snapshot = async name => {
+    if (process.env.PHYTOFLOW_UI_SHOTS) {
+      await page.screenshot({path: require("path").join(process.env.PHYTOFLOW_UI_SHOTS, name+".png")});
+    }
+  };
+  await snapshot("gallery");
+  async function renderAction(fn) {
+    const before = await page.getAttribute("#bc-dl-svg","href");
+    const res = page.waitForResponse(r=>r.url().endsWith("/api/charts/render"));
+    await fn();
+    const response = await res;
+    if (!response.ok()) throw new Error(await response.text());
+    await page.waitForFunction(old => {
+      const href = document.querySelector("#bc-dl-svg").getAttribute("href");
+      return href && href !== old;
+    },before);
+    await page.locator("#bc-canvas-img").evaluate(img=>img.decode());
+    return response.json();
+  }
   for (const id of ids) {
-    await click(`[data-chart-id="${id}"]`);
+    const result = await renderAction(()=>click(`[data-chart-id="${id}"]`));
     await page.waitForSelector("#bc-dl-svg[href]");
     await page.locator("#bc-canvas-img").evaluate(img => img.decode());
     const preview = await page.locator("#bc-canvas-img").boundingBox();
     assert(preview && preview.width > 0 && preview.y < 600, id);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id);
+    if (result.files.table) {
+      tables += 1;
+      const link = await page.getAttribute("#bc-dl-table","href");
+      const table = await page.request.get(new URL(link,page.url()).href);
+      assert(table.ok() && (await table.text()).split("\n").length>2, id);
+      for (const width of [768,390,1060]) {
+        await page.setViewportSize({width,height:700});
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), [id,width].join(" "));
+      }
+    } else {
+      assert(!await page.isVisible("#bc-dl-table"));
+    }
+    if (id==="synteny_atlas") {
+      await snapshot("atlas");
+      const dots = await renderAction(()=>click("[data-quick-view=dots]"));
+      assert.equal(dots.stats.anchors,84);
+      await page.fill("#bc-inspector input", "B02");
+      const local = await renderAction(()=>click("#bc-inspector button"));
+      assert.equal(local.stats.focus,"B02");
+      const zoomed = await renderAction(()=>click("[data-quick-view=local]"));
+      assert.equal(zoomed.stats.focus,"B02");
+      assert.equal(zoomed.inspector.rows.length,7);
+      const block = await page.request.get(new URL(await page.getAttribute("#bc-dl-table","href"),page.url()).href);
+      assert.equal((await block.text()).trim().split("\n").length,8);
+      await click("#bc-inspector summary");
+      await snapshot("local");
+      await page.fill("[data-chart-opt=window]", "3");
+      const firstPage = await renderAction(()=>click("#bc-btn-render"));
+      assert.equal(firstPage.inspector.pager.total,7);
+      assert(await page.isDisabled("#bc-page-prev"));
+      const pageTwo = await renderAction(()=>click("#bc-page-next"));
+      assert.deepEqual(pageTwo.inspector.rows, zoomed.inspector.rows.slice(3,6));
+      const last = await renderAction(()=>click("#bc-page-next"));
+      assert.equal(last.inspector.pager.count,1);
+      assert(await page.isDisabled("#bc-page-next"));
+      await page.fill("#bc-inspector input","B03");
+      const other = await renderAction(()=>click("#bc-inspector .bc-follow:first-child button:first-of-type"));
+      assert.equal(other.inspector.pager.offset,0);
+      await click("#bc-anchor-tab");
+      for (const format of ["mcscanx","jcvi","wgdi"]) {
+        await page.selectOption("#bc-anchor-format",format);
+        const joined = await renderAction(()=>click("#bc-anchor-example"));
+        assert.equal(joined.stats.anchors,12);
+      }
+      const file = (name, contents) => ({name, mimeType:"text/plain", buffer:Buffer.from(contents)});
+      await page.selectOption("#bc-anchor-format","jcvi");
+      await page.setInputFiles("#bc-anchor-file",file("pair.anchors","###\n001 NA 1\n"));
+      const pos = "gene\tgenome\tchr\tlength\tstart\tend\n001\tA\tA01\t99\t1\t2\n";
+      await page.setInputFiles("#bc-loci-file",file("genes.tsv",pos));
+      await click("#bc-join");
+      await page.waitForFunction(()=>document.querySelector("#bc-canvas-status").textContent.includes("Missing coordinate"));
+      assert(await page.isDisabled("#bc-btn-render"));
+      assert.equal(await page.locator("#bc-dl-table[href],#bc-dl-zip[href],#bc-dl-svg[href]").count(),0);
+      await page.setInputFiles("#bc-loci-file",file("genes.tsv",pos+"NA\tB\tB01\t200\t22\t23\n"));
+      const real = await renderAction(()=>click("#bc-join"));
+      assert.equal(real.stats.anchors,1);
+      const self = "gene\tgenome\tchr\tstart\tend\n001\tA\tA01\t1\t2\nNA\tA\tA02\t22\t23\n";
+      await page.setInputFiles("#bc-loci-file",file("self.tsv",self));
+      const joinedSelf = await renderAction(()=>click("#bc-join"));
+      assert.equal(joinedSelf.stats.anchors,1);
+      assert.equal(await page.inputValue("[data-chart-opt=scale]"),"rank");
+      assert(await page.isVisible("#bc-warnings"));
+    }
+    if (id==="network_venn") {
+      const [x,y,key] = result.inspector.points.find(p=>p[2]==="Gene001");
+      const img=page.locator("#bc-canvas-img");
+      const box=await img.boundingBox();
+      const traced = await renderAction(()=>img.click({position:{x:x*box.width,y:y*box.height}}));
+      assert.equal(traced.stats.focus,key);
+      assert.equal(traced.stats.member_sets.length,3);
+      const counts = await renderAction(()=>click("[data-quick-view=matrix]"));
+      assert.equal(counts.stats.members,154);
+      assert.equal(counts.stats.focus,key);
+      await snapshot("sets");
+      await click("[data-bc-in=paste]");
+      await page.fill("#bc-paste-area", "Drought\tControl\n001\t001\nNA\t002");
+      assert(await page.isDisabled("#bc-btn-render"));
+      const wide = await renderAction(()=>click("#bc-btn-parse-paste"));
+      assert.equal(wide.stats.shared,1);
+      assert.equal(wide.stats.members,3);
+      await page.fill("#bc-paste-area","X\tY\n"+Array.from({length:610},(_,i)=>"x"+i+"\ty"+i).join("\n"));
+      await page.selectOption("[data-chart-opt=view]", "petals");
+      const large = await renderAction(()=>click("#bc-btn-parse-paste"));
+      assert(large.inspector.auto_matrix);
+      assert.equal(await page.inputValue("[data-chart-opt=view]"), "matrix");
+    }
+    if (id==="genome_circos") {
+      await snapshot("circos");
+      await page.fill('[data-chart-opt="genes"]',"WRKY1, WRKY5");
+      const highlighted = await renderAction(()=>click("#bc-btn-render"));
+      assert.equal(highlighted.stats.highlighted_loci,2);
+      await click("[data-bc-in=job]");
+      const family = await renderAction(()=>click("#bc-btn-import-job"));
+      assert(family.stats.chromosomes>0);
+      assert.equal(family.stats.highlighted_loci,0);
+    }
+    if (result.inspector?.key==="peek") {
+      const img=page.locator("#bc-canvas-img");
+      const box=await img.boundingBox();
+      const [x,y,key]=result.inspector.points[0];
+      const position={x:x*box.width,y:y*box.height};
+      await img.hover({position});
+      assert.equal(await page.textContent("#bc-peek"),key);
+      await img.click({position});
+      await page.locator("#bc-peek").hover();
+      assert.equal(await page.textContent("#bc-peek.pinned"),key);
+      await img.click({position});
+      assert.equal(await page.locator("#bc-peek.pinned").count(),0);
+    }
+    if (id==="sample_map") {
+      await snapshot("map");
+      const group=result.inspector.groups[0];
+      const part=await renderAction(()=>page.selectOption("#bc-group-filter",group));
+      assert(part.stats.samples>0 && part.stats.samples<result.stats.samples);
+      const all=await renderAction(()=>page.selectOption("#bc-group-filter",""));
+      assert.equal(all.stats.samples,result.stats.samples);
+    }
     if (id === "volcano_plot") {
       await page.fill("#bc-opt-title", "Review");
       assert.equal(await page.locator("#bc-dl-svg[href]").count(), 0);
@@ -78,7 +215,8 @@ async function check(page, port) {
     await click("#btn-toggle-theme");
   }
   assert.deepEqual(errors, []);
-  console.log("UI passed: both workflows, filters, zoom, 24 chart previews, stale exports and 72 layout checks");
+  assert.equal(tables,7);
+  console.log("UI passed: both workflows, filters, zoom, 31 chart previews, 7 data tables, anchor import and recovery, member selection, matrix paste, family tracks, stale exports, 72 page and 21 workbench layout checks");
 }
 
 (async () => {

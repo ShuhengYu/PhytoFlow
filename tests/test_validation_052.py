@@ -91,7 +91,8 @@ def test_ssh_and_chart_receipts():
     assert all(v is True for k,v in ssh.items() if k!="metrics")
     assert ssh["metrics"]["num_samples"]==6 and ssh["metrics"]["total_genes"]==80
     demos=load("chart_replay")["checks"]
-    assert set(demos)=={spec.id for spec in CHART_SPECS}
+    # This is a frozen v0.5.2 paper receipt. Research charts were added in v0.6.
+    assert set(demos)=={spec.id for spec in CHART_SPECS if spec.category in ("basic","advanced","omics")}
     assert len(demos)==24 and all(r["same_pixels"] for r in demos.values())
     assert len({r["pixel_sha256"] for r in demos.values()})==24
 

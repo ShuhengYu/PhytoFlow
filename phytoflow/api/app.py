@@ -62,6 +62,12 @@ class ChartParseRequest(BaseModel):
     source_kind: str = "upload"
 
 
+class AnchorImportRequest(BaseModel):
+    format: str
+    links: str
+    coordinates: str
+
+
 class ChartImportJobRequest(BaseModel):
     job_id: str
     artifact_name: str
@@ -451,6 +457,13 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
             )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/charts/anchors")
+    def charts_join_anchors(req: AnchorImportRequest):
+        try:
+            return chart_manager.load_anchors(req.format, req.links, req.coordinates)
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/charts/render")
     def charts_render(req: ChartRenderRequest) -> Dict[str, object]:

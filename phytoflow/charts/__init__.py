@@ -1,4 +1,4 @@
-"""PhytoFlow BioChart Gallery — 24 offline publication-grade bioinformatics & plant omics plotting tools."""
+"""Offline plant and omics chart workbench."""
 
 from phytoflow.charts.demo_data import get_demo_tsv
 from phytoflow.charts.engine import ALL_RENDERERS, BioChartManager, auto_map_columns, reproduce_from_bundle

@@ -47,14 +47,22 @@ def main():
                 assert header in (dest/f'{name}.{ext}').read_bytes()[:600]
             for f in ['input_data.tsv','recipe.json']:
                 assert (dest/f).read_text(encoding='utf8')==(d/f).read_text(encoding='utf8'), (name,f)
+            table_hash = None
+            if spec.category == 'studio':
+                tsv = name + '_plot_data.tsv'
+                assert (dest/tsv).read_bytes() == (d/tsv).read_bytes()
+                table_hash = hashlib.sha256((dest/tsv).read_bytes()).hexdigest()
+                assert table_hash == json.loads((d/'recipe.json').read_text(encoding='utf8'))['plot_data_sha256']
             size,sha=pixels(d/f'{name}.png')
             same = (size,sha)==pixels(dest/f'{name}.png')
             checks[name]=dict(same_pixels=same,dimensions=size,pixel_sha256=sha)
+            if table_hash:
+                checks[name]['plot_data_sha256'] = table_hash
             print(name,same,flush=True)
             args.receipt.parent.mkdir(exist_ok=True,parents=True)
             args.receipt.write_text(json.dumps({'packages':(d/'requirements.txt').read_text().splitlines(),
                                                 'checks':checks},indent=2)+'\n',encoding='utf8')
-        assert len(checks)==24 and all(t['same_pixels'] for t in checks.values())
+        assert len(checks)==len(CHART_SPECS) and all(t['same_pixels'] for t in checks.values())
 
 
 if __name__=='__main__':

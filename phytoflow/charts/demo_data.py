@@ -1,9 +1,11 @@
-"""Built-in realistic plant multi-omics demo datasets & downloadable templates for all 24 BioChart tools."""
+"""Built-in simulated plant datasets and downloadable table templates."""
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+
+from .studio_demo import demo_table, STUDIO_IDS
 
 
 def _df_to_tsv(df: pd.DataFrame) -> str:
@@ -11,6 +13,8 @@ def _df_to_tsv(df: pd.DataFrame) -> str:
 
 
 def get_demo_tsv(chart_id: str) -> str:
+    if chart_id in STUDIO_IDS:
+        return _df_to_tsv(demo_table(chart_id))
     rng = np.random.default_rng(202604)
 
     if chart_id == "grouped_bar":

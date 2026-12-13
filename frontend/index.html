@@ -88,7 +88,7 @@
         </div>
         <div class="footer-meta">
           <div class="env-pill" id="health-pill">Connecting...</div>
-          <span class="version">v0.5.2</span>
+          <span class="version">v0.6.0a2</span>
         </div>
       </div>
     </aside>
@@ -559,7 +559,7 @@
         </div>
       </section>
 
-      <!-- VIEW 3: UNIFIED PUBLICATION PLOT STUDIO (JOB FIGURES + 24-CHART BIOCHART GALLERY) -->
+      <!-- VIEW 3: UNIFIED PUBLICATION PLOT STUDIO -->
       <section class="view" id="view-studio">
         <header class="view-header">
           <div>
@@ -620,7 +620,7 @@
           <div class="plots-grid" id="studio-plots"></div>
         </div>
 
-        <!-- PANEL 2: BIOCHART GALLERY & WORKBENCH (24 OFFLINE BIOINFORMATICS TOOLS) -->
+        <!-- PANEL 2: BIOCHART GALLERY & WORKBENCH -->
         <div class="subpanel active" id="studio-panel-gallery">
           <!-- SCREEN A: ECHARTS-STYLE CATEGORIZED VISUAL GALLERY -->
           <div id="bc-gallery-screen">
@@ -670,11 +670,13 @@
                 <!-- 1. DATA INPUT -->
                 <div class="card bc-panel">
                   <h3 data-i18n="bc_sec_data">输入数据</h3>
+                  <div id="bc-guide" class="bc-guide" hidden></div>
                   <div class="bc-input-tabs" id="bc-input-tabs">
                     <button class="chip active" data-bc-in="demo" data-i18n="bc_in_demo">植物示例</button>
                     <button class="chip" data-bc-in="upload" data-i18n="bc_in_upload">上传文件</button>
                     <button class="chip" data-bc-in="paste" data-i18n="bc_in_paste">Excel 粘贴</button>
                     <button class="chip" data-bc-in="job" data-i18n="bc_in_job">导入任务结果</button>
+                    <button class="chip" data-bc-in="anchors" id="bc-anchor-tab" hidden>共线性文件</button>
                   </div>
 
                   <div class="bc-in-pane active" id="bc-in-demo">
@@ -723,6 +725,26 @@
                     <button class="btn secondary small" id="bc-btn-import-job" data-i18n="bc_import_job">一键导入并自动映射</button>
                   </div>
 
+                  <div class="bc-in-pane" id="bc-in-anchors">
+                    <div class="form-row">
+                      <label id="bc-anchor-label" for="bc-anchor-file">锚点文件</label>
+                      <select id="bc-anchor-format" aria-label="Anchor format">
+                        <option value="mcscanx">MCScanX · .collinearity</option>
+                        <option value="jcvi">JCVI · .anchors</option>
+                        <option value="wgdi">WGDI · .collinearity</option>
+                      </select>
+                      <input type="file" id="bc-anchor-file" />
+                    </div>
+                    <div class="form-row">
+                      <label id="bc-loci-label" for="bc-loci-file">坐标表</label>
+                      <input type="file" id="bc-loci-file" accept=".tsv,.csv,.txt" />
+                    </div>
+                    <p id="bc-anchor-note" class="muted small-text"></p>
+                    <div class="header-actions">
+                      <button type="button" id="bc-join" class="btn primary small"></button>
+                      <button type="button" id="bc-anchor-example" class="btn secondary small"></button>
+                    </div>
+                  </div>
                   <div class="bc-warnings" id="bc-warnings" style="display:none;"></div>
 
                   <details class="adv-drawer" id="bc-preview-drawer" style="margin-top:10px;">
@@ -739,9 +761,11 @@
                 </div>
 
                 <!-- 2. DYNAMIC COLUMN MAPPER -->
-                <div class="card bc-panel">
-                  <h3 data-i18n="bc_sec_mapping">对应数据列</h3>
-                  <div id="bc-mapping-form"></div>
+                <div class="card bc-panel" id="bc-mapper-panel">
+                  <details id="bc-mapper" open>
+                    <summary><span data-i18n="bc_sec_mapping">对应数据列</span><span id="bc-mapper-count"></span></summary>
+                    <div id="bc-mapping-form"></div>
+                  </details>
                 </div>
 
                 <!-- 3. CHART & PUBLICATION OPTIONS -->
@@ -814,11 +838,16 @@
                       <a class="btn ghost xs" id="bc-dl-zip" download data-i18n="bc_dl_repro" data-i18n-title="bc_repro_hint">复现包（含数据）</a>
                     </div>
                   </div>
+                  <div id="bc-view-switcher" hidden></div>
                   <div class="bc-canvas-stage" id="bc-canvas-stage">
                     <div class="empty-state" id="bc-canvas-empty" data-i18n="bc_canvas_empty">正在准备预览画布...</div>
                     <img id="bc-canvas-img" class="bc-canvas-img" alt="BioChart Preview" style="display:none;" />
                   </div>
-                  <div class="bc-stats-bar muted small-text" id="bc-stats-bar"></div>
+                  <div class="bc-result-summary">
+                    <div class="bc-stats-bar muted small-text" id="bc-stats-bar"></div>
+                    <a class="btn secondary xs" id="bc-dl-table" hidden download>图中数据 TSV</a>
+                  </div>
+                  <div id="bc-inspector" hidden></div>
                 </div>
               </div>
             </div>

@@ -23,6 +23,9 @@ from phytoflow.charts.renderers_basic import BASIC_RENDERERS
 from phytoflow.charts.renderers_omics import OMICS_RENDERERS
 from phytoflow.charts.specs import CHART_SPEC_MAP, CHART_SPECS, ChartSpec
 from phytoflow.charts.style import JOURNAL_PALETTES, publication_rc, save_figure_bundle
+from phytoflow.charts.studio_common import STUDIO_RENDERERS, options as studio_options
+from phytoflow.charts import synteny, circos, networks, profiles  # register studio renderers
+from phytoflow.charts.anchor_import import join_anchors
 from phytoflow.core.mpl_lock import MPL_RENDER_LOCK
 
 RendererFn = Callable[[pd.DataFrame, Dict[str, object], Dict[str, object]], Tuple[plt.Figure, Dict[str, object]]]
@@ -31,18 +34,20 @@ ALL_RENDERERS: Dict[str, RendererFn] = {
     **BASIC_RENDERERS,
     **ADVANCED_RENDERERS,
     **OMICS_RENDERERS,
+    **STUDIO_RENDERERS,
 }
 
 # Maps compatible PhytoFlow job result filenames to default chart recommendations
 JOB_ARTIFACT_CHARTS: Dict[str, List[str]] = {
     "deg_results.tsv": ["volcano_plot", "ma_plot", "hist_kde", "scatter_reg"],
     "enrichment_results.tsv": ["enrich_bubble"],
-    "tpm_matrix.tsv": ["cluster_heatmap", "corr_heatmap"],
-    "counts_matrix.tsv": ["cluster_heatmap", "corr_heatmap"],
-    "physicochemical_table.tsv": ["hist_kde", "box_jitter", "violin_box", "raincloud", "scatter_reg", "chrom_map"],
+    "tpm_matrix.tsv": ["cluster_heatmap", "corr_heatmap", "radial_heatmap"],
+    "counts_matrix.tsv": ["cluster_heatmap", "corr_heatmap", "radial_heatmap"],
+    "cpm_matrix.tsv": ["cluster_heatmap", "corr_heatmap", "radial_heatmap"],
+    "physicochemical_table.tsv": ["hist_kde", "box_jitter", "violin_box", "raincloud", "scatter_reg", "chrom_map", "genome_circos"],
     "kaks_pairs.tsv": ["scatter_reg", "box_jitter", "violin_box", "hist_kde"],
     "cis_elements_summary.tsv": ["cluster_heatmap", "corr_heatmap"],
-    "family_members.tsv": ["chrom_map"],
+    "family_members.tsv": ["chrom_map", "genome_circos"],
 }
 
 
@@ -57,6 +62,21 @@ def auto_map_columns(spec: ChartSpec, table: ParsedTable) -> Dict[str, object]:
     used: set[str] = set()
 
     for role in spec.roles:
+        if spec.category == "studio":
+            # A gene rank, another chromosome's length or raw P must never
+            # silently fill a physical or adjusted-probability role.
+            if role.kind == "multi_any":
+                mapping[role.key] = [] if mapping.get("group") and mapping.get("member") else all_cols
+                if mapping[role.key]:
+                    mapping["group"] = mapping["member"] = ""
+            elif role.kind == "multi_numeric":
+                mapping[role.key] = [col for col in num_cols if col not in used]
+            else:
+                chosen = next((col for hint in role.hints for col in all_cols
+                               if col not in used and col.casefold() == hint.casefold()), "")
+                mapping[role.key] = chosen
+                used.add(chosen)
+            continue
         if role.kind == "multi_numeric":
             picks = [c for c in num_cols if c not in used]
             mapping[role.key] = picks[:35]
@@ -131,6 +151,7 @@ class BioChartManager:
             "palettes": list(JOURNAL_PALETTES.keys()),
             "categories": [
                 {"id": "all", "label_zh": "全部图表", "label_en": "All Charts", "count": len(CHART_SPECS)},
+                {"id": "studio", "label_zh": "研究专题", "label_en": "Research", "count": len(STUDIO_RENDERERS)},
                 {"id": "basic", "label_zh": "基础绘图", "label_en": "Basic Plots", "count": sum(1 for c in CHART_SPECS if c.category == "basic")},
                 {"id": "advanced", "label_zh": "高级绘图", "label_en": "Advanced Plots", "count": sum(1 for c in CHART_SPECS if c.category == "advanced")},
                 {"id": "omics", "label_zh": "植物与组学专项", "label_en": "Plant & Omics", "count": sum(1 for c in CHART_SPECS if c.category == "omics")},
@@ -140,6 +161,8 @@ class BioChartManager:
         }
 
     def store_dataset(self, table: ParsedTable, chart_id: Optional[str] = None) -> Dict[str, object]:
+        if chart_id in STUDIO_RENDERERS and table.warnings:
+            raise ValueError("Input would be incomplete. Subset it first. " + " ".join(table.warnings))
         ds_id = "ds_" + secrets.token_hex(8)
         with self._lock:
             self._datasets[ds_id] = table
@@ -162,6 +185,9 @@ class BioChartManager:
             "source_meta": table.source_meta,
             "suggested_mapping": suggested,
         }
+
+    def load_anchors(self, fmt: str, links: str, coordinates: str) -> Dict[str, object]:
+        return self.store_dataset(join_anchors(fmt, links, coordinates), "synteny_atlas")
 
     def load_demo(self, chart_id: str) -> Dict[str, object]:
         if chart_id not in CHART_SPEC_MAP:
@@ -212,12 +238,17 @@ class BioChartManager:
         # Reuse verified chromosome lengths from structure_metadata.json when importing M2 gene-family tables
         if file_path.name in ("family_members.tsv", "physicochemical_table.tsv"):
             struct_meta_path = file_path.parent / "structure_metadata.json"
-            if struct_meta_path.exists():
+            if (struct_meta_path.is_file() and not struct_meta_path.is_symlink()
+                    and struct_meta_path.resolve().parent == file_path.resolve().parent
+                    and struct_meta_path.stat().st_size <= 32 * 1024 * 1024):
                 try:
                     sm = json.loads(struct_meta_path.read_text(encoding="utf-8"))
-                    if isinstance(sm.get("chrom_lengths"), dict) and sm["chrom_lengths"]:
-                        meta["chrom_lengths"] = sm["chrom_lengths"]
-                except Exception:
+                    lengths = sm.get("chrom_lengths") if isinstance(sm, dict) else None
+                    if isinstance(lengths, dict) and lengths and all(
+                        type(v) is int and 0 < v <= 10**15 for v in lengths.values()
+                    ):
+                        meta["chrom_lengths"] = lengths
+                except (OSError, ValueError):
                     pass
         table = parse_local_file(
             file_path,
@@ -253,16 +284,35 @@ class BioChartManager:
         auto_map = auto_map_columns(spec, table)
         for role in spec.roles:
             val = effective_map.get(role.key)
-            if role.required and (val is None or val == "" or val == []):
+            if spec.category == "studio":
+                if role.key not in effective_map:
+                    effective_map[role.key] = auto_map[role.key]
+            elif role.required and (val is None or val == "" or val == []):
                 effective_map[role.key] = auto_map.get(role.key, "")
 
         clean_opts = dict(options or {})
+        if spec.category == "studio":
+            if table.warnings:
+                raise ValueError("Subset this table before plotting. " + " ".join(table.warnings))
+            clean_opts.pop("_job_chrom_lengths", None)
+            if chart_id == "synteny_atlas" and (
+                table.source_meta.get("rank_only") or not all(effective_map.get(f"length_{s}") for s in "ab")
+            ):
+                clean_opts.setdefault("scale", "rank")
+            clean_opts = studio_options(spec, clean_opts)
+            if chart_id == "network_venn":
+                fmt = clean_opts["format"]
+                if fmt == "wide" or (fmt == "auto" and not (effective_map["group"] and effective_map["member"])):
+                    effective_map["group"] = effective_map["member"] = ""
+                else:
+                    effective_map["sets"] = []
         if isinstance(table.source_meta.get("chrom_lengths"), dict) and "_job_chrom_lengths" not in clean_opts:
             clean_opts["_job_chrom_lengths"] = table.source_meta["chrom_lengths"]
         dpi = max(120, min(int(clean_opts.get("dpi", 300)), 600))
         font_size = max(7.0, min(float(clean_opts.get("font_size", 10.0)), 18.0))
         clean_opts["width"] = max(4.0, min(float(clean_opts.get("width", 7.6)), 16.0))
         clean_opts["height"] = max(3.2, min(float(clean_opts.get("height", 5.2)), 14.0))
+        clean_opts.update(dpi=dpi, font_size=font_size)
 
         render_id = "ch_" + secrets.token_hex(8)
         out_dir = self.root / render_id
@@ -285,8 +335,13 @@ class BioChartManager:
 
         with self._render_lock:
             with publication_rc(font_size=font_size):
-                fig, stats_meta = renderer(table.df, effective_map, clean_opts)
+                existing = set(plt.get_fignums())
                 try:
+                    fig, stats_meta = renderer(table.df, effective_map, clean_opts)
+                    inspector = stats_meta.pop("_inspect", None)
+                    plot_tsv = stats_meta.pop("_table", None)
+                    if spec.category == "studio":
+                        recipe["summary"] = stats_meta
                     # Export COMPLETE input table into reproducible bundle (never truncate at 50,000 rows!)
                     files = save_figure_bundle(
                         fig=fig,
@@ -295,9 +350,12 @@ class BioChartManager:
                         dpi=dpi,
                         recipe=recipe,
                         data_tsv=data_tsv,
+                        plot_tsv=plot_tsv,
                     )
                 except Exception:
-                    plt.close(fig)
+                    for number in set(plt.get_fignums()) - existing:
+                        plt.close(number)
+                    shutil.rmtree(out_dir, ignore_errors=True)
                     raise
 
         with self._lock:
@@ -312,6 +370,7 @@ class BioChartManager:
             "render_id": render_id,
             "chart_id": chart_id,
             "stats": stats_meta,
+            "inspector": inspector,
             "mapping": effective_map,
             "files": {
                 "png": f"/api/charts/file/{render_id}/png",
@@ -319,11 +378,12 @@ class BioChartManager:
                 "pdf": f"/api/charts/file/{render_id}/pdf",
                 "zip": f"/api/charts/file/{render_id}/zip",
                 "recipe": f"/api/charts/file/{render_id}/recipe",
+                **({"table": f"/api/charts/file/{render_id}/table"} if "table" in files else {}),
             },
         }
 
     def resolve_render_file(self, render_id: str, fmt: str) -> Optional[Path]:
-        if fmt not in ("png", "svg", "pdf", "zip", "recipe"):
+        if fmt not in ("png", "svg", "pdf", "zip", "recipe", "table"):
             return None
         with self._lock:
             files = self._renders.get(render_id)
@@ -359,9 +419,9 @@ def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_di
     font_size = float(recipe.get("font_size", 10.0))
     with MPL_RENDER_LOCK:
         with publication_rc(font_size=font_size):
-            fig, _ = renderer(df, dict(recipe.get("mapping") or {}), opts)
+            fig, stats = renderer(df, dict(recipe.get("mapping") or {}), opts)
             try:
-                files = save_figure_bundle(fig, out_dir, chart_id, dpi, recipe, data_tsv)
+                files = save_figure_bundle(fig, out_dir, chart_id, dpi, recipe, data_tsv, stats.get("_table"))
             except Exception:
                 plt.close(fig)
                 raise

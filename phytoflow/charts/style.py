@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import zipfile
 from pathlib import Path
@@ -245,6 +246,7 @@ def save_figure_bundle(
     dpi: int,
     recipe: Dict[str, object],
     data_tsv: str,
+    plot_tsv: Optional[str] = None,
 ) -> Dict[str, Path]:
     """Export SVG, PDF, PNG, recipe.json, and a self-contained reproducible ZIP bundle."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -263,17 +265,28 @@ def save_figure_bundle(
     finally:
         plt.close(fig)
 
+    extra = {}
+    if plot_tsv is not None:
+        table = out_dir / f"{chart_id}_plot_data.tsv"
+        content = plot_tsv.encode("utf-8-sig")
+        checksum = hashlib.sha256(content).hexdigest()
+        if recipe.get("plot_data_sha256", checksum) != checksum:
+            raise ValueError("The plotted data differ from the original export. Check the dependency versions.")
+        recipe["plot_data_sha256"] = checksum
+        table.write_bytes(content)
+        extra["table"] = table
     recipe_path.write_text(json.dumps(recipe, indent=2, ensure_ascii=False), encoding="utf-8")
     data_path.write_text(data_tsv, encoding="utf-8", newline="")
     script_path.write_text(DRIVER, encoding="utf-8")
 
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for p in (svg_path, pdf_path, png_path, recipe_path, data_path, script_path):
+        for p in (svg_path, pdf_path, png_path, recipe_path, data_path, script_path, *extra.values()):
             zf.write(p, arcname=p.name)
         add_runtime(zf, recipe)
 
     return {
         "svg": svg_path,
+        **extra,
         "pdf": pdf_path,
         "png": png_path,
         "recipe": recipe_path,

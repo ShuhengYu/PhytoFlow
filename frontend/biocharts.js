@@ -1,5 +1,5 @@
 /* PhytoFlow BioChart Gallery & Workbench Controller (Zero-Bundler Vanilla ES)
- * Powers 24 offline publication-grade bioinformatics charts with:
+ * Powers offline publication-grade bioinformatics charts with:
  *   - ECharts-inspired categorized visual SVG thumbnail gallery
  *   - 4 input modes: Plant Demo + Template, File Upload (.xlsx/.csv/.tsv), Excel Clipboard Paste, Completed Job Import
  *   - Smart column auto-mapping, live table preview, publication style controls, and SVG/PDF/PNG/Repro-ZIP export
@@ -26,7 +26,7 @@
   };
 
   function setExportsEnabled(enabled) {
-    ["bc-dl-png", "bc-dl-svg", "bc-dl-pdf", "bc-dl-zip", "bc-btn-zoom"].forEach((id) => {
+    ["bc-dl-png", "bc-dl-svg", "bc-dl-pdf", "bc-dl-zip", "bc-dl-table", "bc-btn-zoom"].forEach((id) => {
       const el = $(id);
       if (!el) return;
       if (!enabled && el.tagName === "A") el.removeAttribute("href");
@@ -36,13 +36,20 @@
       el.setAttribute("aria-disabled", enabled ? "false" : "true");
     });
     const preview = $("bc-canvas-img");
+    $("bc-dl-table").hidden = !enabled || !$("bc-dl-table").hasAttribute("href");
     preview.style.pointerEvents = enabled ? "" : "none";
-    if (!enabled) preview.onclick = null;
+    if (!enabled) {
+      preview.onclick = preview.onmousemove = preview.onmouseleave = null;
+      preview.removeAttribute("title");
+      preview.style.cursor = "";
+    }
   }
 
   function markPreviewStale() {
     bcState.rev += 1;
     setExportsEnabled(false);
+    $("bc-inspector").hidden = true;
+    $("bc-stats-bar").textContent = "";
     if (bcState.lastRender) {
       $("bc-canvas-status").textContent = isEn()
         ? "Preview stale — click Render to update exports"
@@ -146,7 +153,8 @@
   function renderGalleryGrid() {
     if (!bcState.catalog) return;
     const q = $("bc-search").value.trim().toLowerCase();
-    const first = ["volcano_plot", "cluster_heatmap", "pca_score", "enrich_bubble"];
+    const first = ["synteny_atlas", "genome_circos", "network_venn", "interaction_network",
+                   "volcano_plot", "cluster_heatmap", "pca_score", "enrich_bubble"];
     const rank = c => first.includes(c.id) ? first.indexOf(c.id) : first.length;
     const charts = bcState.catalog.charts.filter(c => {
       if (!inCategory(c)) return false;
@@ -172,7 +180,7 @@
       return `<article class="bc-tile">
         <button type="button" class="bc-card" data-chart-id="${esc(c.id)}">
           <span class="bc-thumb-box" aria-hidden="true">${c.thumbnail_svg || ""}</span>
-          <span class="bc-card-title">${esc(chartName(c))}</span>
+          <span class="bc-card-title">${esc(chartName(c))}${c.category==="studio" ? '<small class="bc-new">0.6</small>' : ""}</span>
           <span class="bc-card-desc">${esc(chartDesc(c))}</span>
         </button>
         <button type="button" class="star" data-star="${esc(c.id)}" title="${esc(label)}" aria-pressed="${active}" aria-label="${esc(label + " · " + chartName(c))}">
@@ -234,6 +242,13 @@
 
     updateWorkbenchHeader();
     buildChartOptionsForm(spec);
+    $("bc-mapper").open = spec.category !== "studio";
+    $("bc-mapper-count").textContent = "";
+    $("bc-inspector").replaceChildren();
+    $("bc-inspector").hidden = true;
+    $("bc-anchor-file").value = "";
+    $("bc-loci-file").value = "";
+    $("bc-paste-area").value = "";
     $("bc-mapping-form").innerHTML = "";
     $("bc-preview-table").innerHTML = "";
     $("bc-data-dims").textContent = "0 × 0";
@@ -251,7 +266,9 @@
     $("bc-canvas-status").textContent = t("bc_canvas_ready");
     $("bc-stats-bar").textContent = "";
 
+    const opened = bcState.rev;
     await refreshJobArtifacts();
+    if (bcState.activeChart !== spec || bcState.rev !== opened) return;
     if (autoLoadDemo) {
       switchInputTab("demo");
       await loadDemoAndRender();
@@ -264,6 +281,19 @@
     $("bc-wb-title").textContent = chartName(spec);
     $("bc-wb-subcat").textContent = chartSubcat(spec);
     $("bc-wb-desc").textContent = chartDesc(spec);
+    $("bc-guide").hidden = !spec.guide_zh;
+    $("bc-guide").textContent = (isEn() ? spec.guide_en : spec.guide_zh) || "";
+    $("bc-anchor-tab").hidden = spec.id !== "synteny_atlas";
+    $("bc-anchor-tab").textContent = isEn() ? "Anchor files" : "共线性文件";
+    $("bc-anchor-label").textContent = isEn() ? "1. Paired anchors" : "1. 锚点文件";
+    $("bc-loci-label").textContent = isEn() ? "2. Gene coordinates · CSV / TSV" : "2. 基因坐标表 · CSV / TSV";
+    $("bc-anchor-note").textContent = (isEn() ? "UTF-8 · 15 MB combined. Unique gene IDs. Headers" : "UTF-8 · 两个文件合计不超过 15 MB。基因 ID 全局唯一。表头") + "  gene, genome, chr, length, start, end, strand";
+    $("bc-join").textContent = isEn() ? "Join & plot" : "合并并绘图";
+    $("bc-anchor-example").textContent = isEn() ? "Try file pair" : "试用配对示例";
+    $("bc-dl-table").textContent = isEn() ? "Plot data TSV" : "图中数据 TSV";
+    $("bc-dl-table").title = isEn()
+      ? "Import IDs as text. Review coordinates and identifiers before sharing."
+      : "导入时请把 ID 列设为文本。分享前请检查坐标和标识符。";
     $("bc-btn-template").href = chartFileUrl(`/api/charts/file/template/${encodeURIComponent(spec.id)}`);
     $("bc-btn-template").setAttribute("download", `${spec.id}_template.tsv`);
   }
@@ -277,13 +307,52 @@
     });
   }
 
+  // A pending input must never be rendered or exported with the previous table.
+  function replaceDataset() {
+    bcState.dataset = null;
+    bcState.lastRender = null;
+    bcState.pendingRender = false;
+    markPreviewStale();
+    $("bc-btn-render").disabled = true;
+    $("bc-source-pill").textContent = isEn() ? "Awaiting data" : "等待载入数据";
+    $("bc-canvas-status").textContent = isEn() ? "Plot preview" : "图形预览";
+    $("bc-canvas-img").style.display = "none";
+    $("bc-canvas-empty").style.display = "block";
+    $("bc-canvas-empty").textContent = isEn() ? "Load a table to preview the chart." : "载入表格后在此预览图形。";
+    $("bc-preview-table").replaceChildren();
+    $("bc-mapping-form").replaceChildren();
+    $("bc-data-dims").textContent = "0 × 0";
+    $("bc-mapper-count").textContent = "";
+    $("bc-warnings").style.display = "none";
+    return bcState.rev;
+  }
+
   function applyDataset(ds) {
+    $("bc-btn-render").disabled = bcState.rendering;
     bcState.dataset = ds;
+    bcState.lastRender = null;
+    $("bc-stats-bar").textContent = "";
+    $("bc-inspector").hidden = true;
+    $("bc-canvas-img").style.display = "none";
+    $("bc-canvas-empty").style.display = "block";
+    $("bc-canvas-empty").textContent = t("bc_canvas_empty");
+    for (const key of ["focus","order","genes"]) {
+      const el = document.querySelector(`[data-chart-opt="${key}"]`);
+      if (el) el.value = "";
+    }
+    if (bcState.activeChart?.id === "network_venn") {
+      document.querySelector('[data-chart-opt="format"]').value = "auto";
+    }
+    if (bcState.activeChart?.id === "synteny_atlas") {
+      chartOption("offset").value = 0;
+      chartOption("scale").value = useAnchorRanks(ds) ? "rank" : "bp";
+      viewSwitcher(bcState.activeChart);
+    }
     const srcLabel =
       ds.source_kind === "job"
         ? `Job: ${ds.source_meta?.job_name || ds.source_meta?.job_id} / ${ds.filename}`
         : ds.source_kind === "demo"
-          ? `Plant Demo: ${ds.filename}`
+          ? (isEn() ? "Simulated demo" : "模拟示例") + " · " + ds.rows
           : ds.source_kind === "paste"
             ? `Clipboard (${ds.rows} × ${ds.cols})`
             : `${ds.filename} (${ds.encoding})`;
@@ -292,9 +361,16 @@
 
     // Warnings
     const warnBox = $("bc-warnings");
-    if (ds.warnings && ds.warnings.length) {
+    const warnings = [...(ds.warnings || [])];
+    if (bcState.activeChart?.id === "synteny_atlas" && useAnchorRanks(ds)) warnings.push(isEn()
+      ? "Missing chromosome lengths. Axes show ranks of anchored positions."
+      : "缺少完整染色体长度，坐标轴按锚点顺序排列，间距不代表物理距离。");
+    if (ds.source_meta?.self_comparison) warnings.push(isEn()
+      ? "Self-comparison. [A] and [B] denote the two axes."
+      : "同一基因组自比较，[A] 和 [B] 仅用于区分两轴。");
+    if (warnings.length) {
       warnBox.style.display = "block";
-      warnBox.textContent = ds.warnings.join(" | ");
+      warnBox.textContent = warnings.join(" | ");
     } else {
       warnBox.style.display = "none";
     }
@@ -384,6 +460,15 @@
       })
       .join("");
 
+    const missing = spec.roles.filter(r=>r.required && !suggested[r.key]?.length);
+    if (missing.length) $("bc-mapper").open = true;
+    const updateCount = () => {
+      const m = collectMapping();
+      const amount = spec.roles.filter(r=>m[r.key]?.length).length;
+      $("bc-mapper-count").textContent = amount + " / " + spec.roles.length;
+    };
+    updateCount();
+    box.onchange = updateCount;
     // Quick select/clear helpers for multi-column roles
     box.querySelectorAll("[data-multi-all]").forEach((btn) => {
       btn.onclick = () => {
@@ -393,6 +478,7 @@
         box.querySelectorAll(`input[data-map-multi="${key}"]`).forEach((cb) => {
           cb.checked = role?.kind === "multi_any" ? true : numSet.has(cb.value);
         });
+        updateCount();
         markPreviewStale();
       };
     });
@@ -402,6 +488,7 @@
         box.querySelectorAll(`input[data-map-multi="${key}"]`).forEach((cb) => {
           cb.checked = false;
         });
+        updateCount();
         markPreviewStale();
       };
     });
@@ -413,6 +500,8 @@
   function buildChartOptionsForm(spec, overrideOpts = null) {
     const box = $("bc-options-form");
     const opts = spec.options || [];
+    $("bc-view-switcher").hidden = true;
+    $("bc-view-switcher").replaceChildren();
     if (!opts.length) {
       box.innerHTML = "";
       return;
@@ -426,7 +515,7 @@
         }
         if (o.input_type === "select") {
           const choices = (o.choices || [])
-            .map((ch) => `<option value="${esc(ch.value)}" ${String(ch.value) === String(curVal) ? "selected" : ""}>${esc(ch.label)}</option>`)
+            .map((ch) => `<option value="${esc(ch.value)}" ${String(ch.value) === String(curVal) ? "selected" : ""}>${esc(optionLabel(ch, spec))}</option>`)
             .join("");
           return `<div class="form-row"><label>${esc(lbl)}</label><select data-chart-opt="${esc(o.key)}">${choices}</select></div>`;
         }
@@ -436,15 +525,286 @@
           const stepA = o.step != null ? `step="${o.step}"` : "";
           return `<div class="form-row"><label>${esc(lbl)}</label><input type="number" data-chart-opt="${esc(o.key)}" value="${esc(curVal)}" ${minA} ${maxA} ${stepA} /></div>`;
         }
+        if (o.key === "genes") return `<div class="form-row"><label>${esc(lbl)}</label><textarea rows="3" class="bc-textarea" data-chart-opt="genes">${esc(curVal)}</textarea></div>`;
         return `<div class="form-row"><label>${esc(lbl)}</label><input type="text" data-chart-opt="${esc(o.key)}" value="${esc(curVal)}" /></div>`;
       })
       .join("");
-    box.querySelectorAll("select, input").forEach((el) => {
-      el.addEventListener("change", markPreviewStale);
-      if (el.type === "text" || el.type === "number") {
+    box.querySelectorAll("select, input, textarea").forEach((el) => {
+      el.addEventListener("change", () => {
+        markPreviewStale();
+        if (spec.id === "synteny_atlas" && ["window","focus","min_pairs"].includes(el.dataset.chartOpt)) {
+          chartOption("offset").value = 0;
+        }
+        if (el.dataset.chartOpt === "view") viewSwitcher(spec);
+      });
+      if (el.type === "text" || el.type === "number" || el.type === "textarea") {
         el.addEventListener("input", markPreviewStale);
       }
     });
+    viewSwitcher(spec);
+  }
+
+  function optionLabel(choice, spec) {
+    if (spec.category !== "studio" || !choice.label.includes(" / ")) return choice.label;
+    return choice.label.split(" / ")[isEn() ? 1 : 0];
+  }
+
+  function useAnchorRanks(ds) {
+    return ds.source_meta?.rank_only || !ds.suggested_mapping?.length_a || !ds.suggested_mapping?.length_b;
+  }
+
+  function chartOption(key) {
+    return $("bc-options-form").querySelector('[data-chart-opt="' + key + '"]');
+  }
+
+  function viewSwitcher(spec) {
+    const box = $("bc-view-switcher");
+    const view = spec.options.find(opt => opt.key === "view");
+    if (spec.category !== "studio" || !view) return;
+    const select = document.querySelector('[data-chart-opt="view"]');
+    if (spec.id === "synteny_atlas") {
+      for (const key of ["window","offset"]) {
+        chartOption(key).closest(".form-row").hidden = select.value !== "local";
+      }
+      chartOption("scale").querySelector('[value="bp"]').disabled = !!bcState.dataset?.source_meta?.rank_only;
+    }
+    box.hidden = false;
+    box.replaceChildren();
+    for (const choice of view.choices) {
+      const button = document.createElement("button");
+      button.className = "chip" + (select.value === choice.value ? " active" : "");
+      button.setAttribute("aria-pressed", String(select.value === choice.value));
+      button.dataset.quickView = choice.value;
+      button.textContent = optionLabel(choice, spec);
+      button.onclick = () => {
+        if (!bcState.dataset || bcState.activeChart !== spec) return;
+        select.value = choice.value;
+        select.dispatchEvent(new Event("change"));
+        box.querySelector(".active")?.focus({preventScroll:true});
+        renderCurrentChart();
+      };
+      box.append(button);
+    }
+  }
+
+  function bindPoints(points, activate, readout) {
+    const preview = $("bc-canvas-img");
+    const hint = readout ? readout.textContent :
+      (isEn() ? "Click a point to highlight it" : "点选图中节点或锚点定位");
+    let pinned = null;
+    const nearest = event => {
+      const box = preview.getBoundingClientRect();
+      const px = event.clientX - box.left, py = event.clientY - box.top;
+      let best = 81, found = null;
+      for (const [x,y,key] of points) {
+        const d = (x * box.width - px) ** 2 + (y * box.height - py) ** 2;
+        if (d < best) { best = d; found = key; }
+      }
+      return found;
+    };
+    const show = key => {
+      if (readout) readout.textContent = pinned ?? key ?? hint;
+      else preview.title = key ?? hint;
+      preview.style.cursor = key != null ? "pointer" : "zoom-in";
+    };
+    preview.onmousemove = event => show(nearest(event));
+    preview.onmouseleave = () => show(null);
+    preview.onclick = event => {
+      const key = nearest(event);
+      if (key == null) return $("bc-btn-zoom").click();
+      if (!readout) return activate(key);
+      pinned = key === pinned ? null : key;
+      readout.classList.toggle("pinned", pinned !== null);
+      show(key);
+    };
+  }
+
+  function showInspector(result) {
+    const host = $("bc-inspector");
+    host.replaceChildren();
+    const info = result.inspector;
+    host.hidden = !info;
+    if (!info) return;
+    const control = chartOption("focus");
+    if (info.auto_matrix) {
+      chartOption("view").value = "matrix";
+      viewSwitcher(bcState.activeChart);
+      const notice = document.createElement("p");
+      notice.className = "muted small-text";
+      notice.textContent = isEn() ? "Over 1,200 members. Showing exact intersections. Search and TSV retain all IDs."
+        : "超过 1,200 个成员，已切换到精确交集矩阵。仍可检索和导出全部成员。";
+      host.append(notice);
+    }
+    if (info.key === "peek") {
+      const row = document.createElement("div");
+      row.className = "bc-follow";
+      if (control && info.groups?.length > 1) {
+        const groups = document.createElement("select");
+        groups.id = "bc-group-filter";
+        groups.setAttribute("aria-label", isEn() ? "Sampling group" : "样品分组");
+        groups.append(new Option(isEn() ? "All groups" : "全部分组", ""));
+        for (const value of info.groups) groups.append(new Option(value, value));
+        groups.value = control.value;
+        groups.onchange = () => {
+          control.value = groups.value;
+          if (groups.value) chartOption("view").value = "fit";
+          viewSwitcher(bcState.activeChart);
+          markPreviewStale();
+          renderCurrentChart();
+        };
+        row.append(groups);
+      }
+      if (info.points?.length) {
+        const readout = document.createElement("output");
+        readout.id = "bc-peek";
+        readout.textContent = isEn() ? "Hover to inspect. Click to pin or release." : "悬停查看数值，点选固定，再点一次取消。";
+        row.append(readout);
+        bindPoints(info.points, null, readout);
+      }
+      host.append(row);
+    } else if (control) {
+      const row = document.createElement("div");
+      row.className = "bc-follow";
+      const entry = document.createElement("input");
+      entry.type = "search";
+      entry.placeholder = ({
+        synteny_atlas: isEn() ? "Block ID" : "查找区块 ID",
+        genome_circos: isEn() ? "Chromosome" : "突出染色体",
+        interaction_network: isEn() ? "Node ID" : "查找节点及邻居",
+        network_venn: isEn() ? "Member ID" : "查找成员及归属"
+      })[result.chart_id];
+      entry.setAttribute("aria-label", entry.placeholder);
+      const list = document.createElement("datalist");
+      list.id = "bc-focus-list";
+      entry.setAttribute("list", list.id);
+      entry.value = result.stats.focus || control.value;
+      if (result.chart_id === "synteny_atlas") control.value = entry.value;
+      for (const value of info.values) list.append(new Option(value,value));
+      const apply = document.createElement("button");
+      apply.className = "btn secondary small";
+      apply.textContent = isEn() ? "Highlight" : "定位";
+      const highlight = value => {
+        if (chartOption("offset")) chartOption("offset").value = 0;
+        control.value = value;
+        markPreviewStale();
+        renderCurrentChart();
+      };
+      apply.onclick = () => highlight(entry.value);
+      entry.onkeydown = ev => {
+        if (ev.key === "Enter" && !ev.isComposing) highlight(entry.value);
+      };
+      row.append(entry, list, apply);
+      if (entry.value) {
+        const clear = document.createElement("button");
+        clear.className = "btn ghost small";
+        clear.textContent = isEn() ? "Reset" : "重置";
+        clear.onclick = () => highlight("");
+        row.append(clear);
+      }
+      host.append(row);
+      if (info.points?.length) {
+        entry.placeholder += isEn() ? " · or click a point" : " · 或直接点选图中标记";
+        bindPoints(info.points, highlight);
+      }
+      if (info.pager) {
+        const {offset,limit,count,total} = info.pager;
+        const nav = document.createElement("div");
+        nav.className = "bc-follow bc-pager";
+        const pageButton = (id, label, next, disabled) => {
+          const button = document.createElement("button");
+          button.className = "btn secondary small";
+          button.id = id;
+          button.textContent = label;
+          button.disabled = disabled;
+          button.onclick = () => {
+            chartOption("offset").value = next;
+            markPreviewStale();
+            renderCurrentChart();
+          };
+          return button;
+        };
+        const range = document.createElement("span");
+        range.textContent = (offset + 1) + "–" + (offset + count) + " / " + total +
+          (isEn() ? " pairs · TSV covers this page" : " 对 · TSV 仅含当前页");
+        nav.append(pageButton("bc-page-prev", isEn() ? "Previous" : "上一页", Math.max(0,offset-limit), !offset),
+          range, pageButton("bc-page-next", isEn() ? "Next" : "下一页", offset+count, offset+count >= total));
+        host.append(nav);
+      }
+    }
+    if (!info.rows?.length) return;
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = isEn() ? "Inspect plotted data" : "查看图中数据";
+    const wrap = document.createElement("div");
+    wrap.className = "data-table-wrap bc-preview-wrap";
+    const table = document.createElement("table");
+    table.className = "data-table compact-tbl";
+    const header = table.createTHead().insertRow();
+    for (const field of info.columns) {
+      const th = document.createElement("th");
+      const translated = {"Exact sets":"精确交集", "n":"数量", "IDs · first 6":"成员示例（前 6 个）",
+        "Source":"来源", "Target":"目标", "Type":"关系", "Weight":"权重", "Gene A":"基因 A", "Gene B":"基因 B",
+        "Longitude":"经度","Latitude":"纬度","Group":"分组"};
+      th.textContent = isEn() ? field : translated[field] || field;
+      header.append(th);
+    }
+    const body = table.createTBody();
+    for (const values of info.rows) {
+      const line = body.insertRow();
+      for (const val of values) line.insertCell().textContent = val;
+    }
+    if (info.nrows > info.rows.length) {
+      summary.textContent += " · " + info.rows.length + " / " + info.nrows;
+    }
+    wrap.append(table);
+    details.append(summary,wrap);
+    host.append(details);
+  }
+
+  function examplePair(format) {
+    const coordinates = ["gene\tgenome\tchr\tlength\tstart\tend\tstrand"];
+    const links = [];
+    for (const i of [1,2]) {
+      links.push(format === "jcvi" ? "###" : (format === "mcscanx" ? "##" : "#") + " Alignment " + i + ":");
+      for (let j = 1; j <= 6; j++) {
+        const offset = i === 1 ? j : 7-j;
+        const a = "A" + i + "g" + j, b = "C" + i + "g" + j;
+        coordinates.push([a,"A","A0"+i,100000,j*14000,j*14000+960,"+"].join("\t"));
+        coordinates.push([b,"C","C0"+i,110000,offset*15500,offset*15500+800,i===1?"+":"-"].join("\t"));
+        links.push(format === "jcvi" ? [a,b,92].join("\t") : format === "mcscanx" ?
+          [i+"- "+j+":",a,b,"1e-28"].join("\t") : [a,j,b,offset,i===1?"+":"-"].join(" "));
+      }
+    }
+    return { links:links.join("\n"), coordinates:coordinates.join("\n") };
+  }
+
+  async function joinAnchors(example) {
+    const revision = replaceDataset();
+    const format = $("bc-anchor-format").value;
+    const anchors = $("bc-anchor-file").files[0];
+    const positions = $("bc-loci-file").files[0];
+    try {
+      let data;
+      if (example) {
+        data = examplePair(format);
+      } else {
+        if (!anchors || !positions) throw new Error(isEn() ? "Choose both files." : "请选择两个文件。");
+        if (anchors.size + positions.size > 15*1024*1024) throw new Error("15 MB maximum.");
+        const decoder = new TextDecoder("utf-8", { fatal:true });
+        data = {links:decoder.decode(await anchors.arrayBuffer()), coordinates:decoder.decode(await positions.arrayBuffer())};
+      }
+      if (bcState.rev !== revision) return;
+      const ds = await api("/api/charts/anchors", {method:"POST",body:JSON.stringify({format,...data})});
+      if (bcState.rev !== revision) return;
+      applyDataset(ds);
+      if (example) $("bc-source-pill").textContent = format.toUpperCase() + (isEn() ? " · simulated" : " · 模拟示例");
+      await renderCurrentChart();
+    } catch (err) {
+      if (bcState.rev === revision) {
+        $("bc-canvas-status").textContent = err.message;
+        toast(err.message);
+      }
+    }
   }
 
   function collectMapping() {
@@ -489,6 +849,28 @@
         }
       });
     return opts;
+  }
+
+  function showStats(res) {
+    const zh = {
+      anchors:"锚点",blocks:"区块",filtered:"已筛除",focus:"定位",chromosomes:"染色体",links:"连线",highlighted_loci:"突出位点",
+      labels:"标注",tracks:"轨道",members:"成员",shared:"共有",exclusive:"特有",patterns:"交集组合",
+      member_sets:"所属集合",duplicate_entries:"去重条目",nodes:"节点",edges:"边",profiles:"绘制行数",
+      input_rows:"输入行数",measurements:"数值列",groups:"分组",row_labels:"行标签",transform:"变换",
+      samples:"样品",locations:"地点",co_located_sites:"多样品地点",map:"底图",pairs:"组合",
+      missing:"缺失组合",with_padj:"有校正值",significant:"达阈值"
+    };
+    const values = {z:"行标准化",raw:"原值",log:"log₂(x+1)",heat:"热图",bar:"柱形"};
+    const entries = Object.entries(res.stats || {})
+      .filter(([, v]) => v !== "" && v != null && (!Array.isArray(v) || v.length))
+      .map(([k, v]) => {
+        const key = isEn() ? k.replaceAll("_", " ") : zh[k] || k;
+        let value = Array.isArray(v) ? v.join(" / ") : String(v);
+        if (!isEn() && (k === "tracks" || k === "transform"))
+          value = value.split(", ").map(part=>values[part] || part).join(" → ");
+        return key + " " + value;
+      });
+    $("bc-stats-bar").textContent = entries.join("  ·  ");
   }
 
   async function renderCurrentChart() {
@@ -542,24 +924,26 @@
       $("bc-dl-svg").href = svgDl;
       $("bc-dl-pdf").href = pdfDl;
       $("bc-dl-zip").href = zipDl;
+      if (res.files.table) $("bc-dl-table").href = chartFileUrl(res.files.table, {download:1});
       $("bc-btn-zoom").onclick = () => openLightbox(chartName(chartSnap), pngSrc, svgDl, pngDl);
       setExportsEnabled(true);
 
-      const statsPairs = Object.entries(res.stats || {})
-        .filter(([, v]) => v !== "" && v != null)
-        .map(([k, v]) => `${k}: ${v}`)
-        .join("  ·  ");
-      $("bc-stats-bar").textContent = statsPairs;
+      showStats(res);
+      showInspector(res);
       $("bc-canvas-status").textContent = t("bc_canvas_ready");
     } catch (err) {
       if (seq === bcState.renderSeq && revSnap === bcState.rev) {
         setExportsEnabled(false);
         $("bc-canvas-status").textContent = `Error: ${err.message}`;
+        $("bc-inspector").hidden = true;
+        $("bc-canvas-img").style.display = "none";
+        $("bc-canvas-empty").style.display = "block";
+        $("bc-canvas-empty").textContent = isEn() ? "Check the input and update the figure." : "请检查数据与参数，再更新图形。";
         toast(`Plot error: ${err.message}`);
       }
     } finally {
       bcState.rendering = false;
-      btn.disabled = false;
+      btn.disabled = !bcState.dataset;
       if (bcState.pendingRender) {
         bcState.pendingRender = false;
         renderCurrentChart();
@@ -572,8 +956,7 @@
   async function loadDemoAndRender() {
     if (!bcState.activeChart) return;
     const chartSnap = bcState.activeChart;
-    const loadRev = ++bcState.rev;
-    setExportsEnabled(false);
+    const loadRev = replaceDataset();
     try {
       const ds = await api(`/api/charts/demo/${encodeURIComponent(chartSnap.id)}`, { method: "POST" });
       if (loadRev !== bcState.rev || bcState.activeChart?.id !== chartSnap.id) return;
@@ -586,12 +969,12 @@
 
   async function handleFileUpload(file) {
     if (!file || !bcState.activeChart) return;
+    const prepRev = replaceDataset();
+    bcState.lastUploadPayload = null;
     if (file.size > 15 * 1024 * 1024) {
       return toast("File exceeds 15 MB safety limit.");
     }
     const chartSnap = bcState.activeChart;
-    const prepRev = ++bcState.rev;
-    setExportsEnabled(false);
     const b64 = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
@@ -599,10 +982,11 @@
         const comma = res.indexOf(",");
         resolve(comma >= 0 ? res.slice(comma + 1) : res);
       };
-      reader.onerror = () => reject(new Error("Failed to read file"));
+      reader.onerror = () => resolve(null);
       reader.readAsDataURL(file);
     });
     if (prepRev !== bcState.rev || bcState.activeChart?.id !== chartSnap.id) return;
+    if (b64 === null) return toast(isEn() ? "Cannot read file." : "文件读取失败。");
     bcState.lastUploadPayload = { filename: file.name, content_b64: b64 };
     $("bc-sheet-row").style.display = "none";
     $("bc-sheet-select").innerHTML = "";
@@ -612,8 +996,7 @@
   async function parseStoredUpload(sheetOverride = null, freshUpload = false) {
     if (!bcState.lastUploadPayload || !bcState.activeChart) return;
     const chartSnap = bcState.activeChart;
-    const loadRev = ++bcState.rev;
-    setExportsEnabled(false);
+    const loadRev = replaceDataset();
     try {
       const sheetName = freshUpload
         ? null
@@ -643,8 +1026,7 @@
     const raw = $("bc-paste-area").value || "";
     if (!raw.trim()) return toast("Please paste tabular data first.");
     const chartSnap = bcState.activeChart;
-    const loadRev = ++bcState.rev;
-    setExportsEnabled(false);
+    const loadRev = replaceDataset();
     try {
       const ds = await api("/api/charts/parse", {
         method: "POST",
@@ -706,8 +1088,7 @@
     const artifact = artifactOverride || $("bc-artifact-select").value;
     if (!jobId || !artifact) return toast(t("bc_no_job_artifacts"));
     const chartSnap = bcState.activeChart;
-    const loadRev = ++bcState.rev;
-    setExportsEnabled(false);
+    const loadRev = replaceDataset();
     try {
       const ds = await api("/api/charts/import-job", {
         method: "POST",
@@ -741,7 +1122,7 @@
   /* ---------------- EVENT BINDINGS ---------------- */
 
   function bindWorkbenchEvents() {
-    for (const fmt of ["png", "svg", "pdf", "zip"]) {
+    for (const fmt of ["png", "svg", "pdf", "zip", "table"]) {
       const link = $("bc-dl-" + fmt);
       let saving = false;
       link.addEventListener("click", async (event) => {
@@ -764,6 +1145,14 @@
     $("bc-btn-back").onclick = showGalleryScreen;
     $("bc-btn-render").onclick = renderCurrentChart;
     $("bc-btn-load-demo").onclick = loadDemoAndRender;
+    $("bc-join").onclick = () => joinAnchors(false);
+    $("bc-anchor-example").onclick = () => joinAnchors(true);
+    for (const id of ["bc-anchor-file", "bc-loci-file", "bc-anchor-format"]) {
+      $(id).addEventListener("change", replaceDataset);
+    }
+    $("bc-paste-area").addEventListener("input", replaceDataset);
+    $("bc-artifact-select").addEventListener("change", replaceDataset);
+    $("bc-job-select").addEventListener("change", replaceDataset);
     $("bc-btn-parse-paste").onclick = handlePasteParse;
     $("bc-btn-import-job").onclick = () => handleImportJobArtifact();
     $("bc-job-select").onchange = syncArtifactDropdown;
@@ -823,6 +1212,10 @@
       updateWorkbenchHeader();
       if (bcState.dataset) buildColumnMapper(bcState.activeChart, bcState.dataset, prevMap);
       buildChartOptionsForm(bcState.activeChart, prevOpts);
+      if (bcState.renderedRev === bcState.rev && bcState.lastRender) {
+        showStats(bcState.lastRender);
+        showInspector(bcState.lastRender);
+      }
     }
   }
 

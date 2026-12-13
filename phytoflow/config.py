@@ -10,6 +10,8 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
+from phytoflow import __version__
+
 
 def get_bundle_root() -> Path:
     """Return root directory for static assets/plugins (supports PyInstaller frozen mode)."""
@@ -29,6 +31,9 @@ def get_app_data_dir() -> Path:
         base = Path.home() / "Library" / "Application Support" / "PhytoFlow"
     else:
         base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "phytoflow"
+    # A preview must not edit stable jobs, profiles or logs on first launch.
+    if not override and __version__.startswith("0.6.0a"):
+        base = base.with_name(base.name + "-preview-0.6")
     base.mkdir(parents=True, exist_ok=True)
     return base
 

@@ -222,6 +222,21 @@ def exercise():
         if os.getenv('GITHUB_ACTIONS')=='true':
             import shutil
             shutil.copyfile(path, 'demo-chart.zip')
+        js("document.getElementById('bc-btn-back').click()")
+        js("document.querySelector('[data-chart-id=\"network_venn\"]').click()")
+        wait(lambda:js("!!document.getElementById('bc-dl-table').getAttribute('href')"),30)
+        table=directory/'network_venn_plot_data.tsv'
+        w.create_file_dialog=save_in_fixture
+        js("setTimeout(()=>document.getElementById('bc-dl-table').click(),100);true")
+        time.sleep(1.5)
+        wait(lambda:close_panel(table),15)
+        wait(lambda:table.is_file(),15)
+        w.create_file_dialog=original_dialog
+        import csv
+        with table.open(encoding='utf-8-sig', newline='') as stream:
+            rows=list(csv.DictReader(stream, delimiter='\t'))
+        assert len(rows)==154 and sum(row['set_count']=='3' for row in rows)==5
+        receipt['native_table']=True
         receipt['passed']=all(receipt.get(key) for key in ('pick_directory_selected','pick_file_selected'))
     except Exception as e:
         close_panel()

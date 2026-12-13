@@ -1,100 +1,10 @@
-"""Declarative ChartRegistry specifications, column roles, parameters, and SVG gallery thumbnails for all 24 BioCharts."""
-
+"""BioChart catalog and stable chart identifiers."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List
 
-
-@dataclass(frozen=True)
-class ColumnRole:
-    key: str
-    label_zh: str
-    label_en: str
-    kind: str  # "categorical" | "numeric" | "any" | "multi_numeric" | "multi_any"
-    required: bool = True
-    hints: Tuple[str, ...] = ()
-
-    def to_dict(self) -> Dict[str, object]:
-        return {
-            "key": self.key,
-            "label_zh": self.label_zh,
-            "label_en": self.label_en,
-            "kind": self.kind,
-            "required": self.required,
-            "hints": list(self.hints),
-        }
-
-
-from typing import Tuple  # noqa: E402
-
-
-@dataclass(frozen=True)
-class OptionSpec:
-    key: str
-    label_zh: str
-    label_en: str
-    input_type: str  # "select" | "number" | "checkbox" | "text"
-    default: object
-    choices: Tuple[Tuple[str, str], ...] = ()
-    min_val: Optional[float] = None
-    max_val: Optional[float] = None
-    step: Optional[float] = None
-
-    def to_dict(self) -> Dict[str, object]:
-        return {
-            "key": self.key,
-            "label_zh": self.label_zh,
-            "label_en": self.label_en,
-            "input_type": self.input_type,
-            "default": self.default,
-            "choices": [{"value": v, "label": lbl} for v, lbl in self.choices],
-            "min": self.min_val,
-            "max": self.max_val,
-            "step": self.step,
-        }
-
-
-@dataclass(frozen=True)
-class ChartSpec:
-    id: str
-    category: str  # "basic" | "advanced" | "omics"
-    subcategory_zh: str
-    subcategory_en: str
-    name_zh: str
-    name_en: str
-    desc_zh: str
-    desc_en: str
-    roles: Tuple[ColumnRole, ...]
-    options: Tuple[OptionSpec, ...] = ()
-    compatible_job_files: Tuple[str, ...] = ()
-    tags: Tuple[str, ...] = ()
-    thumbnail_svg: str = ""
-
-    def to_dict(self) -> Dict[str, object]:
-        return {
-            "id": self.id,
-            "category": self.category,
-            "subcategory_zh": self.subcategory_zh,
-            "subcategory_en": self.subcategory_en,
-            "name_zh": self.name_zh,
-            "name_en": self.name_en,
-            "desc_zh": self.desc_zh,
-            "desc_en": self.desc_en,
-            "roles": [r.to_dict() for r in self.roles],
-            "options": [o.to_dict() for o in self.options],
-            "compatible_job_files": list(self.compatible_job_files),
-            "tags": list(self.tags),
-            "thumbnail_svg": self.thumbnail_svg,
-        }
-
-
-def _svg_wrap(inner: str) -> str:
-    return (
-        '<svg viewBox="0 0 160 96" xmlns="http://www.w3.org/2000/svg" class="chart-thumb-svg">'
-        '<rect x="1" y="1" width="158" height="94" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>'
-        f"{inner}</svg>"
-    )
+from .schema import ChartSpec, ColumnRole, OptionSpec, _svg_wrap
+from .studio_catalog import STUDIO_SPECS
 
 
 THUMBNAILS: Dict[str, str] = {
@@ -801,5 +711,7 @@ CHART_SPECS: List[ChartSpec] = [
         thumbnail_svg=THUMBNAILS["gwas_qq"],
     ),
 ]
+
+CHART_SPECS.extend(STUDIO_SPECS)
 
 CHART_SPEC_MAP: Dict[str, ChartSpec] = {spec.id: spec for spec in CHART_SPECS}

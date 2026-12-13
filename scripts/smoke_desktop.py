@@ -15,6 +15,7 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from phytoflow import __version__
+from phytoflow.charts.replay_files import SOURCES
 
 
 def verify_notices(resources):
@@ -55,6 +56,10 @@ def main():
         resources = dist / "PhytoFlow.app/Contents/Resources"
         exe = resources.parent / "MacOS/PhytoFlow"
     verify_notices(resources)
+    for path in SOURCES:
+        if (resources / "chart_sources" / path).read_bytes() != (ROOT / path).read_bytes():
+            raise ValueError(f"Package chart runtime differs for {path}")
+    print("Verified chart replay sources:", len(SOURCES), flush=True)
     for path in ("LICENSE", "THIRD_PARTY_LICENSES.md", "phytoflow/core/worker_contract.py","frontend/index.html",
                  "frontend/styles.css", "frontend/app.js", "frontend/biocharts.js", "frontend/botanical.svg",
                  "plugins/plant-rnaseq/scripts/run_deseq2_enrich.R",
