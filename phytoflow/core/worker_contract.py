@@ -13,6 +13,22 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 
+def mafft_command(binary, threads, source):
+    """Keep iterative refinement serial. Other stages can use the requested workers."""
+    n = max(1, int(threads))
+    flags = ["--threadit", "0"] if n > 1 else []
+    return [str(binary), "--auto", "--thread", str(n), *flags, str(source)]
+
+
+def alignment_record(source, aligned, command):
+    """Record input order and exact alignment independently of the final tree."""
+    return {
+        "flags": command[1:-1],
+        "proteins_sha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(),
+        "alignment_sha256": hashlib.sha256(Path(aligned).read_bytes()).hexdigest(),
+    }
+
+
 def result_hashes(directory):
     """Hash the original files before the desktop adds plots and derived reports."""
     sums = {}

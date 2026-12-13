@@ -1,0 +1,29 @@
+{
+  "platform": "Windows-10-10.0.19045-SP0",
+  "arch": "AMD64",
+  "version": "0.5.2",
+  "frozen": true,
+  "pywebview": "6.2.1",
+  "native": "edgechromium",
+  "storage": "available",
+  "window": [
+    1360,
+    860
+  ],
+  "pick_file_cancelled": true,
+  "pick_directory_cancelled": true,
+  "rnaseq": true,
+  "genefamily": true,
+  "pick_directory_selected": true,
+  "pick_file_selected": true,
+  "chart_preview": true,
+  "save_cancelled": true,
+  "save_dialog": true,
+  "chart_files": true,
+  "native_download": true,
+  "passed": true,
+  "revision": "6a9f016",
+  "replay": true,
+  "same_pixels": true,
+  "archive_sha256": "1c02c3483f37db0ae60f31a3c6fa8fe5cc0710b3434b3210bce18c9a9d6f5d8e"
+}

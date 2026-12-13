@@ -133,7 +133,10 @@ const I18N = {
     bc_height: "高 (in)",
     bc_fontsize: "字号 (pt)",
     bc_canvas_ready: "图形预览",
-    bc_dl_repro: "复现脚本包",
+    bc_dl_repro: "复现包（含数据）",
+    bc_saved: "文件已保存",
+    bc_save_failed: "保存失败，请检查目标目录或重新绘图。",
+    bc_repro_hint: "含绘图输入表、配置及代码，分享前请核对数据。解压后按 README.txt 重绘。",
     bc_canvas_empty: "正在准备预览画布...",
     bc_open_tool: "打开",
     bc_select_all_num: "全选数值列",
@@ -370,7 +373,10 @@ const I18N = {
     bc_height: "Height (in)",
     bc_fontsize: "Font (pt)",
     bc_canvas_ready: "Preview",
-    bc_dl_repro: "Repro ZIP",
+    bc_dl_repro: "ZIP with data",
+    bc_saved: "File saved",
+    bc_save_failed: "Save failed. Check the destination or render again.",
+    bc_repro_hint: "Includes the plotting table, recipe and code. Check before sharing. See README.txt for replay.",
     bc_canvas_empty: "Preparing live publication canvas...",
     bc_open_tool: "Open",
     bc_select_all_num: "Select Numeric",
@@ -485,10 +491,20 @@ const I18N = {
   },
 };
 
+// WebKitGTK can disable storage entirely for private WebViews. Preferences are optional.
+const preferences = {
+  get(key) {
+    try { return window.localStorage?.getItem(key); } catch { return null; }
+  },
+  set(key, value) {
+    try { window.localStorage?.setItem(key, value); } catch { /* Keep in-memory state. */ }
+  }
+};
+
 const state = {
-  lang: localStorage.getItem("phytoflow_lang") || "zh",
-  theme: localStorage.getItem("phytoflow_theme") || "light",
-  railCollapsed: localStorage.getItem("phytoflow_rail") === "1",
+  lang: preferences.get("phytoflow_lang") || "zh",
+  theme: preferences.get("phytoflow_theme") || "light",
+  railCollapsed: preferences.get("phytoflow_rail") === "1",
   profiles: [],
   jobs: [],
   selectedJobId: null,
@@ -561,7 +577,7 @@ async function api(url, opts = {}) {
 function applyTheme(theme) {
   state.theme = theme === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", state.theme);
-  localStorage.setItem("phytoflow_theme", state.theme);
+  preferences.set("phytoflow_theme", state.theme);
   $("icon-sun").style.display = state.theme === "dark" ? "block" : "none";
   $("icon-moon").style.display = state.theme === "dark" ? "none" : "block";
 }
@@ -570,13 +586,13 @@ function applyRail(collapsed) {
   state.railCollapsed = Boolean(collapsed);
   $("btn-toggle-rail").setAttribute("aria-expanded", String(!state.railCollapsed));
   $("app-shell").classList.toggle("sidebar-collapsed", state.railCollapsed);
-  localStorage.setItem("phytoflow_rail", state.railCollapsed ? "1" : "0");
+  preferences.set("phytoflow_rail", state.railCollapsed ? "1" : "0");
 }
 
 function applyLang(lang) {
   state.lang = lang === "en" ? "en" : "zh";
   document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
-  localStorage.setItem("phytoflow_lang", state.lang);
+  preferences.set("phytoflow_lang", state.lang);
 
   document.querySelectorAll(".lang-opt").forEach((b) => {
     b.classList.toggle("active", b.dataset.lang === state.lang);

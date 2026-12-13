@@ -1,0 +1,87 @@
+name: Native desktop acceptance
+on:
+  push:
+    branches: [codex/validation-052]
+    paths: ['scripts/check_native.py', '.github/workflows/native-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os != 'Linux'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install WebKitGTK and use its native Python bindings
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth
+          /usr/bin/python3 -m venv --system-site-packages .native
+          echo "$PWD/.native/bin" >> "$GITHUB_PATH"
+      - name: Install application
+        run: python -m pip install -r requirements.txt pywebview==6.2.1 pyinstaller
+      - name: Freeze a diagnostic edition with the normal app and native test entrypoint
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          data=Path('phytoflow.spec').read_text(encoding='utf-8')
+          assert data.count('["phytoflow/main.py"]')==1
+          Path('diagnostic.spec').write_text(data.replace('["phytoflow/main.py"]','["scripts/check_native.py"]').replace('console=False','console=True'),encoding='utf-8')
+          PY
+          python -m PyInstaller --noconfirm diagnostic.spec
+      - name: Native WebView and file/folder dialog checks
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- ./dist/PhytoFlow/PhytoFlow
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            ./dist/PhytoFlow.app/Contents/MacOS/PhytoFlow
+          else
+            ./dist/PhytoFlow/PhytoFlow.exe
+          fi
+          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files']"
+      - name: Reproduce the packaged demo outside the checkout
+        if: always() && hashFiles('demo-chart.zip') != ''
+        shell: bash
+        run: |
+          python -I - <<'PY'
+          import importlib.util, json, subprocess, sys, tempfile, zipfile
+          from pathlib import Path
+          from PIL import Image
+          assert not importlib.util.find_spec('phytoflow')
+          with tempfile.TemporaryDirectory() as t:
+              p=Path(t)/'重绘 example'
+              with zipfile.ZipFile('demo-chart.zip') as z:
+                  z.extractall(p)
+              subprocess.run([sys.executable, '-I', str(p/'reproduce_chart.py')], cwd=t, check=True)
+              for name in ('recipe.json','input_data.tsv'):
+                  assert (p/name).read_bytes()==(p/'reproduced'/name).read_bytes()
+              with Image.open(p/'volcano_plot.png') as a, Image.open(p/'reproduced/volcano_plot.png') as b:
+                  identical=a.size==b.size and a.convert('RGBA').tobytes()==b.convert('RGBA').tobytes()
+              file=Path('native-results.json')
+              result=json.loads(file.read_text())
+              result.update(replay=True, same_pixels=identical)
+              file.write_text(json.dumps(result,indent=2)+'\n')
+              assert identical
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-${{ matrix.os }}
+          path: native-results.json
+          if-no-files-found: warn

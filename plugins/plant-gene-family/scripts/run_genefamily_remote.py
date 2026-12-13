@@ -674,12 +674,12 @@ def main() -> None:
         # Step 4: MAFFT MSA + FastTree/IQ-TREE phylogeny (strictly no silent iqtree->FastTree switch!)
         state.set_step("phylo", "running", 54, f"Running MAFFT MSA + {tree_method} phylogeny ({threads} threads)")
         msa_fa = work_dir / "family_mafft.fa"
-        mafft_cmd = ["mafft", "--auto", "--thread", str(threads), str(fam_prot_fa)]
+        mafft_cmd = contract.mafft_command("mafft", threads, fam_prot_fa)
         commands.append(" ".join(mafft_cmd) + f" > {msa_fa}")
         mp = subprocess.run(mafft_cmd, env=env, capture_output=True, text=True)
         if mp.returncode != 0:
             raise RuntimeError(f"MAFFT failed: {mp.stderr[-400:]}")
-        msa_fa.write_text(mp.stdout, encoding="utf-8")
+        msa_fa.write_text(mp.stdout, encoding="utf-8", newline="\n")
         aligned_prots = read_fasta(msa_fa)
 
         if tree_method == "iqtree":
@@ -871,6 +871,7 @@ def main() -> None:
                 "promoter_bp": promoter_bp,
                 "tree_method": tree_method,
                 "offline_cis_scan": offline_cis_scan,
+                "alignment": contract.alignment_record(fam_prot_fa, msa_fa, mafft_cmd),
                 "threads": threads,
             },
             "commands": commands,

@@ -1,0 +1,98 @@
+{
+  "run": 48991525998,
+  "revision": "31ed9c8",
+  "devices": {
+    "native-windows-latest": {
+      "platform": "Windows-10-10.0.26100-SP0",
+      "arch": "AMD64",
+      "version": "0.5.2",
+      "frozen": true,
+      "pywebview": "6.2.1",
+      "native": "edgechromium",
+      "storage": "available",
+      "window": [
+        1044,
+        788
+      ],
+      "pick_file_cancelled": true,
+      "pick_directory_cancelled": true,
+      "rnaseq": true,
+      "genefamily": true,
+      "chart_files": true,
+      "pick_directory_selected": true,
+      "pick_file_selected": true,
+      "passed": true,
+      "replay": true,
+      "same_pixels": true
+    },
+    "native-macos-15-intel": {
+      "platform": "macOS-15.8.3-x86_64-i386-64bit",
+      "arch": "x86_64",
+      "version": "0.5.2",
+      "frozen": true,
+      "pywebview": "6.2.1",
+      "native": "wkwebview",
+      "storage": "available",
+      "window": [
+        1360.0,
+        860.0
+      ],
+      "pick_file_cancelled": true,
+      "pick_directory_cancelled": true,
+      "rnaseq": true,
+      "genefamily": true,
+      "chart_files": true,
+      "pick_directory_selected": true,
+      "pick_file_selected": true,
+      "passed": true,
+      "replay": true,
+      "same_pixels": true
+    },
+    "native-ubuntu-24.04": {
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "arch": "x86_64",
+      "version": "0.5.2",
+      "frozen": true,
+      "pywebview": "6.2.1",
+      "native": "gtkwebkit2",
+      "storage": "absent",
+      "window": [
+        1360,
+        860
+      ],
+      "pick_file_cancelled": true,
+      "pick_directory_cancelled": true,
+      "rnaseq": true,
+      "genefamily": true,
+      "chart_files": true,
+      "pick_directory_selected": true,
+      "pick_file_selected": true,
+      "passed": true,
+      "replay": true,
+      "same_pixels": true
+    },
+    "native-macos-latest": {
+      "platform": "macOS-26.7.3-arm64-arm-64bit",
+      "arch": "arm64",
+      "version": "0.5.2",
+      "frozen": true,
+      "pywebview": "6.2.1",
+      "native": "wkwebview",
+      "storage": "available",
+      "window": [
+        1060.0,
+        700.0
+      ],
+      "pick_file_cancelled": true,
+      "pick_directory_cancelled": true,
+      "rnaseq": true,
+      "genefamily": true,
+      "chart_files": true,
+      "pick_directory_selected": true,
+      "pick_file_selected": true,
+      "passed": true,
+      "replay": true,
+      "same_pixels": true
+    }
+  }
+}

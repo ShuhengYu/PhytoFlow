@@ -1,10 +1,30 @@
 # -*- mode: python ; coding: utf-8 -*-
 """Cross-platform PyInstaller build spec for PhytoFlow (Windows / macOS / Linux)."""
 
+import os
 import sys
+from pathlib import Path
 from PyInstaller.utils.hooks import collect_submodules
 
+sys.path.insert(0, SPECPATH)
+from phytoflow.charts.replay_files import SOURCES
+
 block_cipher = None
+
+# A locally staged GTK stack can be visible to gi during analysis, but frozen
+# programs replace GI_TYPELIB_PATH. Preserve the explicitly staged bindings.
+staged_gi = []
+if sys.platform.startswith("linux"):
+    for folder in filter(None, os.environ.get("GI_TYPELIB_PATH", "").split(os.pathsep)):
+        for version, soup in (("4.1", "3.0"), ("4.0", "2.4")):
+            bindings = [Path(folder) / f"{name}-{v}.typelib" for name, v in (
+                ("WebKit2", version), ("JavaScriptCore", version), ("Soup", soup)
+            )]
+            if all(p.is_file() for p in bindings):
+                staged_gi = [(str(p), "gi_typelibs") for p in bindings]
+                break
+        if staged_gi:
+            break
 
 hiddenimports = (
     collect_submodules("uvicorn")
@@ -24,11 +44,13 @@ a = Analysis(
     pathex=["."],
     binaries=[],
     datas=[
+        *staged_gi,
         ("frontend", "frontend"),
         ("plugins", "plugins"),
         ("phytoflow/core/worker_contract.py", "phytoflow/core"),
         ("LICENSE", "."),
         ("THIRD_PARTY_LICENSES.md", "."),
+        *((src, str(Path("chart_sources") / Path(src).parent)) for src in SOURCES),
     ],
     hiddenimports=hiddenimports,
     hookspath=[],

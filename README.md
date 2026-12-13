@@ -4,11 +4,11 @@ PhytoFlow is a Python desktop workbench for plant RNA sequencing, protein famili
 
 ## Desktop downloads
 
-Choose the archive for your processor on the [v0.5.2 release page](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2). Check its SHA-256 against the attached `SHA256SUMS.txt` before extracting. The refreshed packages were built from [81f9b8e](https://github.com/ShuhengYu/PhytoFlow/tree/81f9b8ee3b6dc933838c7287a08cf75a7dd469b9). The original tag predates that refresh.
+Choose the archive for your processor on the [v0.5.2 release page](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2). Check its SHA-256 against the attached `SHA256SUMS.txt` before extracting. The refreshed packages were built from [81f9b8e](https://github.com/ShuhengYu/PhytoFlow/tree/81f9b8ee3b6dc933838c7287a08cf75a7dd469b9). The original [v0.5.2 tag](https://github.com/ShuhengYu/PhytoFlow/tree/780d250d00661a6468dee3fe374465f293ad5000) predates that refresh. To rebuild the distributed version, use the linked build commit. The automatic GitHub source archives on the release page follow the original tag.
 
 Windows and Linux archives contain a PhytoFlow directory. For Linux without a supported WebView backend, use `./PhytoFlow/PhytoFlow --web` with the system browser. The desktop builds have no publisher signature.
 
-The manuscript and its numerical snapshot refer to v0.5.1. The v0.5.2 desktop update retains those analysis methods. The private count-level review archive is distributed separately.
+The archived manuscript uses v0.5.1 for the primary analysis and v0.5.2 for follow-up checks. The manuscript files in this repository are historical validation records. The count-level review archive is distributed separately.
 
 ### First launch on macOS · Mac 首次打开
 
@@ -87,6 +87,24 @@ The figure script reads [validation.json](docs/review_v0.5.1/validation.json) an
 After building the desktop folder, run `python scripts/smoke_desktop.py dist --ui` from the checkout. The optional UI test needs Node.js, Playwright and a Chromium browser on the development machine. Set `PHYTOFLOW_BROWSER=chrome` to use an installed Chrome. End users do not need Node.js or Playwright.
 
 The check launches the packaged service with a temporary data directory and tests both demo workflows, all 24 chart previews, filtering, zoom, export state and responsive layouts in Chinese and English. It uses a browser and leaves verification of the native window and platform file dialogs to a separate desktop test.
+
+The [follow-up validation](docs/review_v0.5.2/VALIDATION_zh.md) distinguishes native UI
+checks, saved-file checks and plant reprocessing from the results of the original release.
+See the [comparison guide](scripts/compare/README.md) for the experiments behind Tables S7–S10.
+
+## Replay a BioChart export from the refreshed v0.5.2 packages
+
+Each newly exported chart ZIP includes the plotting table, settings, rendering modules,
+license, pinned direct Python requirements and a bilingual README. Review the table and
+recipe before sharing. In a compatible fresh Python environment, extract the whole ZIP,
+install its requirements and run `python reproduce_chart.py`. Rendering is offline once
+the dependencies are installed. The desktop executable and a source checkout are not needed.
+Older ZIPs do not acquire the new runtime automatically. Re-export them with the updated build.
+
+The script verifies the exact bytes and shape of the normalized table. Preserve line endings
+when moving it between operating systems. Review `import_warnings` in `recipe.json` for limits
+that applied during import. The table in the ZIP contains all retained rows, including rows
+that may be hidden in a plot. The new files are written to `reproduced/` beside the launcher.
 
 ## License
 

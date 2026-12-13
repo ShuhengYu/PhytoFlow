@@ -1,0 +1,198 @@
+[
+  {
+    "key": "4cf09a",
+    "genes": 108190,
+    "libraries": [
+      {
+        "run": "SRR13197314",
+        "sample": "T0-1",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197313",
+        "sample": "T0-2",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197304",
+        "sample": "T0-3",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197300",
+        "sample": "T24-1",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197299",
+        "sample": "T24-2",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197298",
+        "sample": "T24-3",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      }
+    ],
+    "read_set_sha256": "51499487ca1711e842884b47e8d1ca98dedf91a630c4dc635807a9c4a0f731c5"
+  },
+  {
+    "key": "4bd7d6",
+    "genes": 108190,
+    "libraries": [
+      {
+        "run": "SRR13197314",
+        "sample": "T0-1",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197313",
+        "sample": "T0-2",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197304",
+        "sample": "T0-3",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197300",
+        "sample": "T24-1",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197299",
+        "sample": "T24-2",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "SRR13197298",
+        "sample": "T24-3",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      }
+    ],
+    "read_set_sha256": "51499487ca1711e842884b47e8d1ca98dedf91a630c4dc635807a9c4a0f731c5"
+  },
+  {
+    "key": "7c7a66",
+    "genes": 47526,
+    "libraries": [
+      {
+        "run": "DRR420813",
+        "sample": "BL3F3_CC_1",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420814",
+        "sample": "BL3F3_CC_2",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420815",
+        "sample": "BL3F3_CC_3",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420816",
+        "sample": "BL3F3_KK_1",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420817",
+        "sample": "BL3F3_KK_2",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420818",
+        "sample": "BL3F3_KK_3",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      }
+    ],
+    "read_set_sha256": "9433fcc9036f2647b16b4faa2122abb17d2a7df01bc0b30cda9229ae65a31811"
+  },
+  {
+    "key": "c7b73b",
+    "genes": 47526,
+    "libraries": [
+      {
+        "run": "DRR420813",
+        "sample": "BL3F3_CC_1",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420814",
+        "sample": "BL3F3_CC_2",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420815",
+        "sample": "BL3F3_CC_3",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420816",
+        "sample": "BL3F3_KK_1",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420817",
+        "sample": "BL3F3_KK_2",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      },
+      {
+        "run": "DRR420818",
+        "sample": "BL3F3_KK_3",
+        "changed": 0,
+        "max_abs": 0.0,
+        "sum_abs": 0.0
+      }
+    ],
+    "read_set_sha256": "9433fcc9036f2647b16b4faa2122abb17d2a7df01bc0b30cda9229ae65a31811"
+  }
+]

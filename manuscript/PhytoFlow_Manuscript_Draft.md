@@ -14,7 +14,7 @@ Plant researchers often use different programs for transcript quantification, ge
 
 ### Results
 
-We developed PhytoFlow, a desktop application that links gene-level differential expression to protein family candidates and records how transcript boundaries were obtained. We evaluated version 0.5.1 using two paired-end Brassica datasets and a published Arabidopsis count matrix. In Brassica napus, 13,482 genes met the differential expression criteria with both Salmon and HISAT2 plus featureCounts. The Jaccard index was 0.7133 in B. napus and 0.4033 in B. rapa. In B. rapa, DESeq2 and edgeR effect sizes were highly correlated on the same Salmon input, yet only 116 genes met both sets of criteria. In Arabidopsis, restricting the enrichment background to genes with valid statistics reduced the number of significant Gene Ontology terms from 615 to 117. Of 291 B. napus WRKY candidates, 186 had inferred exon boundaries incorporating untranslated regions and 105 had coding sequence evidence alone.
+We developed PhytoFlow, a desktop application that links gene-level differential expression to protein family candidates and records how transcript boundaries were obtained. We used version 0.5.1 for the primary analyses of two paired-end Brassica datasets and a published Arabidopsis count matrix. We used version 0.5.2 for follow-up comparisons and reprocessing. In Brassica napus, 13,482 genes met the differential expression criteria with both Salmon and HISAT2 plus featureCounts. The Jaccard index was 0.7133 in B. napus and 0.4033 in B. rapa. In B. rapa, DESeq2 and edgeR effect sizes were highly correlated on the same Salmon input, yet only 116 genes met both sets of criteria. In Arabidopsis, restricting the enrichment background to genes with valid statistics reduced the number of significant Gene Ontology terms from 615 to 117. Of 291 B. napus WRKY candidates, 186 had inferred exon boundaries incorporating untranslated regions and 105 had coding sequence evidence alone.
 
 ### Conclusions
 
@@ -142,6 +142,22 @@ We compared protein properties against Biopython [4] for 186 Arabidopsis candida
 
 Two four-thread MAFFT runs with the same 72 ungapped WRKY proteins produced alignments of 2,772 and 2,793 columns. The resulting 51 and 50 candidate pairs shared 44 pairs. Median reportable Ka/Ks values were 0.3174 and 0.3026, respectively. On 127 fixed codon alignments, both printed substitution counts agreed with KaKs_Calculator to within 0.001 for every pair and within 0.0001 for 65 pairs. The maximum absolute difference was 0.0003. This check holds pairing and alignment fixed.
 
+### Comparison with TBtools-II and gffread
+
+We used the same archived inputs to compare PhytoFlow 0.5.2 with two TBtools-II [2] Java components (Table S7). Across the five contrasts in Table 2, the two programs agreed on all 15 exclusive and shared region counts. For the four families in Table 3, TBtools-II selected 627 member records from each of the count and differential expression tables in aggregate. The selected rows matched the source values. An external summary of these rows agreed with the linked PhytoFlow reports on matching, zero profiles, unavailable tests and both directions of change. Increasing the absolute log2 fold change cutoff from 1 to 2 reduced the B. napus WRKY calls from 73 to 41. Restoring the cutoff recovered both the original totals and identical PNG exports for all four families.
+
+The comparison identifies where the workflow integrates separate operations. The TBtools-II adapter selected rows from each table and a separate script classified their test status. The PhytoFlow report took the family, matrix and fitted statistics together and returned these counts with the heatmap. We evaluated these components only. Neither interaction time nor the full range of functions in the TBtools-II interface was assessed.
+
+We also compared transcript identifiers, contigs, strands and ordered exon intervals with gffread 0.12.7 [27] (Table S8). Both tools agreed on all 83,470 B. rapa transcripts. Under standard GTF conversion, the B. napus output from gffread contained exon rows for 59,458 transcripts and CDS rows without exon rows for the other 48,732. All 108,190 interval sets agreed when we used the gffread option to force exon output. A downstream reader restricted to exon rows would therefore depend on the conversion settings. PhytoFlow records which intervals rely on CDS alone.
+
+### Repeating the alignment under controlled thread settings
+
+We repeated MAFFT 7.526 three times per setting with the same 72 Arabidopsis WRKY proteins in identical order. All three default four-thread alignments differed. Each of the other settings, one thread and four threads with serial iterative refinement, gave a single alignment across its three runs. The two stable settings produced different alignments (Table S9). The results are consistent with the documented sensitivity of parallel refinement [28]. They do not identify a preferred biological alignment or establish the sole cause of the historical difference.
+
+### Reprocessing both crops from the original reads
+
+We reprocessed 151,287,625 read pairs across 12 libraries using the version 0.5.2 worker on the same Linux host. Each crop went through both quantification routes from FASTQ in new working directories. All four count matrices and all six differential expression tables matched their version 0.5.1 refits byte for byte (Table S10). The differences between routes in Table 2 therefore persisted after rebuilding the inputs to each fit.
+
 ## Discussion
 
 The main practical finding was the gap between effect correlation and agreement on a thresholded list. In B. rapa, changing how Salmon quantities entered the model had a larger effect on the number of edgeR calls than switching the alignment route under DESeq2. Both the count definition and the model should therefore accompany a reported DEG total. The two engines also handle low counts differently. Our common test set conditions the correlation on the availability of adjusted P values and excludes some low-information genes.
@@ -152,7 +168,7 @@ The current workflow supports a single two-group contrast. A more complex design
 
 ## Availability and reproducibility
 
-PhytoFlow 0.5.1 uses Python 3.10 or later and is distributed under the MIT license. External programs and data retain their respective terms. The project repository is https://github.com/ShuhengYu/PhytoFlow. Source access and the count-level review package must be arranged with the authors while the repository is private.
+PhytoFlow 0.5.1 and 0.5.2 use Python 3.10 or later and are distributed under the MIT license. External programs and data retain their respective terms. The project repository is https://github.com/ShuhengYu/PhytoFlow. Source access and the count-level review package must be arranged with the authors while the repository is private.
 
 The supplementary tables identify the public RNA accessions and reference versions. The source tree includes the numerical snapshot, input digests, scripts for regenerating the tables and figures and an exporter for the Word and LaTeX documents. The review package starts from gene counts. It does not reproduce mapping or protein family discovery from raw sequence data.
 
@@ -213,3 +229,7 @@ Shuheng Yu developed the software, conducted the analyses and prepared the manus
 25. Nishikawa M, Tamiru-Oli M, Hara M, et al. (2023). Non-vernalization requirement for flowering in Brassica rapa conferred by a dominant allele of FLOWERING LOCUS T. Theoretical and Applied Genetics 136, 132. doi 10.1007/s00122-023-04378-y.
 
 26. Anielska-Mazur A, Rachowka J, Polkowska-Kowalczyk L, et al. (2026). SnRK2.4 and SnRK2.10 redundantly control developmental leaf senescence by sustaining ABA production and signaling. Plant Physiology 201, kiag502. doi 10.1093/plphys/kiag502.
+
+27. Pertea G, Pertea M (2020). GFF Utilities: GffRead and GffCompare. F1000Research 9, 304. doi 10.12688/f1000research.23297.2.
+
+28. MAFFT. Multithreading in MAFFT. https://mafft.cbrc.jp/alignment/software/multithreading.html. Accessed 12 December 2026.

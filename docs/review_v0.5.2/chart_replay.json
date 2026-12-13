@@ -1,0 +1,202 @@
+{
+  "packages": [
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+    "pandas==3.1.2",
+    "matplotlib==3.11.2"
+  ],
+  "checks": {
+    "grouped_bar": {
+      "same_pixels": true,
+      "dimensions": [
+        898,
+        612
+      ],
+      "pixel_sha256": "f33513a093eb482b7d4dc3f58d7f1c2315b1fb1d2c3085d8b8990409cb8ce713"
+    },
+    "stacked_bar": {
+      "same_pixels": true,
+      "dimensions": [
+        898,
+        608
+      ],
+      "pixel_sha256": "5d8028d10f2af37ea775ffc45a9c4e70883766466e44962c5e664f56d0d3fd67"
+    },
+    "pie_donut": {
+      "same_pixels": true,
+      "dimensions": [
+        886,
+        612
+      ],
+      "pixel_sha256": "0f681363af0c8262d0fea1240c35e7ae5fb13288e0f5d4f6da12c9a770003300"
+    },
+    "radar_chart": {
+      "same_pixels": true,
+      "dimensions": [
+        747,
+        569
+      ],
+      "pixel_sha256": "57532361eb3aa530725379fe427a327a59f2737477af455122cac278659c234b"
+    },
+    "hist_kde": {
+      "same_pixels": true,
+      "dimensions": [
+        901,
+        611
+      ],
+      "pixel_sha256": "3e922deeae5cc6d4f58b9a1744b21ae8377ea7d87e4b34c86527de249f5311fe"
+    },
+    "box_jitter": {
+      "same_pixels": true,
+      "dimensions": [
+        900,
+        610
+      ],
+      "pixel_sha256": "afae51d5c41b7422885060908d7381745b4e931dc740a32ad396d201d502805a"
+    },
+    "violin_box": {
+      "same_pixels": true,
+      "dimensions": [
+        900,
+        610
+      ],
+      "pixel_sha256": "cfe310e3eb1c7e7675473943292979219eff4adac06b89d501eed92b55102996"
+    },
+    "raincloud": {
+      "same_pixels": true,
+      "dimensions": [
+        898,
+        612
+      ],
+      "pixel_sha256": "982d76bb16922644ef2f922382b789e5a3d5a068065c19c56a89dc90a6c6cb81"
+    },
+    "scatter_reg": {
+      "same_pixels": true,
+      "dimensions": [
+        901,
+        612
+      ],
+      "pixel_sha256": "91acbaddd6a4393a61b2293b6b17a981361c7163066d7bbe11e3747f1e59c9d1"
+    },
+    "line_area": {
+      "same_pixels": true,
+      "dimensions": [
+        897,
+        611
+      ],
+      "pixel_sha256": "8f0e7bcd578c63cccdcbbf3cf4263594bc69d3505f8e1e77c9160fcc3cb3d585"
+    },
+    "pca_score": {
+      "same_pixels": true,
+      "dimensions": [
+        890,
+        611
+      ],
+      "pixel_sha256": "762f6d92e5752f762a929f8e245f72bd575b620cfb05e701598bced77d70ba69"
+    },
+    "pcoa_plot": {
+      "same_pixels": true,
+      "dimensions": [
+        891,
+        611
+      ],
+      "pixel_sha256": "6dcfd621e7f45e8132e08b1f9b78a3b23e4f8933110ba02525821ae4fbe41582"
+    },
+    "corr_heatmap": {
+      "same_pixels": true,
+      "dimensions": [
+        719,
+        611
+      ],
+      "pixel_sha256": "0a9beb2c3d7f255c4e49ed0599bf9598bdc1739cc9602191322e80b564a710ee"
+    },
+    "cluster_heatmap": {
+      "same_pixels": true,
+      "dimensions": [
+        874,
+        597
+      ],
+      "pixel_sha256": "f494ebda26c06b76916c8f8308b48664ec9c6a18eb91ebd23baf8a02df57bb99"
+    },
+    "venn_petal": {
+      "same_pixels": true,
+      "dimensions": [
+        733,
+        612
+      ],
+      "pixel_sha256": "4038a9c8a35d1e92dc372ea58917acf47d29d177cf86c23e9747af25307af2ce"
+    },
+    "upset_plot": {
+      "same_pixels": true,
+      "dimensions": [
+        904,
+        617
+      ],
+      "pixel_sha256": "fcf341f9cde221b61ec7ea9c8bfcc690192496415a4aa5f9741a57d15d450ff2"
+    },
+    "sankey_alluvial": {
+      "same_pixels": true,
+      "dimensions": [
+        872,
+        612
+      ],
+      "pixel_sha256": "b8c7cb42e43f7be2d8fb5f6e299629439fd4e8685fde6351be6c2f68933a0bc6"
+    },
+    "volcano_plot": {
+      "same_pixels": true,
+      "dimensions": [
+        899,
+        611
+      ],
+      "pixel_sha256": "3ef0a67815f0718244aafd433c42a998b68df99c6b33b6e74b64e7af5cbe3dc9"
+    },
+    "ma_plot": {
+      "same_pixels": true,
+      "dimensions": [
+        896,
+        611
+      ],
+      "pixel_sha256": "ec78745710ecd09b7b112de80feaee985d419b7f798446dee30ed08d06af6f00"
+    },
+    "enrich_bubble": {
+      "same_pixels": true,
+      "dimensions": [
+        892,
+        645
+      ],
+      "pixel_sha256": "7e42e037521cebbafbbd502f9220470bcac381f6bd7d3bd6a30b6b851b0f8092"
+    },
+    "chrom_map": {
+      "same_pixels": true,
+      "dimensions": [
+        900,
+        612
+      ],
+      "pixel_sha256": "34c939780cd48e03f03fd43f84caf5c2b7060e119261d73a0b0fd363f31baf6e"
+    },
+    "gene_structure_track": {
+      "same_pixels": true,
+      "dimensions": [
+        899,
+        491
+      ],
+      "pixel_sha256": "290d98592085ed2b969faaf52b18a5a472a7a60b8b9b3a4fd7629ed6ecc12701"
+    },
+    "gwas_manhattan": {
+      "same_pixels": true,
+      "dimensions": [
+        900,
+        610
+      ],
+      "pixel_sha256": "ad8fc37c43d0160aa1a1ff99e9755433baa64fd260d7ec78b7302a811d9ea6e4"
+    },
+    "gwas_qq": {
+      "same_pixels": true,
+      "dimensions": [
+        900,
+        611
+      ],
+      "pixel_sha256": "9368d1017975c9044514e7189868f3c5d98c5eeeb117f4aa4bf2d7943911b07f"
+    }
+  }
+}

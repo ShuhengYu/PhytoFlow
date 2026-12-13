@@ -1,0 +1,20 @@
+{
+  "key": "4bd7d6",
+  "resume": false,
+  "threads": 8,
+  "fq_checked": 12,
+  "same_inputs": true,
+  "counts_sha256": "131db8b7fa5301eca834988d52157713102df5f7266d7e54a06dbb4f0f255971",
+  "same_counts": true,
+  "elapsed_seconds": 5616.8,
+  "deseq2": {
+    "key": "4bd7d6",
+    "old": 16893,
+    "new": 16893,
+    "lost": 0,
+    "gained": 0,
+    "reversed": 0,
+    "same_table": true,
+    "sha256": "f5c18122e88d57417817553c0fe246af44a5c738cc1c2315948c415e4506dbf0"
+  }
+}

@@ -1,0 +1,253 @@
+"""Exercise the real pywebview UI. Does not accept a browser fallback as a native pass."""
+import ctypes
+import faulthandler
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import platform
+import sys
+import tempfile
+import threading
+import time
+import traceback
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from phytoflow import main, __version__
+import webview
+
+receipt = {"platform":platform.platform(),"arch":platform.machine(),"version":__version__,
+           "frozen":bool(getattr(sys,'frozen',False)),
+           "pywebview":importlib.metadata.version("pywebview")}
+record = Path('native-results.json').resolve()
+
+
+def save():
+    record.write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf8')
+    print(ascii(receipt), flush=True)
+
+
+def close_panel(target=None):
+    # Only handle a panel belonging to this process.
+    if sys.platform == "win32":
+        from ctypes import wintypes as wt
+        user = ctypes.windll.user32
+        found = []
+        @ctypes.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
+        def visit(hwnd, _):
+            pid = wt.DWORD()
+            user.GetWindowThreadProcessId(wt.HWND(hwnd), ctypes.byref(pid))
+            if pid.value == os.getpid() and user.IsWindowVisible(wt.HWND(hwnd)):
+                name = ctypes.create_unicode_buffer(256)
+                user.GetClassNameW(wt.HWND(hwnd), name, 256)
+                if name.value == '#32770':
+                    if target is None:
+                        user.PostMessageW(wt.HWND(hwnd), 0x10, 0, 0)
+                    elif target.is_dir() or not target.exists():
+                        # The dialog was opened at the fixture folder with a default save name.
+                        user.PostMessageW(wt.HWND(hwnd),0x111,1,0)
+                    else:
+                        edits=[]
+                        @ctypes.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
+                        def child(handle, _):
+                            klass=ctypes.create_unicode_buffer(80)
+                            user.GetClassNameW(wt.HWND(handle),klass,80)
+                            if klass.value=='Edit' and user.IsWindowVisible(wt.HWND(handle)):
+                                edits.append(handle)
+                            return True
+                        user.EnumChildWindows(wt.HWND(hwnd),child,0)
+                        if not edits:
+                            return True
+                        user.SendMessageW(wt.HWND(edits[-1]),12,0,ctypes.c_wchar_p(str(target)))
+                        user.PostMessageW(wt.HWND(hwnd),0x111,1,0)
+                    found.append(name.value)
+            return True
+        user.EnumWindows(visit,0)
+        return bool(found)
+    if sys.platform == "darwin":
+        import AppKit
+        app = AppKit.NSApplication.sharedApplication()
+        panel = app.modalWindow()
+        if panel is not None and panel.isKindOfClass_(AppKit.NSSavePanel):
+            if target is None:
+                panel.performSelectorOnMainThread_withObject_waitUntilDone_('cancel:',None,False)
+            else:
+                # The macOS picker is hosted by a system service. Exercise it
+                # only on a disposable GUI runner with our modal in front.
+                if os.getenv('GITHUB_ACTIONS')!='true':
+                    raise RuntimeError('macOS file selection requires a dedicated CI runner')
+                import Quartz
+                if not Quartz.CGPreflightPostEventAccess():
+                    raise RuntimeError('Runner does not grant UI event permission')
+                def key(code,flags=0):
+                    if not app.isActive() or app.modalWindow()!=panel:
+                        return
+                    for down in (True,False):
+                        event=Quartz.CGEventCreateKeyboardEvent(None,code,down)
+                        Quartz.CGEventSetFlags(event,flags)
+                        Quartz.CGEventPost(Quartz.kCGHIDEventTap,event)
+                    time.sleep(1)
+                if not panel.isKeyWindow():
+                    return False
+                if target.is_file():
+                    # Use Go to Folder on the hosted runner. Unlike a down-arrow,
+                    # this does not depend on the current Finder view or focus.
+                    board=AppKit.NSPasteboard.generalPasteboard()
+                    board.clearContents()
+                    board.setString_forType_(str(target),AppKit.NSPasteboardTypeString)
+                    key(5,Quartz.kCGEventFlagMaskCommand | Quartz.kCGEventFlagMaskShift)
+                    key(9,Quartz.kCGEventFlagMaskCommand)
+                    key(36)
+                    board.clearContents()
+                key(36)
+            return True
+        return False
+    from gi.repository import Gtk, GLib
+    done = threading.Event()
+    hit = []
+    def cancel():
+        for panel in Gtk.Window.list_toplevels():
+            if isinstance(panel,Gtk.FileChooserDialog) and panel.is_visible():
+                hit.append(True)
+                if target is None:
+                    panel.response(Gtk.ResponseType.CANCEL)
+                else:
+                    if panel.get_action()==Gtk.FileChooserAction.SAVE:
+                        panel.set_current_folder(str(target.parent))
+                        panel.set_current_name(target.name)
+                    else:
+                        panel.set_filename(str(target))
+                    GLib.timeout_add(600,lambda current=panel:current.response(Gtk.ResponseType.OK))
+        done.set()
+        return False
+    GLib.idle_add(cancel)
+    done.wait(1)
+    return bool(hit)
+
+
+def wait(fn,timeout=30):
+    end=time.monotonic()+timeout
+    while time.monotonic()<end:
+        value=fn()
+        if value:
+            return value
+        time.sleep(.25)
+    raise TimeoutError("Timed out waiting for "+str(fn))
+
+
+def exercise():
+    w=webview.windows[0]
+    js=w.evaluate_js
+    try:
+        wait(lambda:js("!!(document.querySelector('#btn-run-job') && window.pywebview && window.pywebview.api.pick_file)"))
+        receipt['native']=str(webview.renderer)
+        receipt['storage']=js("(()=>{try{return window.localStorage?'available':'absent'}catch{return 'blocked'}})()")
+        receipt['window']=list(w.get_size()) if hasattr(w,'get_size') else [w.width,w.height]
+        save()
+        for method in ('pick_file','pick_directory'):
+            js("window.testReturn=null;window.pywebview.api."+method+"().then(v=>window.testReturn=v);true")
+            wait(close_panel,20)
+            wait(lambda:js("window.testReturn===''"),10)
+            receipt[method+'_cancelled']=True
+            save()
+        wait(lambda:js("document.getElementById('health-pill').dataset.online==='yes'"))
+        for view,button in [('rnaseq','btn-run-job'),('genefamily','btn-run-gf')]:
+            js("document.querySelector('[data-view=\""+view+"\"]').click()")
+            time.sleep(.5)
+            prior=js("document.querySelectorAll('.job-item .status-pill.completed').length")
+            js("document.getElementById('"+button+"').click()")
+            time.sleep(2)
+            wait(lambda:js("document.querySelectorAll('.job-item .status-pill.completed').length")>prior,70)
+            receipt[view]=True
+            save()
+        directory=Path(os.environ["PHYTOFLOW_DATA_DIR"]).resolve()/'校验 example'
+        directory.mkdir()
+        fixture=directory/'sample 01.tsv'
+        fixture.write_text('id\tvalue\nA\t12\n',encoding='utf-8')
+        # Start at the fixture folder, leaving the panel and its return value native.
+        original_dialog=w.create_file_dialog
+        w.create_file_dialog=lambda kind:original_dialog(kind,directory=str(directory))
+        for method,path in [('pick_directory',directory),('pick_file',fixture)]:
+            print('Selecting',method,flush=True)
+            js("window.testReturn=null;window.pywebview.api."+method+"().then(v=>window.testReturn=v).catch(e=>window.testReturn='Error '+String(e));true")
+            time.sleep(1.5)
+            try:
+                wait(lambda:close_panel(path),10)
+                wait(lambda:js("window.testReturn!==null"),7)
+                selected=js("window.testReturn")
+                print(method,ascii(selected),flush=True)
+                receipt[method+'_selected']=bool(selected and Path(selected).resolve()==path)
+            except TimeoutError:
+                print('No return value. Cancelling panel:',close_panel(),flush=True)
+                wait(lambda:js("window.testReturn!==null"),7)
+                receipt[method+'_selected']=False
+            save()
+        w.create_file_dialog=original_dialog
+        js("document.querySelector('[data-view=\"studio\"]').click()")
+        wait(lambda:js("!!document.querySelector('[data-chart-id=\"volcano_plot\"]')"))
+        js("document.querySelector('[data-chart-id=\"volcano_plot\"]').click()")
+        wait(lambda:js("!!(document.getElementById('bc-dl-zip').href && document.getElementById('bc-canvas-img').naturalWidth)"))
+        receipt['chart_preview']=True
+        save()
+        # Keep the default export filename but start in an empty test directory.
+        def save_in_fixture(kind, directory, save_filename):
+            return original_dialog(kind, directory=str(fixture.parent),save_filename=save_filename)
+        w.create_file_dialog=save_in_fixture
+        path=directory/'volcano_plot_reproducible_bundle.zip'
+        assert not path.exists()
+        assert js("!!window.pywebview.api.save_chart")
+        js("setTimeout(()=>document.getElementById('bc-dl-zip').click(),100);true")
+        wait(close_panel,15)
+        time.sleep(1.5)
+        assert not path.exists()
+        receipt['save_cancelled']=True
+        save()
+        js("setTimeout(()=>document.getElementById('bc-dl-zip').click(),100);true")
+        time.sleep(2)
+        wait(lambda:close_panel(path),15)
+        receipt['save_dialog']=True
+        save()
+        from zipfile import is_zipfile
+        wait(lambda:path.is_file() and is_zipfile(path),15)
+        w.create_file_dialog=original_dialog
+        with ZipFile(path) as archive:
+            assert archive.testzip() is None
+            assert all(archive.getinfo(f).file_size>0 for f in [
+                'runtime/phytoflow/charts/engine.py','requirements.txt','README.txt',
+                'volcano_plot.svg','volcano_plot.png','volcano_plot.pdf'])
+        receipt['chart_files']=True
+        receipt['native_download']=True
+        if os.getenv('GITHUB_ACTIONS')=='true':
+            import shutil
+            shutil.copyfile(path, 'demo-chart.zip')
+        receipt['passed']=all(receipt.get(key) for key in ('pick_directory_selected','pick_file_selected'))
+    except Exception as e:
+        close_panel()
+        traceback.print_exc()
+        for p in Path(os.environ['PHYTOFLOW_DATA_DIR']).glob('jobs/*/job_state.json'):
+            state=json.loads(p.read_text(encoding='utf8'))
+            print(state['status'],state.get('error',''),flush=True)
+        receipt['failure']=str(e)
+    finally:
+        save()
+        w.destroy()
+
+
+if __name__=='__main__':
+    if os.getenv('GITHUB_ACTIONS')=='true':
+        faulthandler.dump_traceback_later(105,exit=True)
+    real_start=webview.start
+    def start():
+        real_start(exercise)
+    def reject_fallback(*args,**kwargs):
+        raise RuntimeError('Native backend unavailable')
+    webview.start=start
+    main.webbrowser.open=reject_fallback
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["PHYTOFLOW_DATA_DIR"]=tmp
+        save()
+        main.cli()
+        if not receipt.get("passed"):
+            raise SystemExit(1)

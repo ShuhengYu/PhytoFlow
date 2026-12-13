@@ -1,0 +1,69 @@
+{
+  "version": "0.12.7",
+  "4bd7d6": {
+    "standard": {
+      "source": "BnapusDarmor-bzh_annotation.gff.gz",
+      "sha256": "c11ef5017c03c036fb01fc47035da1d85a6b16f72f23a8524800ab1eb6355e6b",
+      "phytoflow": 108190,
+      "gffread": 59458,
+      "extra_in_gffread": 0,
+      "same": 59458,
+      "by_origin": {
+        "cds_utr_union_equal": 59458,
+        "cds_only_absent": 48732
+      },
+      "gffread_cds": 108190,
+      "combined_ids": 108190,
+      "missing_exon_with_cds": 48732,
+      "same_with_cds_fallback": 108190
+    },
+    "forced": {
+      "source": "BnapusDarmor-bzh_annotation.gff.gz",
+      "sha256": "c11ef5017c03c036fb01fc47035da1d85a6b16f72f23a8524800ab1eb6355e6b",
+      "phytoflow": 108190,
+      "gffread": 108190,
+      "extra_in_gffread": 0,
+      "same": 108190,
+      "by_origin": {
+        "cds_utr_union_equal": 59458,
+        "cds_only_equal": 48732
+      },
+      "gffread_cds": 108190,
+      "combined_ids": 108190,
+      "missing_exon_with_cds": 0,
+      "same_with_cds_fallback": 108190
+    }
+  },
+  "c7b73b": {
+    "standard": {
+      "source": "Brapa_chiifu_v41_gene20230413.gff3.gz",
+      "sha256": "cdd6b90e859b080abe5680141b5bda7addfb2a09eef6edc3054e7a50764cc7c5",
+      "phytoflow": 83470,
+      "gffread": 83470,
+      "extra_in_gffread": 0,
+      "same": 83470,
+      "by_origin": {
+        "explicit_equal": 83470
+      },
+      "gffread_cds": 83470,
+      "combined_ids": 83470,
+      "missing_exon_with_cds": 0,
+      "same_with_cds_fallback": 83470
+    },
+    "forced": {
+      "source": "Brapa_chiifu_v41_gene20230413.gff3.gz",
+      "sha256": "cdd6b90e859b080abe5680141b5bda7addfb2a09eef6edc3054e7a50764cc7c5",
+      "phytoflow": 83470,
+      "gffread": 83470,
+      "extra_in_gffread": 0,
+      "same": 83470,
+      "by_origin": {
+        "explicit_equal": 83470
+      },
+      "gffread_cds": 83470,
+      "combined_ids": 83470,
+      "missing_exon_with_cds": 0,
+      "same_with_cds_fallback": 83470
+    }
+  }
+}
