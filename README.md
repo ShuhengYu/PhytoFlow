@@ -4,7 +4,11 @@ PhytoFlow is a Python desktop workbench for plant RNA sequencing, protein famili
 
 ## Desktop downloads
 
-Choose the archive for your processor on the [v0.5.2 release page](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2). Check its SHA-256 against the attached `SHA256SUMS.txt` before extracting. The refreshed packages were built from [81f9b8e](https://github.com/ShuhengYu/PhytoFlow/tree/81f9b8ee3b6dc933838c7287a08cf75a7dd469b9). The original [v0.5.2 tag](https://github.com/ShuhengYu/PhytoFlow/tree/780d250d00661a6468dee3fe374465f293ad5000) predates that refresh. To rebuild the distributed version, use the linked build commit. The automatic GitHub source archives on the release page follow the original tag.
+Choose the archive for your processor on the [v0.5.2 release page](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2). Check its SHA-256 against the attached `SHA256SUMS.txt` before extracting. The refreshed packages were built from [aa59b29](https://github.com/ShuhengYu/PhytoFlow/tree/aa59b29850785bc77f5bd01dbdda5630d4fd744f). The original [v0.5.2 tag](https://github.com/ShuhengYu/PhytoFlow/tree/780d250d00661a6468dee3fe374465f293ad5000) predates that refresh. To rebuild the distributed version, use the linked build commit. The automatic GitHub source archives on the release page follow the original tag.
+
+The current archives include offline notices. Keep `RUNTIME_NOTICES.txt`, `RUNTIME_COMPONENTS.json` and `THIRD_PARTY_LICENSES.md` with the application. Look in `_internal` on Windows and Linux, or in `Contents/Resources` on macOS. Earlier downloads have different checksums. The standalone notice ZIPs on the release page document the previous build only.
+
+当前四端安装包已内置许可公告。若此前下载过同名旧包，请一并更新程序与校验表。发行页上名称含 Notices 的独立附件用于核查历史包。Linux 新包使用系统图标主题。
 
 Windows and Linux archives contain a PhytoFlow directory. For Linux without a supported WebView backend, use `./PhytoFlow/PhytoFlow --web` with the system browser. The desktop builds have no publisher signature.
 
