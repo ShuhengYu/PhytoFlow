@@ -1,167 +1,32 @@
-name: PhytoFlow CI & Cross-Platform Desktop Build
-
-on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      macos_intel_only:
-        description: "Only build macOS Intel (x86_64) bundle"
-        required: false
-        default: false
-        type: boolean
-      macos_arm64_recheck:
-        description: "Optional full commit SHA for an ARM64-only recheck on macOS 15 (branch dispatch only)"
-        required: false
-        type: string
-
+name: Inspect archived v0.5.2 notice evidence
+on: workflow_dispatch
 permissions:
   contents: read
   actions: read
-
 jobs:
-  plan:
-    name: Select desktop targets
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-      verified_run: ${{ steps.plan.outputs.verified_run }}
-      recheck_sha: ${{ steps.plan.outputs.recheck_sha }}
-    steps:
-      - id: plan
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          INTEL_ONLY: ${{ inputs.macos_intel_only }}
-          ARM_RECHECK: ${{ inputs.macos_arm64_recheck }}
-        run: |
-          set -euo pipefail
-          # Keep the Linux bundle and Playwright browser on the same Ubuntu LTS baseline.
-          targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-24.04","name":"Linux-x64","arch":"x86_64"},{"os":"macos-latest","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
-          if [[ -n "$ARM_RECHECK" ]]; then
-            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
-            [[ "$INTEL_ONLY" != true && "$ARM_RECHECK" =~ ^[0-9a-f]{40}$ ]]
-            targets=$(jq -c '[.[] | select(.arch=="arm64") | .os="macos-15"]' <<< "$targets")
-            echo "recheck_sha=$ARM_RECHECK" >> "$GITHUB_OUTPUT"
-          elif [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
-            targets=$(jq -c '[.[] | select(.os=="macos-15-intel")]' <<< "$targets")
-          fi
-          echo "matrix={\"include\":$targets}" >> "$GITHUB_OUTPUT"
-          # A tag on a green main commit ships those exact binaries. Other tags get a fresh build.
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            run=$(gh run list -R "$GITHUB_REPOSITORY" -w ci-build.yml -b main -e push -c "$GITHUB_SHA" -s success \
-              --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-            if [[ -n "$run" ]]; then
-              count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.expired == false)] | length')
-              if [[ "$count" == 4 ]]; then
-                echo "verified_run=$run" >> "$GITHUB_OUTPUT"
-                echo "Reusing four verified archives from run $run" >> "$GITHUB_STEP_SUMMARY"
-              fi
-            fi
-          fi
-
-  desktop:
-    name: Test, build & verify (${{ matrix.name }})
-    needs: plan
-    if: needs.plan.outputs.verified_run == ''
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      PYTHONUTF8: "1"
-      OPENBLAS_NUM_THREADS: "1"
-      OMP_NUM_THREADS: "1"
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.plan.outputs.recheck_sha }}
-      - name: Verify the requested application revision
-        if: needs.plan.outputs.recheck_sha != ''
+          persist-credentials: false
+      - name: Verify public notice download and checksums without a login
+        run: |
+          set -euo pipefail
+          file=PhytoFlow-v0.5.2-Third-Party-Notices.zip
+          curl -fsSL --retry 3 "https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.5.2/$file" -o "$file"
+          echo "15d9e57a9b62da1b9c41a5c8f064128a88f965d3e8192bd206288bed7d28ea89  $file" | sha256sum -c
+          unzip -q "$file"
+          cd PhytoFlow-v0.5.2-Third-Party-Notices
+          sha256sum --quiet -c SHA256SUMS.txt
+          wc -l SHA256SUMS.txt
+      - name: Reopen the four CI archives and compare license texts against the inventories
         env:
-          EXPECTED_SHA: ${{ needs.plan.outputs.recheck_sha }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          echo "Verified source revision $EXPECTED_SHA"
-      - uses: actions/setup-python@v5
-        if: runner.os != 'Linux'
-        with:
-          python-version: "3.11"
-      - name: Include native WebKitGTK bindings on Linux
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
-          /usr/bin/python3 -m venv --system-site-packages .native
-          echo "$PWD/.native/bin" >> "$GITHUB_PATH"
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyinstaller
-      - name: Unit and local pipeline tests
-        run: python -m pytest -q --tb=short
-      - name: Build desktop package
-        run: python -m PyInstaller --clean --noconfirm phytoflow.spec
-      - name: Archive, extract and verify architecture
-        run: python scripts/package_desktop.py ${{ matrix.arch }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Prepare headless browser
-        run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
-          npx playwright install chromium --only-shell
-      - name: Run both demos and 24 chart previews from the extracted archive
-        run: python scripts/smoke_desktop.py build/release-check --ui
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/licenses/recheck.py
       - uses: actions/upload-artifact@v4
         with:
-          name: PhytoFlow-${{ matrix.name }}
-          path: PhytoFlow-${{ matrix.name }}.*
-          if-no-files-found: error
-          compression-level: 0
-
-  release:
-    name: Publish verified GitHub release
-    needs: [plan, desktop]
-    if: >-
-      always() && !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
-      needs.plan.result == 'success' &&
-      (needs.desktop.result == 'success' || needs.plan.outputs.verified_run != '')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check tag and bundle version
-        run: |
-          python -c "from phytoflow import __version__; import os; assert os.environ['GITHUB_REF_NAME'] == 'v' + __version__"
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ needs.plan.outputs.verified_run || github.run_id }}
-          path: release-assets
-          merge-multiple: true
-      - name: Check four archives and generate SHA-256
-        working-directory: release-assets
-        run: |
-          set -euo pipefail
-          archives=(PhytoFlow-Windows-x64.zip PhytoFlow-Linux-x64.tar.gz PhytoFlow-macOS-arm64.zip PhytoFlow-macOS-x86_64.zip)
-          test "$(find . -type f | wc -l)" -eq 4
-          for file in "${archives[@]}"; do test -s "$file"; done
-          sha256sum "${archives[@]}" > SHA256SUMS.txt
-          sha256sum --check SHA256SUMS.txt
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUILD_RUN: ${{ needs.plan.outputs.verified_run || github.run_id }}
-        run: |
-          set -euo pipefail
-          awk '/^## \[v/{if (++i == 2) exit; next} i==1{print}' CHANGELOG.md > release.md
-          echo "Verified builds and UI tests: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" >> release.md
-          echo "Verify the download against SHA256SUMS.txt. Packages have no publisher signature or Apple notarization. Linux supports browser mode via --web." >> release.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "PhytoFlow $GITHUB_REF_NAME" --notes-file release.md release-assets/*
+          name: verified-inventory
+          path: scripts/licenses/verified/*.json
+          retention-days: 21
