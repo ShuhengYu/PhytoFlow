@@ -1,7 +1,9 @@
-from pathlib import Path
 import json
 
+import pytest
+
 from scripts import desktop_notices as notices
+from scripts.smoke_desktop import verify_notices
 
 
 def test_windows_filters(monkeypatch):
@@ -21,3 +23,25 @@ def test_reviewed_notices():
     assert len(json.loads((notices.TEXT / "webview2.json").read_text())) == 5
     proxy = (notices.TEXT / "proxy-tools-0.1.0/PROVENANCE.txt").read_text()
     assert "MIT" in proxy and "BSD" in proxy and "Armin Ronacher" in proxy
+
+
+def test_exclude_host_icons(monkeypatch):
+    monkeypatch.setattr(notices.sys, "platform", "linux")
+    assert not notices.allowed("share/icons/hicolor/48x48/apps/firefox.png")
+    assert not notices.allowed("share/icons/Adwaita/index.theme")
+    assert notices.allowed("frontend/icons/plot.svg")
+    assert notices.allowed("share/glib-2.0/schemas/gschemas.compiled")
+
+
+def test_notice_body_integrity(tmp_path):
+    body = b"Microsoft Corporation\r\nExample text\r\n"
+    key = notices.digest(b"\xef\xbb\xbf" + body)
+    package = {"texts": [{"sha256": key}]}
+    (tmp_path / "RUNTIME_COMPONENTS.json").write_text(json.dumps({"packages": [package, package]}))
+    path = tmp_path / "RUNTIME_NOTICES.txt"
+    header = f"Example {key}\n\n----- {key} -----\n".encode()
+    path.write_bytes(header + body + b"\n")
+    verify_notices(tmp_path)
+    path.write_bytes(header + body.replace(b"Example", b"Damaged") + b"\n")
+    with pytest.raises(ValueError, match="Incorrect runtime notice body"):
+        verify_notices(tmp_path)

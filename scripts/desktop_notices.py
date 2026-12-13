@@ -21,6 +21,10 @@ def digest(data):
 
 def allowed(name):
     name = name.replace("\\", "/").lower()
+    # The GTK hook collects the runner's entire icon store, including
+    # unrelated commercial browsers and application logos. Use host themes.
+    if sys.platform.startswith("linux") and "/share/icons/" in "/" + name:
+        return False
     if name.endswith(".jar") or "libreadline.so" in name:
         return False
     if "/webview/lib/" in "/" + name:
@@ -71,7 +75,7 @@ def build(analysis, output):
             if not data:
                 continue
             h = digest(data)
-            texts.setdefault(h, data.decode("utf-8-sig", errors="replace"))
+            texts.setdefault(h, data.decode("utf-8-sig"))
             entries.append({"name": path.name, "sha256": h})
         if not entries:
             raise ValueError(f"Missing upstream license text for {name} {version}")

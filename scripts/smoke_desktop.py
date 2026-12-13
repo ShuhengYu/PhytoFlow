@@ -1,8 +1,10 @@
 """Check the installed distribution and the readiness of its local service."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -13,6 +15,31 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from phytoflow import __version__
+
+
+def verify_notices(resources):
+    """Check each shipped notice body, even when the index still looks intact."""
+    notices = (resources / "RUNTIME_NOTICES.txt").read_bytes()
+    packages = json.loads((resources / "RUNTIME_COMPONENTS.json").read_text(encoding="utf8"))["packages"]
+    if not packages or any(not row["texts"] for row in packages):
+        raise ValueError("Incomplete runtime license index")
+    expected = {item["sha256"] for row in packages for item in row["texts"]}
+    chunks = re.split(rb"\n\n----- ([a-f0-9]{64}) -----\n", notices)
+    if len(chunks) != 1 + 2 * len(expected):
+        raise ValueError("Missing or duplicate runtime notice")
+    for key, body in zip(chunks[1::2], chunks[2::2]):
+        digest = key.decode("ascii")
+        # The sources may have a UTF-8 BOM. The concatenated file omits it.
+        if (digest not in expected or not body.strip() or not body.endswith(b"\n")
+                or not any(hashlib.sha256(prefix + body[:-1]).hexdigest() == digest
+                           for prefix in (b"", b"\xef\xbb\xbf"))):
+            raise ValueError(f"Incorrect runtime notice body for {digest}")
+        expected.remove(digest)
+    if os.name == "nt" and b"Microsoft Corporation" not in notices:
+        raise ValueError("WebView2 notice missing")
+    if sys.platform.startswith("linux") and (resources / "share/icons").exists():
+        raise ValueError("Unexpected host icon tree")
+    print("Offline notice entries:", len(packages))
 
 
 def main():
@@ -27,16 +54,7 @@ def main():
     if sys.platform == "darwin":
         resources = dist / "PhytoFlow.app/Contents/Resources"
         exe = resources.parent / "MacOS/PhytoFlow"
-    notices = (resources / "RUNTIME_NOTICES.txt").read_text(encoding="utf8")
-    metadata = json.loads((resources / "RUNTIME_COMPONENTS.json").read_text(encoding="utf8"))
-    if not metadata["packages"] or not all(
-        row["texts"] and all(item["sha256"] in notices for item in row["texts"])
-        for row in metadata["packages"]
-    ):
-        raise ValueError("Incomplete runtime license index")
-    if os.name == "nt" and "Microsoft Corporation" not in notices:
-        raise ValueError("WebView2 notice missing")
-    print("Offline notice entries:", len(metadata["packages"]))
+    verify_notices(resources)
     for path in ("LICENSE", "THIRD_PARTY_LICENSES.md", "phytoflow/core/worker_contract.py","frontend/index.html",
                  "frontend/styles.css", "frontend/app.js", "frontend/biocharts.js", "frontend/botanical.svg",
                  "plugins/plant-rnaseq/scripts/run_deseq2_enrich.R",
