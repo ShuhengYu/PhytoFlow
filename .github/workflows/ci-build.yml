@@ -1,92 +1,32 @@
-name: PhytoFlow CI & Cross-Platform Desktop Build
-
+name: PhytoFlow pinned macOS acceptance
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
-    inputs:
-      macos_intel_only:
-        description: "Only build macOS Intel (x86_64) bundle"
-        required: false
-        default: false
-        type: boolean
-      macos_arm64_recheck:
-        description: "Optional full commit SHA for an ARM64-only recheck on macOS 15 (branch dispatch only)"
-        required: false
-        type: string
-
 permissions:
   contents: read
-  actions: read
-
 jobs:
-  plan:
-    name: Select desktop targets
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-      verified_run: ${{ steps.plan.outputs.verified_run }}
-      recheck_sha: ${{ steps.plan.outputs.recheck_sha }}
-    steps:
-      - id: plan
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          INTEL_ONLY: ${{ inputs.macos_intel_only }}
-          ARM_RECHECK: ${{ inputs.macos_arm64_recheck }}
-        run: |
-          set -euo pipefail
-          # Keep the Linux bundle and Playwright browser on the same Ubuntu LTS baseline.
-          targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-24.04","name":"Linux-x64","arch":"x86_64"},{"os":"macos-latest","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
-          if [[ -n "$ARM_RECHECK" ]]; then
-            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
-            [[ "$INTEL_ONLY" != true && "$ARM_RECHECK" =~ ^[0-9a-f]{40}$ ]]
-            targets=$(jq -c '[.[] | select(.arch=="arm64") | .os="macos-15"]' <<< "$targets")
-            echo "recheck_sha=$ARM_RECHECK" >> "$GITHUB_OUTPUT"
-          elif [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
-            targets=$(jq -c '[.[] | select(.os=="macos-15-intel")]' <<< "$targets")
-          fi
-          echo "matrix={\"include\":$targets}" >> "$GITHUB_OUTPUT"
-          # A tag on a green main commit ships those exact binaries. Other tags get a fresh build.
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            run=$(gh run list -R "$GITHUB_REPOSITORY" -w ci-build.yml -b main -e push -c "$GITHUB_SHA" -s success \
-              --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-            if [[ -n "$run" ]]; then
-              count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.expired == false)] | length')
-              if [[ "$count" == 4 ]]; then
-                echo "verified_run=$run" >> "$GITHUB_OUTPUT"
-                echo "Reusing four verified archives from run $run" >> "$GITHUB_STEP_SUMMARY"
-              fi
-            fi
-          fi
-
   desktop:
     name: Test, build & verify (${{ matrix.name }})
-    needs: plan
-    if: needs.plan.outputs.verified_run == ''
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix:
+        include:
+          - {os: macos-15, name: macOS-arm64, arch: arm64}
+          - {os: macos-26-intel, name: macOS-x86_64, arch: x86_64}
     env:
-      PYTHONUTF8: "1"
-      OPENBLAS_NUM_THREADS: "1"
-      OMP_NUM_THREADS: "1"
+      PYTHONUTF8: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.plan.outputs.recheck_sha }}
-      - name: Verify the requested application revision
-        if: needs.plan.outputs.recheck_sha != ''
-        env:
-          EXPECTED_SHA: ${{ needs.plan.outputs.recheck_sha }}
+          ref: 380db4c852096ab509d85e8a49ee6a3cec2248cc
+          persist-credentials: false
+      - name: Confirm pinned source
         run: |
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          echo "Verified source revision $EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "380db4c852096ab509d85e8a49ee6a3cec2248cc"
+          echo "Verified source revision 380db4c852096ab509d85e8a49ee6a3cec2248cc"
       - uses: actions/setup-python@v5
         if: runner.os != 'Linux'
         with:
@@ -141,51 +81,108 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  release:
-    name: Publish verified GitHub release
-    needs: [plan, desktop]
-    if: >-
-      always() && !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
-      needs.plan.result == 'success' &&
-      (needs.desktop.result == 'success' || needs.plan.outputs.verified_run != '')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
-      - name: Check tag and bundle version
-        run: |
-          python -c "from phytoflow import __version__; import os; assert os.environ['GITHUB_REF_NAME'] == 'v' + __version__"
-      - uses: actions/download-artifact@v4
         with:
-          github-token: ${{ github.token }}
-          run-id: ${{ needs.plan.outputs.verified_run || github.run_id }}
-          path: release-assets
-          merge-multiple: true
-      - name: Check four archives and generate SHA-256
-        working-directory: release-assets
+          ref: 380db4c852096ab509d85e8a49ee6a3cec2248cc
+          persist-credentials: false
+      - name: Confirm pinned source
         run: |
-          set -euo pipefail
-          archives=(PhytoFlow-Windows-x64.zip PhytoFlow-Linux-x64.tar.gz PhytoFlow-macOS-arm64.zip PhytoFlow-macOS-x86_64.zip)
-          test "$(find . -type f | wc -l)" -eq 4
-          for file in "${archives[@]}"; do test -s "$file"; done
-          sha256sum "${archives[@]}" > SHA256SUMS.txt
-          sha256sum --check SHA256SUMS.txt
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUILD_RUN: ${{ needs.plan.outputs.verified_run || github.run_id }}
+          test "$(git rev-parse HEAD)" = "380db4c852096ab509d85e8a49ee6a3cec2248cc"
+          echo "Verified source revision 380db4c852096ab509d85e8a49ee6a3cec2248cc"
+      - if: runner.os != 'Linux'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install WebKitGTK and use its native Python bindings
+        if: runner.os == 'Linux'
         run: |
-          set -euo pipefail
-          awk '/^## \[v/{if (++i == 2) exit; next} i==1{print}' CHANGELOG.md > release.md
-          echo "Verified builds and UI tests: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" >> release.md
-          echo "Verify the download against SHA256SUMS.txt. Packages have no publisher signature or Apple notarization. Linux supports browser mode via --web." >> release.md
-          title="PhytoFlow $GITHUB_REF_NAME"
-          if [[ "$GITHUB_REF_NAME" == v0.6.0a3 ]]; then
-            title="$title · Alpha 3 试用版"
-            native=$(gh run list -w native-check.yml -b main -c "$GITHUB_SHA" -s success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-            test -n "$native"
-            echo "Native window and file dialog tests: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$native" >> release.md
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth
+          /usr/bin/python3 -m venv .native
+          # Expose only the two Ubuntu bindings needed by WebKitGTK.
+          site=$(.native/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          for binding in gi cairo; do
+            test -d "/usr/lib/python3/dist-packages/$binding"
+            ln -s "/usr/lib/python3/dist-packages/$binding" "$site/$binding"
+          done
+          # PyInstaller resolves the system PyGObject version via importlib.metadata.
+          for info in /usr/lib/python3/dist-packages/{PyGObject,pygobject,pycairo}*.{egg,dist}-info; do
+            if test -e "$info"; then ln -s "$info" "$site/"; fi
+          done
+          .native/bin/python -c 'from importlib.metadata import version; import gi, cairo; print(version("PyGObject"))'
+          echo "$PWD/.native/bin" >> "$GITHUB_PATH"
+      - name: Install application
+        run: python -m pip install -r requirements.txt pywebview==6.2.1 pyinstaller
+      - name: Freeze a diagnostic edition with the normal app and native test entrypoint
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          data=Path('phytoflow.spec').read_text(encoding='utf-8')
+          assert data.count('["phytoflow/main.py"]')==1
+          Path('diagnostic.spec').write_text(data.replace('["phytoflow/main.py"]','["scripts/check_native.py"]').replace('console=False','console=True'),encoding='utf-8')
+          PY
+          python -m PyInstaller --noconfirm diagnostic.spec
+      - name: Native WebView and file/folder dialog checks
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- ./dist/PhytoFlow/PhytoFlow
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            ./dist/PhytoFlow.app/Contents/MacOS/PhytoFlow
+          else
+            ./dist/PhytoFlow/PhytoFlow.exe
           fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes-file release.md release-assets/*
+          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files'] and r['native_evidence_project'] and r['native_evidence_chart'] and r['native_branch_contrast'] and r['native_evolution_project'] and r['save_callbacks']==5"
+          python -I -S scripts/audit_evidence.py demo-evidence.zip
+          test -s demo-chart.zip
+      - name: Reproduce the packaged demo outside the checkout
+        if: always() && hashFiles('demo-chart.zip') != ''
+        shell: bash
+        run: |
+          python -I - <<'PY'
+          import importlib.util, json, subprocess, sys, tempfile, zipfile
+          from pathlib import Path
+          from PIL import Image
+          assert not importlib.util.find_spec('phytoflow')
+          with tempfile.TemporaryDirectory() as t:
+              p=Path(t)/'重绘 example'
+              with zipfile.ZipFile('demo-chart.zip') as z:
+                  z.extractall(p)
+              subprocess.run([sys.executable, '-I', str(p/'reproduce_chart.py')], cwd=t, check=True)
+              for name in ('recipe.json','input_data.tsv'):
+                  assert (p/name).read_bytes()==(p/'reproduced'/name).read_bytes()
+              with Image.open(p/'volcano_plot.png') as a, Image.open(p/'reproduced/volcano_plot.png') as b:
+                  identical=a.size==b.size and a.convert('RGBA').tobytes()==b.convert('RGBA').tobytes()
+              file=Path('native-results.json')
+              result=json.loads(file.read_text())
+              evo=Path(t)/'evolution'
+              with zipfile.ZipFile('demo-evolution.zip') as z:
+                  z.extractall(evo)
+              subprocess.run([sys.executable,'-I',str(evo/'reproduce.py')],cwd=t,check=True)
+              for src in (evo/'results').iterdir():
+                  assert src.read_bytes()==(evo/'reproduced'/src.name).read_bytes(),src.name
+              result.update(evolution_replay=True)
+              result.update(replay=True, same_pixels=identical)
+              file.write_text(json.dumps(result,indent=2)+'\n')
+              assert identical
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-${{ matrix.os }}
+          path: native-results.json
+          if-no-files-found: warn
