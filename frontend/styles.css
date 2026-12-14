@@ -671,7 +671,7 @@ body:has(.lightbox.open) { overflow: hidden; }
   .sidebar .brand { display: none; }
   .sidebar .nav { flex-direction: row; justify-content: space-around; }
   .sidebar .nav-heading { display: none; }
-  .sidebar .nav-btn { width: 14%; padding: 11px; }
+  .sidebar .nav-btn { flex: 1 1 0; min-width: 0; padding: 11px 2px; }
   .sidebar-footer { padding: 8px 5px 0; margin-top: 6px; }
   .sidebar .toolbar-row, .app-shell .sidebar .lang-switch { flex-direction: row; }
   .main-area { width: 100%; max-width: 100%; padding: 16px 12px; }

@@ -322,9 +322,11 @@ async function check(page, port) {
   await click("#ev-demo");
   await ready();
   await snapshot("evidence");
+  await page.setViewportSize({width:1330,height:860});
+  await require("./smoke_evolution.cjs").checkEvolution(page);
   for (const lang of ["zh", "en"]) {
     await click(`[data-lang="${lang}"]`);
-    for (const name of ["rnaseq", "genefamily", "jobs", "evidence", "studio", "servers", "plugins"]) {
+    for (const name of ["rnaseq", "genefamily", "evolution", "jobs", "evidence", "studio", "servers", "plugins"]) {
       await view(name);
       for (const width of [1440, 1060, 1024, 920, 768, 390]) {
         await page.setViewportSize({ width, height: 700 });
@@ -335,7 +337,7 @@ async function check(page, port) {
   }
   assert.deepEqual(errors, []);
   assert.equal(tables,8);
-  console.log("UI passed: both workflows, job evidence, notes, project recovery, literal IDs, 31 chart previews, 8 data tables, chart ZIPs, recent renders, anchor import, matrix paste, family tracks, stale exports, 84 page and 24 workbench layout checks");
+  console.log("UI passed: both workflows, job evidence, notes, project recovery, literal IDs, 31 chart previews, 8 data tables, chart ZIPs, recent renders, anchor import, matrix paste, family tracks, stale exports, 96 page and 24 workbench layout checks");
 }
 
 (async () => {

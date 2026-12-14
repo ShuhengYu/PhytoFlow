@@ -6,6 +6,8 @@
   <title>PhytoFlow — Plant Multi-Omics Desktop Workbench</title>
   <link rel="stylesheet" href="/static/styles.css" />
   <link rel="stylesheet" href="/static/evidence.css" />
+  <link rel="stylesheet" href="/static/evolution.css" />
+  <link rel="stylesheet" href="/static/research.css" />
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -31,7 +33,7 @@
     <!-- COLLAPSIBLE SIDEBAR / RAIL -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-mark" title="PhytoFlow v0.5.2"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><path fill="#a2e2b2" d="M19 34C15 16 21 8 39 4c0 17-6 25-20 30Z"/><path fill="#4cb99a" d="M17 34C5 32 1 23 2 13c11 2 17 9 15 21Z"/><path fill="none" stroke="#123c33" stroke-width="1.7" d="M16 38Q22 20 34 10M18 34 8 21M24 22l-.3-7M23 25l9-4"/></svg></div>
+        <div class="brand-mark" title="PhytoFlow v0.7.0a3"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><path fill="#a2e2b2" d="M19 34C15 16 21 8 39 4c0 17-6 25-20 30Z"/><path fill="#4cb99a" d="M17 34C5 32 1 23 2 13c11 2 17 9 15 21Z"/><path fill="none" stroke="#123c33" stroke-width="1.7" d="M16 38Q22 20 34 10M18 34 8 21M24 22l-.3-7M23 25l9-4"/></svg></div>
         <div class="brand-text">
           <div class="brand-title">PhytoFlow</div>
           <div class="brand-sub" data-i18n="brand_sub">植物多组学工作台</div>
@@ -43,6 +45,10 @@
 
       <nav class="nav" aria-label="Main Navigation">
         <div class="nav-heading" data-i18n="group_analysis">分析工具</div>
+        <button class="nav-btn" data-view="research" data-i18n-title="nav_research">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true"><path d="M4 4v6m0 4v6M12 2v12m0 4v4M20 5v4m0 4v6"/><path d="M7 7l2 2m6 3 2-2M7 17l2-3"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_research">基因组与联合分析</span></span>
+        </button>
         <button class="nav-btn active" aria-current="page" data-view="rnaseq" data-i18n-title="nav_rnaseq">
           <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="M17 6l-2.5-2.5"/><path d="M14 8l-1-1"/><path d="M7 18l2.5 2.5"/><path d="M3.5 14.5l.5.5"/><path d="M20 9l.5.5"/><path d="M6.5 12.5l1 1"/><path d="M16.5 10.5l1 1"/><path d="M10 16l1.5 1.5"/></svg></span>
           <span class="nav-label"><span class="nav-main" data-i18n="nav_rnaseq">转录组分析</span></span>
@@ -53,6 +59,10 @@
           <span class="nav-label"><span class="nav-main" data-i18n="nav_gf">基因家族分析</span></span>
         </button>
 
+        <button class="nav-btn" data-view="evolution" data-i18n-title="nav_evolution">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3m0-6v12h11M6 6h5m0-3v6h6m-6-6h6"/><circle cx="19" cy="3" r="1.7"/><circle cx="19" cy="9" r="1.7"/><circle cx="19" cy="18" r="1.7"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_evolution">基因组进化</span></span>
+        </button>
         <div class="nav-heading" data-i18n="group_work">工作空间</div>
         <button class="nav-btn" data-view="jobs" data-i18n-title="nav_jobs">
           <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
@@ -93,19 +103,28 @@
         </div>
         <div class="footer-meta">
           <div class="env-pill" id="health-pill">Connecting...</div>
-          <span class="version">v0.6.0a3</span>
+          <span class="version">v0.7.0a3</span>
         </div>
       </div>
     </aside>
 
     <!-- MAIN WORKSPACE -->
     <main class="main-area">
+      <nav class="pf-trail" aria-label="页面导航 / Page navigation">
+        <button id="pf-back" class="btn secondary small" disabled aria-keyshortcuts="Alt+ArrowLeft">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M8 4l-6 6 6 6M2 10h16"/></svg>
+          <span data-i18n="back">返回</span>
+        </button>
+        <span id="pf-route"></span>
+      </nav>
+      <section class="view" id="view-research" aria-label="基因组与联合分析 / Genome and integrated analyses"></section>
       <!-- VIEW 1: ONE-CLICK RNA-SEQ WIZARD -->
       <section class="view active" id="view-rnaseq">
         <header class="view-header">
           <div>
             <h1><span data-i18n="rna_title">转录组分析</span><small>RNA-seq</small></h1>
             <p data-i18n="rna_desc">从原始读段或基因计数矩阵开始，比较两组样本的表达差异。</p>
+            <div class="pf-jumps"><button data-study="rna" data-i18n="rna_multi">多处理比较</button><button data-study="network" data-i18n="rna_net">共表达网络</button></div>
           </div>
           <div class="header-actions">
             <button class="btn secondary" id="btn-preflight">
@@ -288,6 +307,7 @@
           <div>
             <h1><span data-i18n="gf_title">基因家族分析</span><small>Gene Family</small></h1>
             <p data-i18n="gf_desc">鉴定家族成员，分析基因结构与进化关系，可关联转录组结果。</p>
+            <div class="pf-jumps"><button data-study="family" data-i18n="gf_multi">多物种家族</button><button data-study="pan" data-i18n="gf_pan">泛基因家族</button></div>
           </div>
           <div class="header-actions">
             <button class="btn primary" id="btn-run-gf">
@@ -567,6 +587,7 @@
 
       <!-- VIEW 3: UNIFIED PUBLICATION PLOT STUDIO -->
       <section class="view" id="view-evidence" aria-label="基因证据 / Gene evidence"></section>
+      <section class="view" id="view-evolution" aria-label="基因组进化 / Genome evolution"></section>
       <section class="view" id="view-studio">
         <header class="view-header">
           <div>
@@ -950,7 +971,15 @@
 
   <div class="toast" id="toast" role="status"></div>
   <script src="/static/app.js"></script>
+  <script src="/static/research_plots.js"></script>
+  <script src="/static/coexpression.js"></script>
+  <script src="/static/research.js"></script>
   <script src="/static/biocharts.js"></script>
   <script src="/static/evidence.js"></script>
+  <script src="/static/evolution.js"></script>
+  <script src="/static/evolution_order.js"></script>
+  <script src="/static/evolution_copytree.js"></script>
+  <script src="/static/evolution_inputs.js"></script>
+  <script src="/static/evolution_volumes.js"></script>
 </body>
 </html>

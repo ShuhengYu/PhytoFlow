@@ -11,10 +11,17 @@
 const I18N = {
   zh: {
     brand_sub: "植物多组学工作台",
+    nav_research: "基因组与联合分析",
+    back: "返回",
+    rna_multi: "多处理比较",
+    rna_net: "WGCNA 共表达网络",
+    gf_multi: "多物种家族",
+    gf_pan: "泛基因家族",
     nav_rnaseq: "转录组分析",
     nav_gf: "基因家族分析",
     nav_jobs: "任务与结果",
     nav_evidence: "基因证据",
+    nav_evolution: "基因组进化",
     bc_reopen: "打开复现 ZIP",
     bc_recent: "本次会话的最近绘图",
     nav_studio: "绘图工坊",
@@ -254,10 +261,17 @@ const I18N = {
   },
   en: {
     brand_sub: "Plant multi-omics",
+    nav_research: "Genome & integration",
+    back: "Back",
+    rna_multi: "Multiple treatments",
+    rna_net: "WGCNA networks",
+    gf_multi: "Multiple species",
+    gf_pan: "Pan-family",
     nav_rnaseq: "RNA-seq",
     nav_gf: "Gene families",
     nav_jobs: "Jobs & results",
     nav_evidence: "Gene evidence",
+    nav_evolution: "Genome evolution",
     bc_reopen: "Open plot ZIP",
     bc_recent: "Recent charts in this session",
     nav_studio: "Plot studio",
@@ -630,6 +644,8 @@ function applyLang(lang) {
   if ($("view-jobs").classList.contains("active")) renderSelectedJob(true);
   if (window.BioCharts) window.BioCharts.onLangChange();
   window.Evidence?.languageChanged();
+  window.Evolution?.languageChanged();
+  window.Research?.languageChanged();
   if ($("view-studio").classList.contains("active")) {
     loadStudioPlots($("studio-job-select").value);
   }
@@ -726,7 +742,9 @@ function updateGfAdvSummary() {
 
 /* ---------------- NAVIGATION ---------------- */
 
-function switchView(name) {
+function switchView(name, options = {}) {
+  if (!$('view-' + name)) return;
+  window.Research?.navigate(name, options);
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
   const v = $(`view-${name}`);
@@ -736,8 +754,10 @@ function switchView(name) {
   document.querySelectorAll(".nav-btn").forEach((el) => el.setAttribute("aria-current", el === b ? "page" : "false"));
   window.scrollTo(0, 0);
 
+  if (name === "research") window.Research?.show();
   if (name === "jobs") refreshJobs();
   if (name === "evidence") window.Evidence?.show();
+  if (name === "evolution") window.Evolution?.show();
   if (name === "genefamily") refreshLinkedRnaSelector();
   if (name === "studio") {
     refreshStudioSelector();
@@ -946,7 +966,7 @@ async function refreshLinkedRnaSelector() {
   if (cur && rnaDone.some((j) => j.job_id === cur)) sel.value = cur;
 }
 
-async function submitGeneFamilyJob() {
+function collectGeneFamilyConfig() {
   const mode = $("gf-exec-mode").value;
   const src = $("gf-input-type").value;
   const cfg = {
@@ -969,6 +989,11 @@ async function submitGeneFamilyJob() {
     linked_tpm_matrix: $("gf-linked-tpm").value.trim(),
     upload_local_inputs: $("gf-upload-local").checked,
   };
+  return cfg;
+}
+
+async function submitGeneFamilyJob() {
+  const cfg = collectGeneFamilyConfig();
   try {
     const job = await api("/api/jobs", { method: "POST", body: JSON.stringify(cfg) });
     showSubmittedJob(job);

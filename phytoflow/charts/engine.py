@@ -428,12 +428,18 @@ class BioChartManager:
         """Use the same download and native Save As paths as chart exports."""
         if fmt not in ("zip", "pdf", "table"):
             raise ValueError("Unknown report format.")
+        return self.export_report(fmt, writer)
+
+    def export_report(self, fmt, writer):
+        """Register one trusted writer's output for both download bridges."""
+        if fmt not in ("zip", "pdf", "table", "png", "svg", "html"):
+            raise ValueError("Unknown report format.")
         key = "ev_" + secrets.token_hex(12)
         folder = self.root / key
         folder.mkdir(mode=0o700)
         try:
             output = writer(folder)
-            if output.resolve().parent != folder or not output.is_file():
+            if output.is_symlink() or output.resolve().parent != folder or not output.is_file():
                 raise ValueError("Invalid export.")
             self._register_files(key, {fmt:output})
         except Exception:
@@ -442,7 +448,7 @@ class BioChartManager:
         return {"render_id":key, "format":fmt, "name":output.name, "file":f"/api/charts/file/{key}/{fmt}"}
 
     def resolve_render_file(self, render_id: str, fmt: str) -> Optional[Path]:
-        if fmt not in ("png", "svg", "pdf", "zip", "recipe", "table"):
+        if fmt not in ("png", "svg", "pdf", "zip", "recipe", "table", "html"):
             return None
         with self._lock:
             files = self._renders.get(render_id)

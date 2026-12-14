@@ -813,5 +813,27 @@
     shell(open);
     if(access())loadPage(e.page?.page||1);
   }
-  window.Evidence={show,languageChanged,openJob};
+  async function openResearch(data, cfg) {
+    if(e.busy) throw Error(lang("基因证据正在计算","Evidence is busy"));
+    if((e.notes.size||Object.keys(e.slots).length)&&!confirm(lang("替换基因证据中的当前输入与备注？","Replace current evidence inputs and notes?"))) return;
+    if(!e.initialized){e.initialized=true;shell(true);}
+    switchView("evidence");
+    await busy(lang("正在核对全量基因与全局 BH…","Checking all genes and global BH…"),async()=>{
+      const load=(kind,name)=>send("source/"+kind+"?encoding=auto&name="+encodeURIComponent(name+".tsv"),new Blob([data[kind]]));
+      const fit=await load("fit",(cfg.demo?"Demo_":"")+"global_BH_"+cfg.condition+"_vs_"+cfg.control);
+      const family=data.family?await load("family",cfg.reference):null;
+      reset();
+      setSlot("fit_1",fit);
+      if(family)setSlot("family",family);
+      e.demo=cfg.demo;
+      $("ev-alpha").value=e.config.alpha=cfg.alpha;
+      $("ev-lfc").value=e.config.lfc=cfg.effect;
+      const label=(cfg.demo?"Demo ":"")+"Global BH "+cfg.condition.slice(0,11)+" / "+cfg.control.slice(0,10);
+      root.querySelector('[data-fit="0"]').value=e.config.labels[0]=label;
+      await compute();
+      message(lang("已使用全部比较的全局 BH","Global BH across comparisons")+
+        (family?" · "+cfg.reference+" "+data.matched+" / "+data.total+" IDs":""));
+    });
+  }
+  window.Evidence={show,languageChanged,openJob,openResearch};
 })();

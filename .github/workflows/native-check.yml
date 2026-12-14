@@ -65,7 +65,7 @@ jobs:
           else
             ./dist/PhytoFlow/PhytoFlow.exe
           fi
-          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files'] and r['native_evidence_project'] and r['native_evidence_chart'] and r['save_callbacks']==4"
+          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files'] and r['native_evidence_project'] and r['native_evidence_chart'] and r['native_branch_contrast'] and r['native_evolution_project'] and r['save_callbacks']==5"
           python -I -S scripts/audit_evidence.py demo-evidence.zip
           test -s demo-chart.zip
       - name: Reproduce the packaged demo outside the checkout
@@ -88,6 +88,13 @@ jobs:
                   identical=a.size==b.size and a.convert('RGBA').tobytes()==b.convert('RGBA').tobytes()
               file=Path('native-results.json')
               result=json.loads(file.read_text())
+              evo=Path(t)/'evolution'
+              with zipfile.ZipFile('demo-evolution.zip') as z:
+                  z.extractall(evo)
+              subprocess.run([sys.executable,'-I',str(evo/'reproduce.py')],cwd=t,check=True)
+              for src in (evo/'results').iterdir():
+                  assert src.read_bytes()==(evo/'reproduced'/src.name).read_bytes(),src.name
+              result.update(evolution_replay=True)
               result.update(replay=True, same_pixels=identical)
               file.write_text(json.dumps(result,indent=2)+'\n')
               assert identical

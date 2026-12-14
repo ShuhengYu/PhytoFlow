@@ -1,128 +1,51 @@
-# PhytoFlow v0.6.0a3 · Alpha 3 试用版
+# PhytoFlow · Plant genomics workbench
 
-A bilingual plant omics desktop workbench for RNA-seq, gene families and **31 offline chart types**. Compare up to three full differential expression tables in Gene evidence, inspect individual genes, and save a portable project with your filters and notes.
+**v0.7.0a3 试用版**　「基因组与联合分析」包含组装与注释质评、泛基因组与泛家族、多物种家族、多处理比较和共表达网络。可从 M1 读取计数，在基因证据中联查同参考的 M2 成员，或从表达矩阵拟合 WGCNA。五个专题均可把结果送入绘图工坊。见[输入格式](docs/RESEARCH_v0.7.0a2_zh.md)和[新版建网与联查指南](docs/RESEARCH_v0.7.0a3_zh.md)。
 
-**[下载 v0.6.0a3 · Download](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.6.0a3)**　·　[校验值 · SHA-256](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/SHA256SUMS.txt)　·　[基因证据指南](docs/EVIDENCE_v0.6.0a3_zh.md)　·　[绘图专题指南](docs/BIOCHART_v0.6.0_zh.md)　·　[更新记录](CHANGELOG.md)
+This preview connects assembly statistics, ingroup gene content, family members, shared-control screens and co-expression to the plot studio. Fitting uses a separately installed Rscript with WGCNA, dynamicTreeCut and matrixStats, locally or via Windows WSL. You can export an R kit or inspect existing network tables without R. Use Back or Alt + Left to return to the previous analysis.
 
-| Platform · 平台 | Desktop archive · 程序包 | Start · 启动方式 |
-| --- | --- | --- |
-| Windows x64 | [PhytoFlow-Windows-x64.zip](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/PhytoFlow-Windows-x64.zip) | 完整解压，双击 `PhytoFlow.exe`，保留 `_internal` |
-| macOS Apple silicon · M 系列 | [PhytoFlow-macOS-arm64.zip](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/PhytoFlow-macOS-arm64.zip) | 解压后将 `PhytoFlow.app` 移至「应用程序」 |
-| macOS Intel | [PhytoFlow-macOS-x86_64.zip](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/PhytoFlow-macOS-x86_64.zip) | 解压后将 `PhytoFlow.app` 移至「应用程序」 |
-| Linux x64 | [PhytoFlow-Linux-x64.tar.gz](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.6.0a3/PhytoFlow-Linux-x64.tar.gz) | 解压后运行 `./PhytoFlow/PhytoFlow`，可加 `--web` |
+**v0.7.0a1 引入的进化工作区**　打开「基因组进化」，先用八物种模拟项目体验。选择 H1 的「对照」，点「树、Ks 与核型合图」。点物种旁的 Ks 小图可核查区间，点参考投影色带可沿区块编号追到点图。详见[基因组进化与 WGDI 使用指南](docs/EVOLUTION_v0.7.0a1_zh.md)。该预览默认使用独立的 0.7 工作区，旧的自定义 `PHYTOFLOW_DATA_DIR` 仍优先。
 
-本版为公开试用版。默认沿用 0.6 试用工作区，与 [v0.5.2 稳定版](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2) 分开。自定义的 `PHYTOFLOW_DATA_DIR` 优先。请在退出前把需要保留的项目与图稿另存为 ZIP。项目含输入数据和备注，分享前请检查权限和隐私。
+The source preview adds an offline workspace for comparative plant genomics. Connect WGDI blocks, Ks, rooted species trees, MCMCTree intervals, CAFE5 changes and chromosome segments. Inspect multiple outgroups, compare topologies and single-gene trees, and follow OrthoFinder members to individual anchor neighborhoods. The eight-taxon simulation shows 19 of 24 linked views. Attach a proposed chromosome order or a WGDI paint to an internal node and inspect individual target intervals. Additional inputs enable chain diagnostics, dating sensitivity, family refits, member locations and within-family anchor pairs. External analyses use separately installed tools on Linux, macOS, WSL or a configured SSH server.
 
-**快速体验**　打开「基因证据」，选择「达标未入图」，查看模拟基因 DemoA01。它在三份结果中均达标，按表达方差排第 15。将热图行数从 10 改为 15，再点「更新结果」。该基因会进入热图，三份结果共同达标的基因仍为 8 个。也可以在详情页把基因定位到火山图。
+新项目可只导入一个图层。已有结果从「导入数据」开始，准备分析从「运行工具」开始。多物种任务包可用 OrthoFinder 根层级家族表和共线性筛选候选建树位点。可以抽样或分批补算 Ks，逐条剔除染色体检查峰位，按共同参考锚点回查自比关系，对照两套定年，导出带图的单文件离线核查报告。请独立核验直系同源关系、时间校准与加倍假说。
 
-**First run**　Check the archive against the release checksum before extracting it. Keep the whole folder together. Windows uses Edge WebView2. Linux builds target Ubuntu 24.04 x86-64. Add `--web` to use a local browser. The programs have no publisher signature. The Mac builds are not notarized. Follow the Mac instructions below if necessary.
+**核对 Ks 的估计方法**　同时提供共线性区块和含 NG86、YN00 的基因对表，即可从「Ks 峰」导出一份交互网页。固定共同锚点，点开跨过所选窗口边界的区块，逐对查看缺失、极值与重复权重。完整自比对还可比较带宽、序列剔除和显示范围。
 
-The preview has its own 0.6 workspace by default. Keep it separate from the stable workspace if setting `PHYTOFLOW_DATA_DIR`. The [standalone audit script](scripts/audit_evidence.py) checks saved gene evidence projects with the Python 3.10+ standard library. Run `python -I -S scripts/audit_evidence.py PhytoFlow_Evidence.zip`. To generate a simulated offline gallery with 15 views across seven topics, use `python scripts/build_biochart_examples.py dist/gallery_new` with a new output path.
+**按科开展比较**　分开指定定根物种、项目外群和投影参考。一个计划可排 48 个物种，最多 1,176 组含自比的比较。计算结果按桌面容量分卷，也可以按原编号单独汇集。导入根层家族成员表后，能从候选分支追到各物种的同家族自比锚点、单对 Ks、原始区块和具体基因。
 
-Keep `RUNTIME_NOTICES.txt`, `RUNTIME_COMPONENTS.json` and `THIRD_PARTY_LICENSES.md` with the application. Look in `_internal` on Windows and Linux or `Contents/Resources` on macOS.
+**拷贝树**　从 HOG 的逐物种拷贝数和候选 Ks 窗口筛选家族。按 OG 对照两套多拷贝基因树，保留分支外成员，用原始基因 ID 回查物种间直接锚点。可导出任务包，在已有 OrthoFinder 结果目录批量收集树或用 MAFFT 和 IQ-TREE 2 重建蛋白树。核对日志后，可按方法名启用 SH-aLRT 与 UFBoot 敏感性检查。
 
-## Historical results and stable release
+**长区块偏差**　在 Ks 峰图中拖选区间，比较按锚点数优先和按固定哈希顺序取同样数量的区块。点曲线改变数量，检查两种取法的重叠、缺值与界线上的并列，再回到点图看具体区块。
 
-The numerical manuscript records use v0.5.1 and v0.5.2. They do not describe this preview. The refreshed [stable downloads](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2) use [aa59b29](https://github.com/ShuhengYu/PhytoFlow/tree/aa59b29850785bc77f5bd01dbdda5630d4fd744f), which postdates the original v0.5.2 tag. See the [scientific verification record](docs/review_v0.5.1/VALIDATION_zh.md).
+**家族锚点矩阵**　读入 N0 成员表和带基因 ID 的共线区块，从「家族拷贝」逐对检查种内与种间锚点。外群始终在表中。两物种各有三份拷贝时，六种一一配法可能同时满足共线条件。改变区块过滤条件，核对有几种配法仍可行、哪些基因对在所有配法中都出现。
 
-### First launch on macOS · Mac 首次打开
+**祖先核型**　给内部节点登记文献模型，逐个检查现生物种和外群。符号顺序按相邻区块检查，WGDI 分段表按组核对覆盖。点矩阵中的数字可回查区间与投影证据。
 
-Both v0.6.0a3 Mac executables have ad hoc signatures. They lack Apple Developer ID signatures and notarization, so macOS may block the first launch. The automated native window tests did not cover first launch after download on a user's Mac.
+**第一次使用**　打开「分析向导」，选择共线与邻域、外群与核型、加倍假说、物种树与定根、时间与校准或扩张与收缩。点绿色图名直接进入，灰色行列出所需输入。在综合树点「逐枝展开」，可把每条内部枝的家族变化、节点年代和候选事件直接放在分叉旁。
 
-| About This Mac · 关于本机 | Download · 下载文件 |
-| --- | --- |
-| Apple silicon · Apple 芯片（M 系列） | `PhytoFlow-macOS-arm64.zip` |
-| Intel processor · Intel 处理器 | `PhytoFlow-macOS-x86_64.zip` |
+多物种任务分卷时，可在「分卷索引」按物种和内外群关系打开目标点图。读取大项目时可以查看当前步骤并取消。对 OrthoFinder 结果，使用「家族拷贝 → 内群各一份，外群有例外」定位受外群选择影响的家族。
 
-1. In Terminal, type `shasum -a 256` followed by a space, drag the **Mac ZIP** into the window and press Return. Compare all 64 characters with the same filename in the trusted release record. A match confirms file integrity only.
-2. If you trust the source and your institution allows it, extract the ZIP, move `PhytoFlow.app` to Applications and open it. If the alert only says Apple cannot verify the developer or check the app for malware, choose **Done**. Follow [Apple's instructions](https://support.apple.com/en-us/102445) under **System Settings → Privacy & Security → Open Anyway** for PhytoFlow only.
-3. **Stop** if the digest differs or macOS reports damage or malware. If the option is unavailable on a managed Mac, contact IT. Keep system protections enabled.
+## Run locally
+Use Python 3.10 or later in an isolated environment.
 
-两个 Mac 版本均为临时签名，尚未使用 Apple Developer ID 签名或通过 Apple 公证。首次启动时系统可能拦截应用。自动化窗口测试未覆盖用户下载后的首次启动。
+    python -m pip install -r requirements.txt
+    python -m phytoflow.main
 
-1. 在「终端」输入 `shasum -a 256` 并加一个空格，拖入上表对应的 **Mac 安装包 ZIP** 后回车。与可信发行记录中同名文件的 64 位摘要逐位核对。摘要一致只说明文件相同。
-2. 确认来源可信、摘要一致且单位允许后，解压并将 `PhytoFlow.app` 移至「应用程序」再打开。仅当提示 Apple 无法验证开发者或无法检查是否含恶意软件时，点「完成」，再按 [Apple 官方说明](https://support.apple.com/zh-cn/102445) 前往「系统设置 → 隐私与安全性」，仅对 PhytoFlow 选择「仍要打开」并确认。
-3. **摘要不符、提示已损坏或检测到恶意软件时，请停止操作。** 受管理的 Mac 若无此选项，请联系单位 IT 人员。请保留系统安全保护。
+For browser mode on loopback, append --web. On Linux install the gi and cairo
+bindings with GTK 3 and WebKitGTK 4.1 or 4.0. The workbench reads local results
+without WGDI, IQ-TREE 2, MCMCTree, MAFFT or CAFE5. The separate job kits and
+explicit run commands use installed executables. See docs/ for formats and limits.
 
-## Start from a checkout
+## Desktop verification
+Install the development dependencies and check the source and frozen app.
 
-Use Python 3.10 or later and an activated virtual environment. Run these commands in the repository root.
+    python -m pytest -q
+    python -m PyInstaller --clean --noconfirm phytoflow.spec
+    python scripts/package_desktop.py x86_64
+    python scripts/smoke_desktop.py build/release-check --ui --research
 
-```sh
-python -m pip install -r requirements.txt
-python -m phytoflow.main
-```
-
-Use `python -m phytoflow.main --web` to launch in the default browser. For a packaged build, verify the archive SHA-256 against the release record before extracting the entire directory. Keep the executable together with its dependencies. Follow your institution's rules for unsigned packages.
-
-## First analysis
-
-1. Select the built-in local RNA demonstration, run preflight, then start the job. This uses synthetic data and the demo quantifier.
-2. Open the completed report, inspect the count matrix and compare the recorded method with your selection. Replot at a second threshold. Each replot is saved below `results/replots` and the original analysis remains available.
-3. For your own data choose one of the routes below. Use exactly two groups. A sample sheet needs unique `sample` and `condition` columns. For reads, add `fastq_1` and, for paired data, `fastq_2`. Use absolute paths accessible in the execution environment. The upload option stages the listed desktop libraries and rewrites the paths for the worker.
-4. For a family analysis, supply reference FASTA and GFF3/GTF from the same assembly, a profile HMM, and optionally a completed expression job with matching locus identifiers. Check the matched and untested counts and the interval provenance before interpreting the heatmap.
-
-| Task | Local desktop | SSH Linux |
-| --- | --- | --- |
-| Real reads | Native Kallisto on PATH | fastp, Salmon or HISAT2 plus samtools and featureCounts |
-| Differential expression | Python moderated t test | R with DESeq2 or edgeR |
-| Protein family | HMMER, MAFFT and UPGMA | HMMER and/or BLAST seed, MAFFT, FastTree or IQ-TREE |
-| Charts | Paste, import or use job results | Rendered on the desktop |
-
-For SSH, first verify the host identity using your normal OpenSSH setup. The app uses batch mode and strict known-host checking. Add your own server profile, an absolute writable Linux work directory, the Conda base and three environment names. Probe the profile before starting. Use Reconnect on an existing job after a connection loss. Creating a new job creates a separate run.
-
-For a count matrix, use unique gene IDs in the first column followed by nonnegative integer counts. The remaining columns must match the sample sheet exactly. Do not supply TPM or CPM. The paired-end guard checks a prefix of up to 2,000 pairs per library. For tagged libraries use appropriately processed gene counts. The annotation table requires `gene_id`, `term_id`, `term_name` and optionally `ontology`, in that order. Convert native GAF and eggNOG output first.
-
-## Results and limitations
-
-The R worker now converts gene-level Salmon TPM to scaled counts before fitting. It uses unrounded effects and adjusted P values for DEG selection. Over-representation uses the genes with valid statistics and retains zero-hit terms in the correction. The local and remote statistical models differ. A replot changes selection thresholds on an existing fit.
-
-| Contrast | Primary DESeq2 calls | Alignment-based DESeq2 calls | Shared |
-| --- | ---: | ---: | ---: |
-| B. napus 2205, 24 h vs 0 h under NaHCO3 | 15,489 | 16,893 | 13,482 |
-| B. rapa BL3F3, CC vs KK | 257 | 331 | 169 |
-
-The [original B. napus study](https://www.mdpi.com/2073-4425/13/8/1493) used line 2205 in this subset. Darmor-bzh v10 is the mapping reference. The [B. rapa study](https://pubmed.ncbi.nlm.nih.gov/37199824/) compared nvQTL7 genotypes. The Arabidopsis analysis uses published [GSE289280](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE289280) counts for ten wild-type samples, yielding 8,870 DESeq2 calls and 117 significant GO terms. The [supplement](manuscript/Supplementary_Information.md) lists the individual accessions, count sensitivity and historical thread settings.
-
-Inferred transcript intervals do not establish true exon boundaries. Protein-family calls, distance classes, Ka/Ks ratios and promoter matches are exploratory. The workbench supports a two-group comparison. It does not resolve homeolog-specific read allocation or infer genome duplication from synteny.
-
-## Rebuild the paper and check the software
-
-```sh
-python -m pytest -q
-python -m pip install "python-docx>=1.1"
-python scripts/build_v05_manuscript_figures.py
-python scripts/export_manuscript.py
-```
-
-The figure script reads [validation.json](docs/review_v0.5.1/validation.json) and the motif library. It replaces only the marked Markdown tables. Edit narrative text in the [manuscript](manuscript/PhytoFlow_Manuscript_Draft.md) and supplement. The exporter reads both source files and bundles only the linked images. Historical Sprint B launchers require the original laboratory environment. The internal count-level replay package and the original reads are separate from this checkout.
-
-## Check the packaged interface
-
-After building the desktop folder, run `python scripts/smoke_desktop.py dist --ui` from the checkout. The optional UI test needs Node.js, Playwright and a Chromium browser on the development machine. Set `PHYTOFLOW_BROWSER=chrome` to use an installed Chrome. End users do not need Node.js or Playwright.
-
-The check launches the packaged service with a temporary data directory and tests both demo workflows, gene evidence projects, all 31 chart previews, filtering, zoom, export state and responsive layouts in Chinese and English. It uses a browser and leaves verification of the native window and platform file dialogs to a separate desktop test.
-
-The [follow-up validation](docs/review_v0.5.2/VALIDATION_zh.md) distinguishes native UI
-checks, saved-file checks and plant reprocessing from the results of the original release.
-See the [comparison guide](scripts/compare/README.md) for the experiments behind Tables S7–S10.
-
-## Replay a BioChart export from v0.6.0a3
-
-Each newly exported chart ZIP includes the plotting table, settings, rendering modules,
-license, pinned direct Python requirements and a bilingual README. Review the table and
-recipe before sharing. In a compatible fresh Python environment, extract the whole ZIP,
-install its requirements and run `python reproduce_chart.py`. Rendering is offline once
-the dependencies are installed. The desktop executable and a source checkout are not needed.
-Older ZIPs do not acquire the new runtime automatically. Re-export them with the updated build.
-
-The script verifies the exact bytes and shape of the normalized table. Preserve line endings
-when moving it between operating systems. Review `import_warnings` in `recipe.json` for limits
-that applied during import. The table in the ZIP contains all retained rows, including rows
-that may be hidden in a plot. The new files are written to `reproduced/` beside the launcher.
-
-Open an exported ZIP in the chart gallery to edit it without executing bundled code. Cross-platform recomputation of log values can differ at the last few digits. A checksum mismatch still stops strict script replay. See the [comparison rules](docs/EVIDENCE_v0.6.0a3_zh.md) before opting in to a separate roundoff report.
-
-## License
-
-[MIT](LICENSE) covers the application. External software and reference data retain their own [licenses and citation requirements](THIRD_PARTY_LICENSES.md).
+Use arm64 for an Apple Silicon build. UI checks require Node, Playwright and
+Chromium. The included CI recipes describe supported checks. This local source
+preview is separate from GitHub releases and excludes manuscript drafts, private
+archives, original research inputs, user profiles and external analysis binaries.

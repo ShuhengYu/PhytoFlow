@@ -2,63 +2,56 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
-## [v0.6.0a3] — 2026-12-13
+## v0.7.0a3 · WGCNA and linked analyses · Preview
 
-**Alpha 3 · 公开试用版**　请按处理器选择下方的桌面包。Apple M 系列选 `macOS-arm64`，Intel Mac 选 `macOS-x86_64`。下载完整程序包并核验 `SHA256SUMS.txt`。Windows 和 Linux 请保留整个目录。Mac 解压后将应用移至「应用程序」。本版未使用 Apple Developer ID 签名，未公证。请参阅 [Mac 首次启动与校验说明](https://github.com/ShuhengYu/PhytoFlow/blob/v0.6.0a3/README.md#first-launch-on-macos--mac-首次打开)。若系统提示损坏、恶意软件或哈希不符，请停止使用。
+- Fit signed co-expression networks from counts or normalized log data with an optional external R installation. Export portable inputs, script, QC, module membership, adjusted tests, TOM edges and software versions.
+- Report fallback powers, edge caps and pre/post-cap degree. Support coverage-first or global edge ranking, including empty graphs.
+- Reuse M1 counts, combine a globally adjusted treatment contrast with matching family IDs, and send five result types and module–trait associations to the chart studio.
+- Support large plant count tables within explicit row, cell and gene–contrast budgets. Keep the full input behind a short read-only preview.
 
-- 新增基因证据工作区。并排查看最多三份差异结果，区分未受检与未达标，按基因查明热图选行原因，添加备注并保存项目。
-- 工坊现有 31 类离线图，含 7 个植物研究专题、15 种专题视图。支持回开图稿 ZIP、火山图定位和图中数据核查。
-- 修正临界数值判定和跨平台复现提示。项目和图稿均含数据，分享前请检查权限。默认使用独立的 0.6 试用目录。
+## v0.7.0a2 · Integrated analyses · Local preview
 
-**English**　Compare gene-level evidence, annotate candidates, reopen plot bundles, and audit project statistics with Python's standard library. This alpha adds seven plant visualization topics and 15 views. It retains strict checks on exported tables and reports small platform differences in derived display values. The preview uses a separate workspace by default.
+- Add visible back navigation, per-tab drafts, local memory and disk checks, and links from RNA-seq and family analyses.
+- Stream FASTA lengths and base counts, read FAI and annotation summaries, and compare gene content with explicit outgroups and missing calls.
+- Queue local family jobs sequentially and combine completed jobs. Run shared-control integer count screens with within-contrast and global BH adjustments.
+- Import WGCNA networks and export Gephi tables, SVG views and replayable input archives. External assemblers and WGCNA fitting are separate.
 
-[基因证据 · Gene evidence](https://github.com/ShuhengYu/PhytoFlow/blob/v0.6.0a3/docs/EVIDENCE_v0.6.0a3_zh.md) · [绘图专题 · Charts](https://github.com/ShuhengYu/PhytoFlow/blob/v0.6.0a3/docs/BIOCHART_v0.6.0_zh.md) · [稳定版 · Stable v0.5.2](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2)
+## v0.7.0a1 · Genome evolution · Development preview
 
-## [v0.5.2] — 2026-12-12
+- Let GTK finish delivering native file and export replies before closing the last window. Add a controlled close-during-export check and cancel stale dialog probes.
+- Keep the Ks smoothing grid and prominence reference independent of the plotted range. Flag possible YN00 ceiling values while preserving the original estimates.
+- Export a self-contained Chinese-language report comparing NG86 and YN00 on the same WGDI anchors. Inspect window transitions, missing values, repeated pairs and sensitivity to peak settings.
 
-- Redesigned the bilingual desktop interface, workflow summaries, job history, server setup and plugin navigation.
-- Open the plot studio directly in the 24-chart gallery, filter by use, save favorites locally and preview figures alongside their settings.
-- Invalidate old checks and exports when inputs change. Preserve SSH transfer checks across patch versions.
-- Verify extracted desktop archives on Windows x64, Linux x64 and both Mac architectures with both demos and all 24 chart previews in Chromium. Publish the verified archives with SHA-256 checksums.
-- Retain the v0.5.1 manuscript and scientific validation snapshot unchanged.
+- Trace named anchors among members of a root HOG, including outgroups, in the Copy numbers view. Count complete one-to-one assignments per comparison before and after block filters and inspect how many use each pair.
+- Compare a fixed Ks window across prefixes sorted by anchor count and by a reproducible hash. Inspect overlap, missing medians and all possible proportions when the cutoff splits tied lengths. Follow the last retained block back to the dot plot.
+- Compare paired multi-copy gene trees using exact N0 member IDs, including other root HOGs in the same OG. Inspect self Ks and cross-species links separately. Collect the selected OG trees or rebuild protein trees with MAFFT and IQ-TREE 2 in a portable job kit.
+- Optionally check SH-aLRT and UFBoot for a declared method on fully linked groups. Keep missing labels separate. Review the alignment and bootstrap diagnostics in tree_qc.tsv before interpreting support.
+- Filter by per-taxon copy bounds and audit the coverage of selected controls, including hidden outgroups. Check group counts at an explicit threshold and export the complete selection trail.
+- Attach proposed chromosome models to internal nodes. Check symbolic neighbors on input or projected tracks and WGDI color coverage across all taxa, including controls. Inspect the individual spans, supporting blocks and target ranks.
+- Record command file hashes without storing executable paths. Check for software changes before reusing a family task. Collect existing results offline.
 
-## [v0.5.1] — 2026-12-12
+- Navigate indexed WGDI volumes by focal species and outgroup role. Verify a selected ZIP and every receipt before switching to its dot plot. Track or cancel large imports at checkpoints.
+- Inspect families with one copy in each ingroup species and a different count in at least one outgroup. Keep full-matrix filters while viewing only the ingroup.
 
-This release supersedes the scientific interpretation and numerical summaries below for v0.5.0. Existing jobs are preserved. Rerun RNA analyses to apply the new count definition and enrichment background.
-
-- Corrected PRJNA682529 to the line 2205 NaHCO3 time course. Refit nine archived analyses. The primary Salmon input now uses scaled TPM. The four summed-estimate fits remain sensitivity analyses.
-- Removed pre-selection rounding and cross-unit expression filters in manuscript comparisons. Limited primary over-representation to tested genes and retained the full eligible term table.
-- Enforced sample and count matching, paired library checks and mode-specific method validation. Shared the transcript interval parser across RNA and protein workflows.
-- Added original annotation snapshots, versioned replots and threshold-aware family links. Repaired adjusted-P column inference.
-- Added strict SSH host verification, staged downloads with result checksums, reconnect controls, disk-backed uploads and explicit library path remapping. New installations have no laboratory server profile.
-- Rebuilt manuscript tables and figures from a frozen snapshot. Word and LaTeX now share the Markdown source. See [v0.5.1 verification](docs/review_v0.5.1/VALIDATION_zh.md).
-
-## [v0.5.0] — 2026-12-12
-
-### Added
-- **Gmove Exon-less `CDS + UTR` Reconstruction**: Automatic contiguous `CDS + UTR` interval merging in both `phytoflow/core/preflight.py` and `plugins/plant-rnaseq/scripts/run_rnaseq_remote.py` for exon-less Genoscope/Gmove plant GFF3s (verified 100% recovery of all 108,190 loci on BnaOmics *Brassica napus* Darmor-bzh v10).
-- **3′-Tag / UMI Paired-End Protocol Guard (`PROTOCOL_3PRIME_MISMATCH`)**: Pre-alignment check in `preflight.py` and `run_rnaseq_remote.py` blocking asymmetric poly(T)10 / mate-length 3′-UMI libraries before `fastp` and directing users to Matrix mode.
-- **First-Class Remote Matrix Route (`input_type="matrix"`)**: Direct server-side `DESeq2`/`edgeR` + full-universe GO/KEGG enrichment for author UMI/count tables, emitting honest `cpm_matrix.tsv` without fabricating TPM.
-- **Physical Opposite-Strand Cis-Element Deduplication**: Emits `cis_elements_canonical_sites.tsv` collapsing opposite-strand reverse-complement pairs (e.g., MeJA `CGTCA-motif`/`TGACG-motif` → `MeJA_CGTCA_TGACG`) alongside raw strand hits.
-- **M2 Identity Separation**: Explicit three-column separation (`project_id`, `gene_id`, `official_symbol`) in `family_members.tsv`.
-- **Full Real-Server Sprint B Revalidation & v0.5.0 Manuscript Suite**:
-  - 19.39 GB allotetraploid *B. napus* `PRJNA682529` (`Salmon` vs `HISAT2+featureCounts` $r=0.9823$, `DESeq2` vs `edgeR` $r=0.99996$, 0 sign flips; linked 291-member `BnaWRKY` with balanced A/C subgenome response).
-  - Full 10-WT *A. thaliana* `GSE289280` Author-UMI Matrix validation (8/8 canonical markers incl. `WRKY53`/`WRKY6`; linked `AtWRKY` & `AtNAC`).
-  - 1.05 GB diploid *B. rapa* `PRJDB14827` standard-PE dual-engine validation ($r=0.9661$ / $0.9997$, 0 sign flips) + 5-portal real production M2 worker benchmark (`75.0–135.3 s`).
-
-### Fixed (Sprint A Scientific & Engineering Hardening)
-- **Nei–Gojobori (1986) $K_a/K_s$ Stop-Codon Bias**: Excluded stop-codon point mutations per codon position per Nei & Gojobori (1986) Eq. 1 (`127/127` exact `Sd`/`Nd` match vs `KaKs_Calculator 2.0 -m NG`; $K_a/K_s$ $r=0.9989$; removed spurious `"Purifying selection"` labels on saturated/$K_s \approx 0$ pairs).
-- **Full-Universe GO BH FDR & Preserved DESeq2 `NA`**: Included $k=0$ eligible GO terms in BH multiple-testing denominator $m$ and preserved explicit `de_status` diagnostics (`ok`, `all_zero`, `independent_filtered`, `cooks_outlier_or_untested`).
-- **3-Way `gene:` Prefix Parity**: Harmonized Ensembl Plants `gene:` stripping across `preflight.py`, M1, and M2.
-- **Zero Silent Fallbacks**: Local non-demo M2 without HMM/FASTA raises explicit `RuntimeError`; 1-sample/group Python DE outputs `padj = NaN` (`no_replicates`).
-- **BioChart Gallery P0 Fixes**: Strict `padj` separation in Volcano (refuses to masquerade raw `pvalue` as FDR), exact 15-region 4-set Venn ellipse geometry, full-data 50k+ histogram ZIP export, uncapped 501+ sample PCA with exact 95% $\chi^2_2$ ellipse, Bray–Curtis PCoA guards, `"Other"` aggregation before 100% stacked-bar normalization, separate Pearson/Spearman $P$-values in scatter, `NA` gray cells in correlation heatmap, unclipped linkage in clustered heatmap, natural sort + 9+ groups in chromosome map, and monotonic preview revision export lock.
-- **Security & Thread Safety**: Scoped read-only HMAC `file_token` (rejecting master `api_token` in `?token=` with HTTP 401), `Cache-Control: no-store` on `/`, and shared global `MPL_RENDER_LOCK` (`69/69 pytest` passing).
-
-## [v0.4.0] — 2026-12-11
-- Added 24-tool 100%-offline **BioChart Gallery** with 4 input modes (`.xlsx`/`.csv`/`.tsv`, clipboard paste, plant demo templates, 1-click job-artifact import) and Illustrator SVG / TrueType PDF / 300–600 DPI PNG / script ZIP export (`50/50 pytest`).
-
-## [v0.3.0] — 2026-12-11
-- Redesigned desktop workbench UI, interactive table explorer, bilingual i18n/theme toggle, scoped read-only artifact links, and added macOS Intel x86\_64 CI target.
-
-## [v0.2.0] — 2026-12-11
-- Completed M1–M4 plant multi-omics workbench, initial RNA-seq & Gene Family pipelines, standalone Windows bundle, and initial manuscript draft.
+- Open the bilingual guide to find views for a research question and see which inputs are still needed. Switch tree figures between a compact index and an expanded row for each internal node, with branch changes, node ages and separate event labels.
+- Align species-specific self Ks profiles and karyotypes with the time tree. Check each denominator and restrict alternative runs to the same estimator and unit. Expand the figure to pan and zoom while keeping the active view and its filters.
+- Inspect the effect of omitting one local outgroup at a time on a fixed branch. Export matched marker draws and paired transitions between window classifications.
+- Added 24 linked views. The eight-taxon simulation includes two successive outgroups and 19 views. Additional data enable MCMC diagnostics, dating contrasts, CAFE5 refits, member locations and within-family anchor pairs.
+- Link observed N0 members to a chromosome and rank, follow same-family pairs within an event window, and separate pairs without scores from pairs outside the window. Inspect family changes under a second clock and compare family-level BH screens, including sensitivity to reported zeros.
+- Project named reference segments with explicit anchor and gap cutoffs. Inspect local support for a boundary on both sides and distinguish a direct span from one with unmapped intervening anchors.
+- Estimate and compare ortholog modes using complete loci and matched bootstrap draws. Audit the additional constraints contributed by comparisons between outgroups during marker selection.
+- Schedule up to 1,176 comparisons across 48 taxa, collect chosen jobs early or create indexed desktop volumes. Use normalized coordinates for member placement and original job numbers for Ks updates.
+- Compare a full CAFE5 run with an ingroup refit using matched edges and family IDs. Verify observed tip counts, inspect direction changes, and export both paired totals and the full union for the selected edge.
+- Trace shared reference anchors to self pairs and three mutually linked loci. Choose individual Ks overlays and add restartable WGDI Ks batches after a structural screen.
+- Recompute self Ks distributions after omitting each chromosome in turn. Inspect a fixed window, compare valid and missing counts and distinguish lack of coverage from loss of a mode.
+- Compare two independently scaled time trees by exact descendant sets. Check both endpoints of a nominated event against the second tree. View a single-file offline HTML review with an English analysis record.
+- Select an optional budget for new Ks runs using stable whole-block sampling. Structural coverage retains the complete set of filtered blocks. Audit the fate of each family submitted to CAFE5, with optional range filtering.
+- Optional per-locus maximum likelihood trees, IQ-TREE gCF and an independent split audit show which trees are decisive for each internal edge. Inspect aligned branches and colored reference tracks from the same atlas.
+- Compare rooted clades and unrooted splits on identical leaf sets, first on the full trees and then on both induced ingroups. Inspect the tips involved in a conflict or a missing resolution. The primary tree retains sole ownership of the dated nodes and family changes.
+- Inspect observed counts without a dated tree, link OrthoFinder N0 members to WGDI anchors by taxon and ID, and compare tip counts to the CAFE5 reconstruction before tracing a family across branches.
+- Added ksrates trio and consensus tables, a three-point check of supplied ortholog modes, an explicit overlay choice, scope notes printed with figures and an audit of directional P-values for reciprocal blocks.
+- Added an optional marker preparation script in multi-species kits. Check single-copy root HOGs, syntenic candidates or their intersection. The panel preserves outgroups and records exclusions, alignment positions and input checksums.
+- MCMCTree can run two additional prior-only chains and compare each node to the posterior. Verified PAML node identities map the traces back to their descendant sets. Separate raw time traces and equal-tailed intervals can be exported.
+- Added data-only import and standalone replay for genome evolution projects, with input checksums and per-comparison statistics.
+- Added WGDI, IQ-TREE 2, CAFE5 and MCMCTree job kits, explicit local and SSH runs, OrthoFinder input checks, recovery history and a multi-species WGDI plan. The analysis programs remain optional external installations.
+- Added a separate 0.7 preview workspace. The published 0.6.0a3 downloads and historical manuscript records remain unchanged.

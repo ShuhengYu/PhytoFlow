@@ -1,4 +1,5 @@
 """Exercise the real pywebview UI. Does not accept a browser fallback as a native pass."""
+from concurrent.futures import Future, TimeoutError as FutureTimeout
 import ctypes
 import faulthandler
 import importlib.metadata
@@ -8,9 +9,9 @@ import os
 from pathlib import Path
 import platform
 from queue import Empty, Queue
+from threading import Event
 import sys
 import tempfile
-import threading
 import time
 import traceback
 from zipfile import ZipFile
@@ -24,11 +25,47 @@ receipt = {"platform":platform.platform(),"arch":platform.machine(),"version":__
            "frozen":bool(getattr(sys,'frozen',False)),
            "pywebview":importlib.metadata.version("pywebview")}
 record = Path('native-results.json').resolve()
+# Optional GTK regression. Hold the last reply until a close attempt, after
+# the actual file write, without holding a file handle or blocking GTK.
+OVERLAP = sys.platform.startswith("linux") and os.getenv("PHYTOFLOW_NATIVE_CLOSE_PROBE") == "1"
+close_seen = Event()
+release_seen = Event()
+close_events = []
 
 
 def save():
     record.write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf8')
     print(ascii(receipt), flush=True)
+
+
+def _gtk_poll(glib, inspect_panel, timeout=1):
+    """Cancel an unclaimed UI poll before permitting the next attempt.
+
+    A delayed idle callback must never dismiss a later dialog. Once a poll has
+    begun, wait for its result instead of scheduling another native response.
+    """
+    result = Future()
+
+    def run():
+        if not result.set_running_or_notify_cancel():
+            return False
+        try:
+            found = inspect_panel()
+        except Exception as error:
+            result.set_exception(error)
+        else:
+            result.set_result(found)
+        return False
+
+    glib.idle_add(run, priority=glib.PRIORITY_DEFAULT)
+    try:
+        return result.result(timeout=timeout)
+    except FutureTimeout:
+        if result.cancel():
+            return False
+        # Already dispatched (or just finished). Propagate its actual result,
+        # including any exception raised on the main thread.
+        return result.result(timeout=10)
 
 
 def close_panel(target=None):
@@ -137,12 +174,10 @@ def close_panel(target=None):
             return True
         return False
     from gi.repository import Gtk, GLib
-    done = threading.Event()
-    hit = []
-    def cancel():
+
+    def inspect_panel():
         for panel in Gtk.Window.list_toplevels():
             if isinstance(panel,Gtk.FileChooserDialog) and panel.is_visible():
-                hit.append(True)
                 if target is None:
                     panel.response(Gtk.ResponseType.CANCEL)
                 else:
@@ -152,11 +187,10 @@ def close_panel(target=None):
                     else:
                         panel.set_filename(str(target))
                     GLib.timeout_add(600,lambda current=panel:current.response(Gtk.ResponseType.OK))
-        done.set()
+                return True
         return False
-    GLib.idle_add(cancel)
-    done.wait(1)
-    return bool(hit)
+
+    return _gtk_poll(GLib, inspect_panel)
 
 
 def wait(fn,timeout=30):
@@ -177,6 +211,14 @@ def exercise():
     # of the real bridge operation before opening any of the result files.
     original_save = main._save_chart
     saves = Queue()
+    armed = Event()
+    if OVERLAP:
+        def observe_close():
+            close_events.append(time.monotonic())
+            close_seen.set()
+
+        w.events.closing += observe_close
+
     def observe_save(*args, **kwargs):
         try:
             ok = original_save(*args, **kwargs)
@@ -184,6 +226,8 @@ def exercise():
             saves.put(exc)
             raise
         saves.put(ok)
+        if armed.is_set() and close_seen.wait(25):
+            release_seen.set()
         return ok
     def check_save(file, expected=True):
         try:
@@ -332,7 +376,42 @@ def exercise():
         js("document.querySelector('#bc-reopen-note button').click()")
         wait(lambda: js("document.getElementById('view-evidence').classList.contains('active') && document.getElementById('ev-count').textContent==='1 / 36'"))
         receipt['native_evidence_chart']=True
-        receipt['save_callbacks']=4
+        save()
+        js("document.querySelector('[data-view=\"evolution\"]').click()")
+        def evolution_ready():
+            return js("document.querySelector('#view-evolution')?.getAttribute('aria-busy')==='false' && !!document.querySelector('#ex-picture svg')")
+        wait(evolution_ready)
+        assert js("window.Evolution.inputs.S().demo && window.Evolution.inputs.S().charts.includes('locus')")
+        js("document.querySelector('#view-evolution [data-ex=\"toggle-in\"]').click()")
+        wait(evolution_ready)
+        assert js("window.Evolution.inputs.S().branches.filter(x=>x.visible).length") == 10
+        js("document.querySelector('#view-evolution [data-ex=\"undo\"]').click()")
+        wait(evolution_ready)
+        js("document.querySelector('#view-evolution [data-ex=\"contrast\"]').click()")
+        wait(evolution_ready)
+        assert js("window.Evolution.inputs.V().chart==='contrast'")
+        receipt["native_branch_contrast"]=True
+        evolution=directory/"PhytoFlow_Evolution.zip"
+        if OVERLAP:
+            armed.set()
+        w.create_file_dialog=save_in_fixture
+        js("document.querySelector('#ex-exports').click()")
+        wait(lambda:js("!!document.querySelector('#ex-dialog[open] [data-key=\"zip\"]')"))
+        js("setTimeout(()=>document.querySelector('#ex-dialog [data-key=\"zip\"]').click(),100);true")
+        time.sleep(2)
+        wait(lambda:close_panel(evolution),30)
+        check_save(evolution)
+        w.create_file_dialog=original_dialog
+        with ZipFile(evolution) as archive:
+            assert archive.testzip() is None
+            manifest=json.loads(archive.read("project.json"))
+            assert manifest["simulated"] and manifest["view"]["outgroups"]==["Cle","Cpa"]
+            assert manifest["view"]["chart"]=="contrast"
+            assert archive.read("results/contrast.tsv")
+        if os.getenv("GITHUB_ACTIONS")=="true":
+            shutil.copyfile(evolution,"demo-evolution.zip")
+        receipt["native_evolution_project"]=True
+        receipt['save_callbacks']=5
         receipt['passed']=all(receipt.get(key) for key in ('pick_directory_selected','pick_file_selected'))
     except Exception as e:
         close_panel()
@@ -361,5 +440,13 @@ if __name__=='__main__':
         os.environ["PHYTOFLOW_DATA_DIR"]=tmp
         save()
         main.cli()
+        receipt["main_returned"] = True
+        if OVERLAP:
+            receipt["overlap_released"] = release_seen.wait(5)
+            receipt["close_events"] = len(close_events)
+            if not (len(close_events) >= 2 and receipt["overlap_released"]):
+                receipt["passed"] = False
+                receipt["failure"] = "GTK closed with a pending native reply"
+        save()
         if not receipt.get("passed"):
             raise SystemExit(1)

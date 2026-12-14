@@ -1240,6 +1240,26 @@
     box.textContent = prefix + "PhytoFlow " + version + " · " + text;
   }
 
+  async function openResearch(id, rows, options = {}, demo = false) {
+    const field = x => /["\t\r\n]/.test(String(x)) ? '"' + String(x).replaceAll('"','""') + '"' : String(x);
+    const body = rows.map(r => r.map(field).join("\t")).join("\n");
+    const ds = await api("/api/charts/parse", {method:"POST",body:JSON.stringify({
+      chart_id:id,filename:(demo?"Synthetic_":"Research_")+id+".tsv",
+      content_text:body,encoding:"utf-8",source_kind:demo?"demo":"upload"
+    })});
+    switchStudioTab("gallery");
+    switchView("studio");
+    if (!await openChartWorkbench(id,false)) return;
+    applyDataset(ds);
+    const mapping = Object.fromEntries(rows[0].map(k=>[k,k]));
+    buildColumnMapper(bcState.activeChart, ds, mapping);
+    buildChartOptionsForm(bcState.activeChart, options);
+    for (const key of ["title","xlabel","ylabel"]) $("bc-opt-"+key).value =
+      key==="title" && demo ? (isEn()?"Synthetic · ":"合成示例 · ")+(options[key]||id) : options[key]||"";
+    switchInputTab("upload");
+    await renderCurrentChart();
+  }
+
   async function openPrepared(spec) {
     if (!await openChartWorkbench(spec.chart_id, false)) return;
     applyDataset(spec.dataset);
@@ -1401,6 +1421,7 @@
   }
 
   window.BioCharts = {
+    openResearch,
     ensureInitialized,
     openPrepared,
     openChartWorkbench,

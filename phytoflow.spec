@@ -8,6 +8,7 @@ from PyInstaller.utils.hooks import collect_submodules
 
 sys.path.insert(0, SPECPATH)
 from phytoflow.charts.replay_files import SOURCES
+from phytoflow.evolution.runtime import RUNTIME
 from scripts import desktop_notices
 
 block_cipher = None
@@ -48,9 +49,17 @@ a = Analysis(
         *staged_gi,
         ("frontend", "frontend"),
         ("plugins", "plugins"),
+        ("phytoflow/research/fit.R", "phytoflow/research"),
         ("phytoflow/core/worker_contract.py", "phytoflow/core"),
+        ("phytoflow/evolution/worker.py", "phytoflow/evolution"),
+        ("phytoflow/evolution/family_cli.py", "phytoflow/evolution"),
+        ("phytoflow/evolution/markers.py", "phytoflow/evolution"),
+        ("phytoflow/evolution/refine.py", "phytoflow/evolution"),
+        ("phytoflow/evolution/ortholog_ks.py", "phytoflow/evolution"),
         ("LICENSE", "."),
         ("THIRD_PARTY_LICENSES.md", "."),
+        ("LICENSE", "evolution_sources"),
+        *((src, str(Path("evolution_sources") / Path(src).parent)) for src in RUNTIME),
         *((src, str(Path("chart_sources") / Path(src).parent)) for src in SOURCES),
     ],
     hiddenimports=hiddenimports,

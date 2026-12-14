@@ -126,8 +126,14 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium --only-shell
-      - name: Verify both demos, gene evidence, project recovery and 31 chart previews in the extracted app
-        run: python scripts/smoke_desktop.py build/release-check --ui
+      - name: Exercise optional WGCNA on Linux after freezing the app
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends r-cran-wgcna
+          PHYTOFLOW_TEST_WGCNA=native python -m pytest -q tests/test_coexpression.py -k test_r_engine
+          echo "PHYTOFLOW_FROZEN_R=native" >> "$GITHUB_ENV"
+      - name: Verify workflows, recovery, 31 charts and five research views in the extracted app
+        run: python scripts/smoke_desktop.py build/release-check --ui --research
       - uses: actions/upload-artifact@v4
         with:
           name: PhytoFlow-${{ matrix.name }}

@@ -22,6 +22,60 @@ from phytoflow.api.app import create_app
 from phytoflow.config import get_app_data_dir
 
 
+class _GtkBridgeClose:
+    """Keep the GTK loop available while pywebview delivers a native reply.
+
+    In pywebview 6 a bridge function runs in a one-shot worker. The worker
+    still needs a GTK idle callback *after* our function returns to resolve
+    its JS promise. Destroying the last window then can strand that worker
+    in evaluate_js and prevent process exit. Never join it on the UI thread.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._pending: set[threading.Thread] = set()
+        self._waiting = False
+        self._closed = False
+
+    def begin(self) -> bool:
+        caller = threading.current_thread()
+        with self._lock:
+            if self._closed:
+                return False
+            if caller is not threading.main_thread():
+                self._pending = {t for t in self._pending if t.is_alive()}
+                self._pending.add(caller)
+            return True
+
+    def closing(self, window) -> bool:
+        with self._lock:
+            if self._closed:
+                return True
+            active = [t for t in self._pending if t.is_alive()]
+            if not active:
+                self._closed = True
+                return True
+            if not self._waiting:
+                self._waiting = True
+                threading.Thread(
+                    target=self._after_reply,
+                    args=(window, active),
+                    name="PhytoFlow-GTK-close",
+                    daemon=True,
+                ).start()
+        return False  # Cancel only this close request. Keep GTK dispatching events.
+
+    def _after_reply(self, window, active: list[threading.Thread]) -> None:
+        for worker in active:
+            worker.join()
+        with self._lock:
+            self._waiting = False
+            if self._closed:
+                return
+        # A second close event checks for any calls that arrived while waiting.
+        window.destroy()
+
+
 def _save_chart(window, save_dialog, manager, render_id: str, fmt: str) -> bool:
     """Copy only a registered chart, to the path returned by the native chooser."""
     src = manager.resolve_render_file(render_id, fmt)
@@ -134,26 +188,39 @@ def cli() -> None:
             webview.settings["ALLOW_DOWNLOADS"] = True
             dialog = getattr(webview, "FileDialog", None)
 
+            guard = _GtkBridgeClose()
+
+            def begin_dialog() -> bool:
+                if not sys.platform.startswith("linux") or getattr(webview, "renderer", "") != "gtkwebkit2":
+                    return True
+                return guard.begin()
+
             class DesktopBridge:
                 """Native OS file/folder dialog helpers exposed to frontend via window.pywebview.api."""
 
                 def pick_file(self) -> str:
+                    if not begin_dialog():
+                        return ""
                     win = webview.windows[0]
                     res = win.create_file_dialog(dialog.OPEN if dialog else webview.OPEN_DIALOG)
                     return str(res[0]) if res else ""
 
                 def pick_directory(self) -> str:
+                    if not begin_dialog():
+                        return ""
                     win = webview.windows[0]
                     res = win.create_file_dialog(dialog.FOLDER if dialog else webview.FOLDER_DIALOG)
                     return str(res[0]) if res else ""
 
                 def save_chart(self, render_id: str, fmt: str) -> bool:
+                    if not begin_dialog():
+                        return False
                     return _save_chart(
                         webview.windows[0], dialog.SAVE if dialog else webview.SAVE_DIALOG,
                         server.config.app.state.chart_manager, render_id, fmt
                     )
 
-            webview.create_window(
+            window = webview.create_window(
                 f"{__app_name__} v{__version__} — Plant Multi-Omics Workbench",
                 url=url,
                 width=1360,
@@ -161,6 +228,8 @@ def cli() -> None:
                 min_size=(1060, 700),
                 js_api=DesktopBridge(),
             )
+            if sys.platform.startswith("linux"):
+                window.events.closing += guard.closing
             webview.start()
         except Exception as exc:
             print(f"[{__app_name__}] Native desktop window unavailable ({exc}); opening browser at {url}", flush=True)

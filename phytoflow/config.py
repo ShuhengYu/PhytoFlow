@@ -32,8 +32,8 @@ def get_app_data_dir() -> Path:
     else:
         base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "phytoflow"
     # A preview must not edit stable jobs, profiles or logs on first launch.
-    if not override and __version__.startswith("0.6.0a"):
-        base = base.with_name(base.name + "-preview-0.6")
+    if not override and __version__.startswith(("0.6.0a", "0.7.0a")):
+        base = base.with_name(base.name + "-preview-" + ".".join(__version__.split(".")[:2]))
     base.mkdir(parents=True, exist_ok=True)
     return base
 

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from phytoflow import __version__
 from phytoflow.charts.replay_files import SOURCES
+from phytoflow.evolution.runtime import RUNTIME, RUNTIME_ASSETS
 
 
 def verify_notices(resources):
@@ -50,6 +51,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dist", nargs="?", type=Path, default=ROOT / "dist")
     parser.add_argument("--ui", action="store_true", help="Exercise demos and the gallery with Node.js and Playwright")
+    parser.add_argument("--research", action="store_true", help="Run integrated analysis and export UI checks")
     args = parser.parse_args()
     dist = args.dist.resolve()
     packaged = dist / "PhytoFlow"
@@ -63,13 +65,32 @@ def main():
         if (resources / "chart_sources" / path).read_bytes() != (ROOT / path).read_bytes():
             raise ValueError(f"Package chart runtime differs for {path}")
     print("Verified chart replay sources:", len(SOURCES), flush=True)
+    for path in (*RUNTIME, "LICENSE"):
+        if (resources / "evolution_sources" / path).read_bytes() != (ROOT / path).read_bytes():
+            raise ValueError(f"Evolution replay differs for {path}")
+    print("Verified evolution replay sources:", len(RUNTIME), flush=True)
     for path in ("LICENSE", "THIRD_PARTY_LICENSES.md", "phytoflow/core/worker_contract.py","frontend/index.html",
                  "frontend/styles.css", "frontend/app.js", "frontend/biocharts.js", "frontend/botanical.svg",
-                 "frontend/evidence.css", "frontend/evidence.js",
+                 "phytoflow/research/fit.R",
+                 "frontend/coexpression.js", "frontend/research.js", "frontend/research.css", "frontend/research_fasta.js", "frontend/research_plots.js",
+                 "frontend/evidence.css", "frontend/evidence.js", *RUNTIME_ASSETS,
+                 "frontend/evolution_order.js", "frontend/evolution_copytree.js", "frontend/evolution_volumes.js",
+                 "frontend/evolution.css", "frontend/evolution.js", "frontend/evolution_inputs.js",
+                 "phytoflow/evolution/worker.py",
+                 "phytoflow/evolution/family_cli.py",
+                 "phytoflow/evolution/markers.py",
                  "plugins/plant-rnaseq/scripts/run_deseq2_enrich.R",
                  "plugins/plant-gene-family/scripts/run_genefamily_remote.py"):
         if (resources / path).read_bytes() != (ROOT/path).read_bytes():
             raise ValueError(f"Package contents differ for {path}")
+    if args.ui or not args.research:
+        check_session(exe, ui=args.ui)
+    if args.research:
+        check_session(exe, research=True)
+
+
+def check_session(exe, *, ui=False, research=False):
+    """Each suite starts with a pristine workspace, even when invoked together."""
     with socket.socket() as listener:
         listener.bind(("127.0.0.1",0))
         port = listener.getsockname()[1]
@@ -91,9 +112,11 @@ def main():
                 if data["version"] != __version__ or Path(data["data_dir"]).resolve() != Path(tmp).resolve():
                     raise ValueError("Unexpected build or data directory")
                 print("Local service ready", data["app"], data["version"], data["os"], flush=True)
-                if args.ui:
+                if research:
+                    subprocess.run(["node", str(ROOT / "scripts" / "smoke_research.cjs"), str(port)], check=True, timeout=360)
+                if ui:
                     subprocess.run(["node", str(ROOT / "scripts" / "smoke_workbench.cjs"), str(port)],
-                                   check=True, timeout=360)
+                                   check=True, timeout=480)
                 return
             raise TimeoutError("Desktop service launch timed out")
         finally:

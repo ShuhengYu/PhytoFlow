@@ -39,7 +39,9 @@ from phytoflow.core.plugins import PluginRegistry
 from phytoflow.core.preflight import run_preflight
 from phytoflow.core.remote_ssh import probe_server
 from phytoflow.api.evidence import install_evidence
+from phytoflow.api.evolution import install_evolution
 from phytoflow.api.chart_restore import install_restore
+from phytoflow.api.research import install_research
 
 
 def _resolve_safe_job_file(job_root: Path, candidate: Path) -> Path:
@@ -414,7 +416,9 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
         return Path(job.local_work_dir) / "results" / name
 
     install_evidence(app, job_manager, chart_manager, active_table, _resolve_safe_job_file)
+    install_evolution(app, chart_manager, resolved_data)
     install_restore(app, chart_manager)
+    install_research(app, job_manager, _resolve_safe_job_file, resolved_data)
 
     @app.get("/api/charts/job-artifacts")
     def charts_job_artifacts() -> List[Dict[str, object]]:
@@ -500,6 +504,12 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
         path = chart_manager.resolve_render_file(render_id, fmt)
         if not path:
             raise HTTPException(status_code=404, detail="Rendered chart artifact not found")
+        if fmt == "html":
+            from phytoflow.evolution.review import POLICY
+            return FileResponse(path, filename=path.name, headers={
+                "Content-Security-Policy": POLICY + "; sandbox; frame-ancestors 'none'",
+                "X-Content-Type-Options": "nosniff",
+            })
         if download:
             return FileResponse(path, filename=path.name)
         return FileResponse(path)
