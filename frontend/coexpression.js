@@ -196,7 +196,7 @@ window.Coexpression=(()=>{
     const low=s.rule==="exploratory_fallback";
     const warning=Object.values(m.groups).some(n=>n<8)||!Object.keys(m.groups).length;
     const metrics=[[s.samples,L("样本","Samples")],[s.usable,L("初筛通过","Eligible")],[s.retained,L("入网基因","Retained")],
-      [s.modules,L("模块","Modules")],[s.candidates,L("候选基因","Candidates")],[s.exported_edges,L("已导出边","Exported edges")]];
+      [s.modules,L("模块","Modules")],[s.candidates,L("原拟合候选","Fit candidates")],[s.exported_edges,L("已导出边","Exported edges")]];
     const qc=Object.keys(images);
     const origin=result.origin==="ssh"?"SSH":result.origin==="legacy"?L("旧版结果 · 缺少输出校验清单","Legacy fit · no output checksum list"):result.origin==="imported"?L("结果包 · 校验通过","Archive · checksums matched"):m.engine==="wsl"?"WSL":L("本机","Local");
     $("wc-results").innerHTML=`<div class="cp-source">${origin} · ${m.synthetic?L("合成示例","Synthetic"):L("用户数据","User data")} · R ${esc(s.R)} · WGCNA ${esc(s.engine)} · ${L("目标性状","Trait")} ${esc(m.settings.target)}</div><div class="rs-kpi">${metrics.map(([n,k])=>`<div><strong>${n.toLocaleString()}</strong><span>${k}</span></div>`).join("")}</div>

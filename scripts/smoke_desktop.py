@@ -72,7 +72,7 @@ def main():
     for path in ("LICENSE", "THIRD_PARTY_LICENSES.md", "phytoflow/core/worker_contract.py","frontend/index.html",
                  "frontend/styles.css", "frontend/app.js", "frontend/biocharts.js", "frontend/botanical.svg",
                  "phytoflow/research/fit.R", "phytoflow/research/compute_node.py", "frontend/wgcna-example.zip",
-                 "frontend/compute.js", "frontend/compute.css", "frontend/fit_explorer.js", "frontend/fit_plots.js", "frontend/gene_profile.js",
+                 "frontend/compute.js", "frontend/compute.css", "frontend/fit_explorer.js", "frontend/fit_plots.js", "frontend/fit_sensitivity.js", "frontend/gene_profile.js",
                  "frontend/capacity.js", "frontend/capacity.css", "frontend/guide.js", "frontend/intake.js",
                  "frontend/workspace.js", "frontend/workspace.css", "frontend/story.js", "frontend/story.css",
                  "frontend/brief.js", "frontend/movie.js",

@@ -195,5 +195,5 @@ window.FitPlots=(()=>{
   }
   const make=(fit,s,rows)=>s.chart==="matrix"?matrix(fit,s):s.chart==="power"?powers(fit,s):
     s.chart==="scatter"?scatter(fit,s):s.chart==="mm"?genes(fit,s,rows):tree(fit,s);
-  return {make,rule,prob,fmt,corr};
+  return {make,rule,prob,fmt,corr,vector:{svg,txt,line,rect,clip,pos}};
 })();

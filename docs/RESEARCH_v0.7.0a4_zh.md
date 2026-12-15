@@ -54,6 +54,14 @@
 3. 远端接收表达矩阵、处理后的性状表、设置、fit.R 和工作脚本。不会为建网上传 FASTQ 文件。断线后先查看「SSH 建网记录」并刷新，避免重复启动。已完成的结果下载校验通过后才能离线恢复。远端目录及本地缓存可能保留数据，请按机构规定管理。
 4. 结果 ZIP 可从「打开已有建网结果」恢复。仅加载符合支持格式的结果和数据表，不运行包内代码。旧版缺少树坐标时请查原包 PNG。拟合包含输入，图册可能包含样本名称和基因 ID，分享前请逐项审核。
 
+## 候选名单对门槛有多敏感
+
+在示例结果中选中 turquoise 模块和建网时的目标性状，点「阈值试算」。用 0.80 和 0.95 两个按钮比较通过数。也可以点曲线，或用滑块和方向键精调。曲线分别按所选模块和全部已分配基因计算比例。两者分母不同，未分配的灰色基因不计入。
+
+- 通过条件是表格中 |GS| 与 |MM| 同时严格大于门槛，等于门槛时不通过。若原始标记与按表格精度重算的数量不一致，请查看提示。试算固定模块与 TOM，不会重建网络或覆盖原始标记。这里的门槛与建网软阈值 β 用途不同。
+- 点「查看通过基因」，核对候选列和试算列。导出基因 TSV 时会保留原门槛、试算门槛和通过标记。切换性状后先复核并重算 GS。不要根据希望保留的基因数反推阈值，再当作预先设定的筛选规则。
+- 「计数表 TSV」供重新作图。「导出交互页」会保存无需联网或脚本的 HTML。对方可切换常用门槛、原门槛和当前值。页面包含所选模块、性状名称和汇总数，没有样本表或基因清单。分享前请确认名称可以公开。
+
 ## 从模块追到单个基因
 
 1. 在拟合结果里选择热图单元格。若当前性状有变化，先点「复核并重算 GS」。展开「逐基因查看表达、候选和邻居」，选择「查看表达」。
@@ -77,4 +85,4 @@
 
 ## English quick start
 
-Open **RNA-seq → Co-expression → Explore a 24-sample fit**. The bundled fit is synthetic and needs no R. Select a module–trait cell, inspect the samples, then add the figure to a research report. Save the book ZIP to resume editing. Keep a separate analysis archive for reproducibility. For a new fit, select local R, Windows WSL, or a trusted SSH host. Inspect capacity and check the upload manifest before confirming a remote fit. Direct SSH execution does not submit to a cluster scheduler. Review truncated edge tables and exploratory thresholds before interpreting the plots.
+Open **RNA-seq → Co-expression → Explore a 24-sample fit**. The bundled fit is synthetic and needs no R. Select a module–trait cell and open **Test cutoffs**. Both absolute GS and absolute MM must exceed the same cutoff. Compare the counts, inspect passing genes and export an aggregate HTML file. Neither the fit nor its flags change. Inspect the samples, then add the figure to a research report. Save the book ZIP to resume editing. Keep a separate analysis archive for reproducibility. For a new fit, select local R, Windows WSL, or a trusted SSH host. Inspect capacity and check the upload manifest before confirming a remote fit. Direct SSH execution does not submit to a cluster scheduler. Review truncated edge tables and exploratory thresholds before interpreting the plots.

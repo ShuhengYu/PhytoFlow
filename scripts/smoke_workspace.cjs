@@ -78,7 +78,7 @@ async function run(p){
   assert(!await p.isVisible("#rs-output"),"Do not mix a fit with a second demo");
   assert.deepEqual(await p.evaluate(()=>[.995662,-.999991,1,-1,-.002].map(r=>FitPlots.corr(r,2,true))),
     ["0.996","<−.999","1.00","-1.00","0.00"]);
-  for(const chart of ["samples","genes","matrix","power","scatter","mm"]){
+  for(const chart of ["samples","genes","matrix","power","scatter","mm","sensitivity"]){
     await click('[data-wf="'+chart+'"]');await p.waitForSelector("#wf-figure svg");
     const clipped=await p.locator("#wf-figure svg").evaluate(svg=>{
       const frame=svg.getBoundingClientRect();
@@ -89,7 +89,26 @@ async function run(p){
     });
     assert.deepEqual(clipped,[],chart+" clipped labels: "+clipped);
   }
-  await click(".wf-drill summary");
+  assert.equal(await read("#wf-all"),"90 / 160");
+  await click('[data-wf-level="0.95"]');
+  assert.equal(await read("#wf-here"),"11 / 45");
+  assert.equal(await read("#wf-all"),"18 / 160");
+  const curveCounts=(await download("#wf-counts")).buffer.toString().trim().split(/\r?\n/);
+  assert.equal(curveCounts.length,102);
+  assert.deepEqual(curveCounts[96].split("\t").slice(5),["0.95","1","11","45","18","160","0"]);
+  const cutoff=(await download("#wf-share")).buffer.toString();
+  assert(!/<script|Demo093|file_token|X-PhytoFlow-Token/i.test(cutoff));
+  assert.match(cutoff,/<td>0.95<\/td><td>11<\/td><td>18<\/td>/);
+  await click("#wf-hits");
+  const subset=(await download("#wf-tsv")).buffer.toString().trim().split(/\r?\n/);
+  assert.equal(subset.length,12);
+  assert.match(subset[0],/reference_cutoff\ttest_cutoff\tpasses_test$/);
+  await p.locator("#wf-slider").press("End");assert.equal(await read("#wf-range"),"0");
+  assert(await p.isDisabled("#wf-tsv"));
+  await click("#wf-reference");assert.equal(await read("#wf-all"),"90 / 160");
+  await click("[data-wf=mm]");assert(!await p.isChecked("#wf-only"));
+  assert.match(await read("#wf-n"),/45 \/ 45/);
+  console.log("PASS fixed-network cutoff explorer, offline HTML and gene TSV");
   const firstGene=await p.locator("[data-wf-gene]").first().getAttribute("data-wf-gene");
   await click("[data-wf-gene]");await p.waitForSelector("#gp-chart svg");
   assert.equal(await read(".gp-meta strong"),firstGene);

@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from phytoflow.api.evidence import binary_input
 from phytoflow.api.figures import register
 from phytoflow.core.archive_data import json_object
-from phytoflow.research import fit_explore, fit_review, placement, wgcna
+from phytoflow.research import fit_explore, fit_review, fit_sensitivity, placement, wgcna
 from phytoflow.research.remote_fit import RemoteFits
 
 NO_STORE = {"Cache-Control": "no-store"}
@@ -135,6 +135,21 @@ def install_fit(app, data_dir, slot, limit):
             return fit_explore.review(job.archive, job.result, query["trait"])
 
         return await guarded(check, request, 4096)
+
+    @app.post("/api/coexpression/sensitivity/{job_id}")
+    async def sensitivity(job_id: str, request: Request, response: Response):
+        response.headers.update(NO_STORE)
+
+        def make_page(raw):
+            choice = fit_sensitivity.Choice.model_validate(json_object(raw))
+            with lock:
+                job = get(job_id)
+                if job.state != "complete" or not job.result or not job.archive:
+                    raise HTTPException(409, "Wait for the fit to finish / 建网尚未完成")
+            html = fit_sensitivity.export(job.archive, job.result, choice)
+            return register(app.state.chart_manager, "PhytoFlow_Candidate_Cutoffs.html", html, "html")
+
+        return await guarded(make_page, request, 4096)
 
     @app.post("/api/coexpression/gene/{job_id}")
     async def gene(job_id: str, request: Request, response: Response):

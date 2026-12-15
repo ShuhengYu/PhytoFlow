@@ -413,6 +413,25 @@ def exercise():
         assert js("document.querySelectorAll('#gp-neighbors button').length>0")
         js("document.getElementById('gp').close()")
         receipt['native_gene_profile']=True
+        # The aggregate cutoff report must also work through the native save bridge.
+        js("document.querySelector('[data-wf=sensitivity]').click()")
+        wait(lambda:js("document.getElementById('wf-all')?.textContent==='90 / 160'"))
+        js("document.querySelector('[data-wf-level=\"0.95\"]').click()")
+        assert js("document.getElementById('wf-here').textContent==='11 / 45' && document.getElementById('wf-all').textContent==='18 / 160'")
+        cutoff_html=directory/'PhytoFlow_Candidate_Cutoffs.html'
+        w.create_file_dialog=save_in_fixture
+        js("setTimeout(()=>document.getElementById('wf-share').click(),100);true")
+        time.sleep(1.6)
+        wait(lambda:close_panel(cutoff_html),25)
+        check_save(cutoff_html)
+        w.create_file_dialog=original_dialog
+        content=cutoff_html.read_text(encoding="utf-8")
+        assert '<td>0.95</td><td>11</td><td>18</td>' in content
+        assert '<script' not in content and 'Demo093' not in content
+        js("document.getElementById('wf-reference').click()")
+        assert js("document.getElementById('wf-all').textContent==='90 / 160'")
+        js("document.querySelector('[data-wf=matrix]').click()")
+        receipt['native_cutoffs']=True
         js("document.getElementById('wf-add').click()")
         wait(lambda:js("document.querySelector('#pf-basket b').textContent==='2'"))
         receipt['native_fit_example']=True
@@ -492,7 +511,7 @@ def exercise():
             shutil.copyfile(evolution,"demo-evolution.zip")
         receipt["native_evolution_project"]=True
         receipt['save_callbacks']=len(completed_saves)
-        assert len(completed_saves)==7
+        assert len(completed_saves)==8
         receipt['passed']=all(receipt.get(key) for key in ('pick_directory_selected','pick_file_selected'))
     except Exception as e:
         close_panel()

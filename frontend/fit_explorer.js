@@ -18,14 +18,17 @@ window.FitExplorer=(()=>{
     const target=fit.meta.settings.target, all=fit.associations;
     const best=all.map((a,i)=>({a,i})).filter(v=>v.a.trait===target).sort((u,v)=>+u.a.padj-+v.a.padj||Math.abs(+v.a.r)-Math.abs(+u.a.r))[0];
     const s=sessions.get(fit)||{chart:"matrix",i:best.i,sample:-1,beta:fit.summary.power,x:0,y:0,gene:"",
-      search:"",only:false,offset:0,review:null,original:parse(fit.primary),audit:"",busy:false,zoom:true,near:null};
+      search:"",only:false,offset:0,trial:+fit.meta.settings.hub,review:null,original:parse(fit.primary),audit:"",busy:false,zoom:true,near:null};
     if(!sessions.has(fit)){s.y=14*Math.floor(modules.indexOf(best.a.module)/14);s.x=8*Math.floor(traits.indexOf(target)/8);}
     sessions.set(fit,s);
     const active=()=>all[s.i],original=()=>active().trait===target;
     const rows=()=>original()?s.original:s.review?.trait===active().trait?s.derived:null;
+    const testing=()=>s.chart==="sensitivity";
+    const needsRows=k=>k==="mm"||k==="sensitivity";
+    const figure=(compact=false)=>testing()?FitSensitivity.plot(fit,s,rows(),compact):FitPlots.make(fit,s,rows());
     const summary=f=>L("模块 ","Module ")+f.module+" × "+f.trait;
     const chartNames={
-      matrix:L("模块热图","Trait map"),scatter:L("样本散点","Samples"),mm:L("GS 与 MM","GS vs MM"),power:L("软阈值","Power"),
+      matrix:L("模块热图","Trait map"),scatter:L("样本散点","Samples"),mm:L("GS 与 MM","GS vs MM"),sensitivity:L("阈值试算","Test cutoffs"),power:L("软阈值","Power"),
       ...(fit.trees.samples?{samples:L("样本树","Sample tree"),genes:L("模块树","Gene tree")}:{})
     };
     host.innerHTML=`<div class="wf-nav rs-inline" role="group" aria-label="WGCNA">
@@ -49,7 +52,7 @@ window.FitExplorer=(()=>{
       if(before.trait!==a.trait){s.sample=-1;s.audit="";}
       reset();
       s.x=8*Math.floor(traits.indexOf(a.trait)/8);s.y=14*Math.floor(modules.indexOf(a.module)/14);
-      if(!rows()&&s.chart==="mm")s.chart="matrix";
+      if(!rows()&&needsRows(s.chart))s.chart="matrix";
       paint();
       if(focus)host.querySelector('[data-fit-cell="'+i+'"]')?.focus({preventScroll:true});
     }
@@ -57,6 +60,7 @@ window.FitExplorer=(()=>{
     function chartNote(){
       if(s.chart==="power")return L("点选曲线查看参数，不会改变原拟合。","Inspect a point without changing the fit.");
       if(s.chart==="matrix")return L("点选方格联查样本和基因。方向键可跨页选择。","Select a cell to inspect. Arrow keys cross pages.");
+      if(testing())return L("点图选门槛，或用滑块精调。","Click the plot or use the slider.");
       if(s.chart==="mm")return L("点选基因在下方定位。","Select a gene to locate its row.");
       if(["samples","genes"].includes(s.chart))return L("分支高度直接来自 R 聚类。","Original R merge heights.");
       return L("点选样本查看原始坐标。","Select a sample for its coordinates.");
@@ -65,10 +69,13 @@ window.FitExplorer=(()=>{
       if(!valid())return;
       const controls=host.querySelectorAll("[data-wf]");
       for(const b of controls)b.setAttribute("aria-pressed",String(b.dataset.wf===s.chart));
-      $("wf-figure").innerHTML=FitPlots.make(fit,s,rows());
+      const box=$("wf-figure");
+      host.classList.toggle("wf-testing",testing());
+      if(!testing())box.onclick=null;
+      box.innerHTML=figure(testing()&&box.clientWidth<500);
       $("wf-caption").textContent=chartNote();
       const svg=$("wf-figure").firstElementChild;
-      svg.style.minWidth=(["samples","genes"].includes(s.chart)?Math.min(2000,+svg.getAttribute("width")):510)+"px";
+      svg.style.minWidth=testing()?"0":(["samples","genes"].includes(s.chart)?Math.min(2000,+svg.getAttribute("width")):510)+"px";
     }
     function details(){
       const a=active(),mu=modules.indexOf(a.module),tr=traits.indexOf(a.trait);
@@ -78,6 +85,15 @@ window.FitExplorer=(()=>{
       $("wf-stats").innerHTML=`<div><b>${corr(a.r,4)}</b><span>Pearson r</span></div><div><b>${prob(a.padj)}</b><span>BH</span></div>
         <small>n = ${a.n} · P = ${prob(a.pvalue)} · ${fit.distribution[a.module]} ${L("个基因","genes")}</small>`;
       const extra=$("wf-detail");
+      if(testing()){
+        const redraw=()=>{s.offset=0;draw();candidates();};
+        const showHits=()=>{
+          reset();s.only=true;host.querySelector(".wf-drill").open=true;candidates();
+          $("wf-only").focus({preventScroll:true});$("wf-genes").scrollIntoView({block:"nearest"});
+        };
+        FitSensitivity.controls(fit,s,rows(),id,redraw,showHits);
+        return;
+      }
       const list=[...fit.power].sort((a,b)=>a.power-b.power),sel=list.findIndex(b=>+b.power===s.beta);
       if(s.chart==="power"){
         const r=list[sel];
@@ -97,6 +113,11 @@ window.FitExplorer=(()=>{
       }
     }
     function auditPanel(){
+      if(testing()){
+        $("wf-audit").innerHTML=`<div class="wf-alert">${L("试算固定模块与 TOM。按表中精度比较 |GS| 和 |MM|，两者都要严格超过门槛。原结果与网络筛选保持不变。","Tests use fixed modules and TOM. Both |GS| and |MM| must strictly exceed the cutoff at table precision. Fit and network flags are unchanged.")}
+          <small>${original()?L("建网性状","Fitted trait"):L("已按所选性状重算 GS","GS recalculated")} · ${esc(active().trait)} · β = ${fit.summary.power} · ${FitPlots.rule(fit.summary.rule)}</small></div>`;
+        return;
+      }
       const a=active(),recomputed=s.review?.trait===a.trait;
       const message=recomputed?L("已复核原拟合","Fit cross-checked")+" · max |Δ| = "+Math.max(...Object.values(s.review.max_absolute_error)).toExponential(2):"";
       const need=!original()&&!rows();
@@ -133,27 +154,31 @@ window.FitExplorer=(()=>{
       }
       const inModule=data.filter(r=>r.module===a.module).sort((a,b)=>
         Math.min(Math.abs(+b.GS),Math.abs(+b.MM))-Math.min(Math.abs(+a.GS),Math.abs(+a.MM)));
-      $("wf-n").textContent=" · "+a.module+" · "+inModule.filter(r=>+r.candidate).length+" / "+inModule.length;
-      view.innerHTML=`<div class="rs-inline"><input id="wf-search" type="search" placeholder="${L("搜索基因 ID","Search gene ID")}" aria-label="Gene ID" value="${esc(s.search)}">
-        <label><input type="checkbox" id="wf-only" ${s.only?"checked":""}> ${L("仅候选","Candidates only")}</label>
+      const preview=testing(),pass=r=>preview?FitSensitivity.passes(r,s.trial):!!+r.candidate;
+      const label=preview?L(" · 试算 t = "," · Test t = ")+s.trial:"";
+      $("wf-n").textContent=" · "+a.module+label+" · "+inModule.filter(pass).length+" / "+inModule.length;
+      view.innerHTML=`${preview?`<p class="wfc-notice">${L("试算列使用当前门槛。候选列、单基因详情和结果包沿用建网时设定的门槛。","The test column uses the selected cutoff. Candidate flags, profiles and fit archives retain the original cutoff.")} <b>t = ${s.trial}</b></p>`:""}
+        <div class="rs-inline"><input id="wf-search" type="search" placeholder="${L("搜索基因 ID","Search gene ID")}" aria-label="Gene ID" value="${esc(s.search)}">
+        <label><input type="checkbox" id="wf-only" ${s.only?"checked":""}> ${preview?L("仅试算通过","Test hits only"):L("仅候选","Candidates only")}</label>
         ${s.near?control("release",L("清除邻近筛选","Clear region")+" ("+s.near.size+")"):""}
         ${control("previous","←")} <span id="wf-range"></span>${control("next","→")}${control("tsv",L("导出筛选表","Save filtered TSV"))}</div>
-        <div class="rs-scroll"><table><thead><tr><th>Gene ID</th><th>${L("表达与邻居","Profile")}</th><th>GS</th><th>GS · BH</th><th>MM</th><th>${L("达标度数","Passing degree")}</th><th>${L("导出度数","Export degree")}</th><th>${L("候选","Candidate")}</th></tr></thead><tbody id="wf-rows"></tbody></table></div>
+        <div class="rs-scroll"><table><thead><tr><th>Gene ID</th><th>${L("表达与邻居","Profile")}</th><th>GS</th><th>GS · BH</th><th>MM</th><th>${L("达标度数","Passing degree")}</th><th>${L("导出度数","Export degree")}</th><th>${L("候选","Candidate")}</th>${preview?`<th>${L("试算","Test")}</th>`:""}</tr></thead><tbody id="wf-rows"></tbody></table></div>
         <small>${L("依次按 min(|GS|, |MM|) 降序。度数来自建网结果的全部模块。候选标记只按阈值，未使用显著性筛选。","Sorted by min(|GS|, |MM|). Degrees cover the full fit across modules. Candidate calls use thresholds only.")}</small>`;
       const size=12;
       function list(){
-        const hits=inModule.filter(r=>(!s.near||s.near.has(r.gene_id))&&(!s.only||+r.candidate)&&r.gene_id.toLowerCase().includes(s.search.trim().toLowerCase()));
+        const hits=inModule.filter(r=>(!s.near||s.near.has(r.gene_id))&&(!s.only||pass(r))&&r.gene_id.toLowerCase().includes(s.search.trim().toLowerCase()));
         $("wf-previous").disabled=s.offset===0;$("wf-next").disabled=s.offset+size>=hits.length;
         $("wf-tsv").disabled=!hits.length;
         $("wf-range").textContent=hits.length?(s.offset+1)+"–"+Math.min(hits.length,s.offset+size)+" / "+hits.length:"0";
         $("wf-rows").innerHTML=hits.slice(s.offset,s.offset+size).map(r=>`<tr ${r.gene_id===s.gene?'class="wf-highlight"':""}>
-          <td><button type="button" data-wf-mark="${esc(r.gene_id)}">${esc(r.gene_id)}</button></td><td><button type="button" data-wf-gene="${esc(r.gene_id)}">${L("查看表达","Inspect")}</button></td><td>${corr(r.GS,5)}</td><td>${prob(r.GS_padj)}</td>
-          <td>${corr(r.MM,5)}</td><td>${+r.passing_degree}</td><td>${+r.exported_degree}</td><td>${+r.candidate?"✓":"—"}</td></tr>`).join("");
+          <td>${preview?esc(r.gene_id):`<button type="button" data-wf-mark="${esc(r.gene_id)}">${esc(r.gene_id)}</button>`}</td><td><button type="button" data-wf-gene="${esc(r.gene_id)}">${L("查看表达","Inspect")}</button></td><td>${corr(r.GS,5)}</td><td>${prob(r.GS_padj)}</td>
+          <td>${corr(r.MM,5)}</td><td>${+r.passing_degree}</td><td>${+r.exported_degree}</td><td>${+r.candidate?"✓":"—"}</td>${preview?`<td>${pass(r)?"✓":"—"}</td>`:""}</tr>`).join("");
         $("wf-tsv").onclick=()=>{
           const fields=["gene_id","module","GS","GS_pvalue","GS_padj","MM","candidate","passing_degree","exported_degree"];
-          const raw=[["trait","fit_trait","synthetic",...fields],...hits.map(r=>[a.trait,target,fit.meta.synthetic,...fields.map(k=>r[k])])];
+          const raw=[["trait","fit_trait","synthetic",...fields,...(preview?["reference_cutoff","test_cutoff","passes_test"]:[])],
+            ...hits.map(r=>[a.trait,target,fit.meta.synthetic,...fields.map(k=>r[k]),...(preview?[fit.meta.settings.hub,s.trial,Number(pass(r))]:[])])];
           save(new Blob([raw.map(row=>row.join("\t")).join("\n")+"\n"],{type:"text/tab-separated-values;charset=utf-8"}),
-            "PhytoFlow_"+a.module+(fit.meta.synthetic?"_demo":"")+"_genes.tsv");
+            "PhytoFlow_"+a.module+(fit.meta.synthetic?"_demo":"")+(preview?"_test_"+s.trial:"")+"_genes.tsv");
         };
       }
       $("wf-search").oninput=e=>{s.search=e.target.value;s.offset=0;list();};
@@ -165,14 +190,15 @@ window.FitExplorer=(()=>{
     }
     function paint(){
       if(!valid())return;
-      if(!rows()&&s.chart==="mm")s.chart="matrix";
+      if(!rows()&&needsRows(s.chart))s.chart="matrix";
       draw();details();auditPanel();candidates();
     }
     function setChart(k){
-      if(k==="mm"&&!rows()){
+      if(needsRows(k)&&!rows()){
         s.audit=L("请先按所选性状重算 GS。","First recalculate GS for this trait.");auditPanel();
         $("wf-check")?.focus();return;
       }
+      if(testing()!==(k==="sensitivity"))reset();
       s.chart=k;paint();
     }
     host.onclick=e=>{
@@ -205,7 +231,17 @@ window.FitExplorer=(()=>{
       const m=modules[modules.indexOf(active().module)+delta[0]],t=traits[traits.indexOf(active().trait)+delta[1]];
       if(m&&t)choose(m,t,true);
     };
-    const snapshot=()=>strip(FitPlots.make(fit,s,rows()));
+    // Keep both axes and the current cutoff in view on smaller screens.
+    if(window.ResizeObserver){
+      const resize=new ResizeObserver(()=>{
+        if(!valid()){resize.disconnect();return;}
+        const box=$("wf-figure");
+        if(testing()&&box.firstElementChild&&
+          (box.clientWidth<500)!==(box.firstElementChild.viewBox.baseVal.width<500))draw();
+      });
+      resize.observe($("wf-figure"));
+    }
+    const snapshot=()=>strip(figure());
     $("wf-svg").onclick=()=>{
       const name="PhytoFlow_WGCNA_"+s.chart+(fit.meta.synthetic?"_demo":"");
       save(new Blob([snapshot()],{type:"image/svg+xml"}),name+".svg");
@@ -216,7 +252,10 @@ window.FitExplorer=(()=>{
         "β = "+fit.summary.power+" ("+FitPlots.rule(fit.summary.rule)+")",
         "R "+fit.summary.R,"WGCNA "+fit.summary.engine];
       let caption=L("已保留原始聚类分支高度。","Original dendrogram merge heights.");
-      if(["mm","matrix","scatter"].includes(s.chart)){
+      if(testing()){
+        caption=FitSensitivity.caption(fit,s,rows());
+        note.push("GS · "+a.trait+" | "+L("原始目标","Fitted target")+" · "+target+" | "+L("试算门槛","Test cutoff")+" "+s.trial);
+      }else if(["mm","matrix","scatter"].includes(s.chart)){
         caption=summary(a)+" · r = "+corr(a.r,5)+" · BH = "+prob(a.padj)+L("。关联不代表因果。",". Association does not imply causality.");
         if(s.chart==="mm")note.push("GS · "+a.trait+"  |  "+L("原始目标","Fitted target")+" · "+target+"  |  "+L("候选阈值","Candidate cutoff")+" "+parameters.hub);
       }else if(s.chart==="power")caption=L("自动达标需负斜率、平均连接度 ≥ 1 且 R² ≥ ","Automatic selection requires negative slope, mean connectivity ≥ 1 and R² ≥ ")+parameters.fit_cut;
