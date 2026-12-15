@@ -420,6 +420,18 @@ def exercise():
         js("document.getElementById('book-brief').click()")
         wait(lambda:js("document.querySelectorAll('#br-paper img').length===3"))
         js("document.getElementById('br-apply').click()")
+        # Rehearsal and slide editing work even on WebViews without a recorder.
+        js("document.getElementById('book-film').click()")
+        wait(lambda:js("!!document.querySelector('#bk-frame[aria-label]') && document.querySelectorAll('#bk-jump button').length===2"))
+        js("document.querySelector('#bk-jump button').click()")
+        js("(()=>{const q=document.getElementById('bk-talk');q.value='Preview A & B';q.dispatchEvent(new Event('input'));return true;})()")
+        wait(lambda:js("document.getElementById('bk-frame').getAttribute('aria-label')?.includes('Preview A & B')"))
+        js("document.getElementById('bk-forward').click()")
+        wait(lambda:js("document.getElementById('bk-frame').getAttribute('aria-label')?.startsWith('B ·')"))
+        assert js("document.getElementById('bk-talk').value===''")
+        receipt['recorder_advertised']=bool(js("!!document.getElementById('bk-record')"))
+        js("document.getElementById('bk-movie').close()")
+        wait(lambda:js("!document.getElementById('bk-movie')"))
         js("document.getElementById('book-store').click()")
         wait(lambda:js("document.getElementById('book-saved').textContent.includes('1') && !document.getElementById('book-store').disabled"))
         js("document.getElementById('book-drafts').click()")
@@ -439,6 +451,10 @@ def exercise():
             projects=json.loads(archive.read('figure_book.json'))
             assert len(projects["items"])==2 and all(item["demo"] for item in projects["items"])
             assert projects["brief"]["panels"]==[0,1]
+            assert projects["items"][0]["talk"]=="Preview A & B" and not projects["items"][1].get("talk")
+            assert b"Preview A &amp; B" in archive.read("Slides.html")
+            assert b"Preview A &amp; B" not in archive.read("Report.html")
+        receipt['native_rehearsal']=True
         receipt['native_book']=True
         save()
         js("document.querySelector('[data-view=\"evolution\"]').click()")

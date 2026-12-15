@@ -37,12 +37,13 @@ class Item(BaseModel):
     name: str = Field(max_length=180)
     source: str = Field(min_length=1, max_length=125)
     caption: str = Field(default="", max_length=1600)
+    talk: str = Field(default="", max_length=320)
     method: str = Field(default="", max_length=1600)
     demo: bool | None = None
     full: bool = False
     svg: str = Field(min_length=1, max_length=MAX_SVG)
 
-    @field_validator("name", "caption", "source", "method")
+    @field_validator("name", "caption", "talk", "source", "method")
     @classmethod
     def plain(cls, value):
         return _plain(value)
@@ -259,6 +260,8 @@ def html_book(book, images, slides=False):
         prior = "start" if not i else string.ascii_uppercase[i-1]
         after = "start" if i+1 == len(book.items) else string.ascii_uppercase[i+1]
         img = base64.b64encode(image.xml()).decode("ascii")
+        # Short presentation text never replaces the original caption in the report.
+        note = (item.talk.strip() or item.caption) if slides else item.caption
         source = h(item.source)
         if image.raster:
             source += L(" · 含位图层", " · contains raster")
@@ -267,7 +270,7 @@ def html_book(book, images, slides=False):
             f'<em>{i+1:02d}　/　{len(images):02d}</em></small>',
             f'<h2><i>{letter}</i>{h(item.name or item.source)}</h2>',
             f'<img alt="{h(item.name)}" src="data:image/svg+xml;base64,{img}">',
-            f'<p>{h(item.caption)}</p>',
+            f'<p>{h(note)}</p>',
         ]
         if item.method and not slides:
             parts.append(f'<aside>{h(item.method)}</aside>')
@@ -289,6 +292,8 @@ def write_editable(z, book, images):
         size += len(raw)
         check(len(raw) <= MAX_SVG and size <= MAX_BYTES, "Split the book / 请拆分图册")
         item.pop("svg")
+        if not item.get("talk"):
+            item.pop("talk", None)  # Preserve the original schema for books without short notes.
         item["sha256"] = digest(raw)
         z.writestr("figures/"+letter+".svg", raw)
     project = json.dumps(data, ensure_ascii=False, indent=2).encode()

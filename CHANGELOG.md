@@ -10,6 +10,7 @@ All notable changes to **PhytoFlow** are documented in this file.
 - Trace per-sample expression, stratified displays and retained TOM neighbors for a selected gene, with explicit heatmap transfer.
 - Reject incomplete heatmap matrices and hidden sample truncation. Label correlation stars by correction method and retain legacy replay semantics. Improve CJK font fallback.
 - Compose validated SVG panels, printable reports, portable slides, visual briefs and optional silent recordings. Save local drafts on demand with revision checks and reopen portable books from their data and figures.
+- Rehearse each slide, keep short speaking notes separate from full captions, and flag text shortened in silent recordings.
 - Exercise new imports and exports in packaged workbench and native desktop checks.
 
 ## v0.7.0a3 · WGCNA and linked analyses · Preview

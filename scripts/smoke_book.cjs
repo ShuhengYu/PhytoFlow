@@ -47,6 +47,30 @@ async function run(browser,p){
  await click("#book-play");await p.keyboard.press("ArrowRight");await shot(p,"slides");
  assert.match(await read(".bk-stage"),/scientific/);
  await p.keyboard.press("Escape");await p.waitForSelector("#bk-slides",{state:"detached"});
+ // Preview is available without a video encoder. Short slide text should
+ // follow the figure across page changes, ZIP, reload and draft operations.
+ const short="Short takeaway · 样本 <30> & α";
+ await click("#book-film");await p.waitForSelector("#bk-jump button");
+ assert.equal(await p.locator("#bk-jump button").count(),3);
+ await p.locator("#bk-jump button").nth(1).click();
+ await p.fill("#bk-talk","网络".repeat(150));
+ await p.waitForSelector("#bk-jump button.bk-clipped");
+ await p.keyboard.press("ArrowLeft");
+ assert.equal(await p.locator("#bk-jump button[aria-pressed=true]").innerText(),"B");
+ await p.fill("#bk-talk",short);
+ await p.waitForSelector("#bk-jump button:nth-child(2):not(.bk-clipped)");
+ await p.waitForFunction(()=>document.querySelector("#bk-frame").getAttribute("aria-label")?.includes("Short takeaway"));
+ await shot(p,"rehearse");
+ await p.setViewportSize({width:390,height:805});
+ assert(await p.locator("#bk-movie").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+ await p.setViewportSize({width:1360,height:912});
+ await click("#bk-back");await click("#bk-forward");
+ assert.equal(await p.inputValue("#bk-talk"),short);
+ await p.keyboard.press("Escape");await p.waitForSelector("#bk-movie",{state:"detached"});
+ await click("#book-play");await p.keyboard.press("ArrowRight");
+ assert.match(await read(".bk-stage"),/Short takeaway/);
+ await p.keyboard.press("Escape");await p.waitForSelector("#bk-slides",{state:"detached"});
+ console.log("PASS slide text, pre-recording truncation warning, mobile rehearsal, navigation");
  if(process.env.PHYTOFLOW_TEST_VIDEO){
    await click("#book-film");
    await p.selectOption("#bk-speed","4");
@@ -93,6 +117,9 @@ async function run(browser,p){
    const check=await browser.newPage({viewport:{width:1360,height:900}});
    await check.setContent(data,{waitUntil:"load"});await check.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
    assert.equal(await check.locator("section img").count(),8);
+   const bcaption=await check.locator("#B p").innerText();
+   if(fmt==="slides")assert.equal(bcaption,short);
+   else{assert.match(bcaption,/scientific/);assert(!bcaption.includes(short));}
    if(dest&&fmt==="html")await check.pdf({path:path.join(dest,"trial-demo.pdf"),preferCSSPageSize:true,printBackground:true});
    if(fmt==="slides"){await check.click('header a');await check.waitForFunction(()=>location.hash==="#A");}
    await shot(check,fmt);await check.close();
@@ -103,6 +130,7 @@ async function run(browser,p){
  await click("[data-intake=story]");await waitCount(8);await p.waitForSelector("#book-title");
  assert.equal(await p.inputValue("#book-title"),"Example <α> & 01");
  await click('[data-index="1"]');assert.match(await p.inputValue("#book-caption"),/scientific/);
+ assert.equal(await p.inputValue("#book-talk"),short);
  await click("#book-brief");
  assert.equal(await p.inputValue("#br-note-1"),"Follow panel B");
  assert.equal(await p.inputValue("#br-layout"),"portrait");
@@ -134,6 +162,7 @@ async function run(browser,p){
  assert(await p.locator("#bk-shelf").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
  await click("[data-bk-open]");await waitCount(8);
  assert.equal(await p.inputValue("#book-title"),"Report <α> & 02");
+ await click('[data-index="1"]');assert.equal(await p.inputValue("#book-talk"),short);
  await p.setViewportSize({width:1360,height:912});
  await click("#book-drafts");await click("#book-copy");
  await p.waitForFunction(()=>document.querySelector("#book-saved")?.textContent.includes("1"));

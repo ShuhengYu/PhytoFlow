@@ -4,52 +4,121 @@ window.StoryMovie=(()=>{
   "use strict";
   const L=(a,b)=>state.lang==="zh"?a:b;
   function support(){
-    if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return "";
+    if(!window.MediaRecorder||typeof MediaRecorder.isTypeSupported!=="function"||!HTMLCanvasElement.prototype.captureStream)return "";
     return ["video/webm;codecs=vp9","video/webm;codecs=vp8","video/mp4;codecs=avc1.42E028","video/mp4","video/webm"]
       .find(t=>MediaRecorder.isTypeSupported(t))||"";
   }
   const font=' "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
-  function wrap(ctx,value,width,lines){
-    const segments=value.split(/(\s+|[\u3000-\u9fff\uff01-\uffef])/u),rows=[];
-    let line="";
-    for(const token of segments){
-      if(!token)continue;
-      const split=ctx.measureText(token).width>width?Array.from(token):[token];
-      for(const part of split){
-        if(ctx.measureText(line+part).width>width||part.includes("\n")){
-          if(line.trim())rows.push(line.trim());
-          line="";
-        }
-        line+=part.replace(/\s+/g," ");
+  // Avoid separating a closing punctuation mark, an ASCII identifier or a
+  // combining sequence just because the next character no longer fits.
+  const graphemes=typeof Intl!=="undefined"&&Intl.Segmenter?
+    new Intl.Segmenter(undefined,{granularity:"grapheme"}):null;
+  const units=s=>graphemes?Array.from(graphemes.segment(s),p=>p.segment):Array.from(s);
+  const words=graphemes?new Intl.Segmenter("zh",{granularity:"word"}):null;
+  function tokens(ctx,value,width){
+    const out=[];
+    const chunks=value.match(/[^\s\u3000-\u9fff\uf900-\ufaff\uff01-\uffef]+|[\u3400-\u9fff]+|[^\s]|\s+/gu)||[];
+    for(const raw of chunks.flatMap(s=>!(/^[\u3400-\u9fff]/u.test(s))?[s]:
+      words?Array.from(words.segment(s),p=>p.segment):Array.from(s))){
+      const list=ctx.measureText(raw).width>width?units(raw):[raw];
+      for(const s of list){
+        const last=out.at(-1)||"";
+        if(last&&(/^[、，。！？；：）》】」』”’%….,;:!?)]/u.test(s)||/[（《【「『“‘(]$/u.test(last))
+            &&ctx.measureText(last+s).width<=width)out[out.length-1]+=s;
+        else out.push(s);
       }
     }
-    if(line.trim())rows.push(line.trim());
-    const shown=rows.slice(0,lines);
-    if(rows.length>lines)shown[lines-1]=shown[lines-1].replace(/.{1,2}$/u,"…");
-    return shown;
+    return out;
   }
-  const W=1920,H=1080, pad=68;
+  function layout(ctx,value,width,maxLines,size,weight,balance=false){
+    ctx.font=weight+" "+size+"px"+font;
+    const measure=s=>ctx.measureText(s).width;
+    const blocks=String(value||"").trim().split(/\r?\n/).filter(s=>s.trim()).slice(0,maxLines+1)
+      .map(v=>tokens(ctx,v.trim().replace(/\s+/gu," "),width));
+    function rows(cap){
+      const found=[];
+      for(const block of blocks){
+        let line="";
+        for(const tok of block){
+          if(!line&&!tok.trim())continue;
+          if(line&&measure(line+tok)>cap){
+            found.push(line.trimEnd());line="";
+            if(found.length>maxLines)return found;
+          }
+          if(line||tok.trim())line+=tok;
+        }
+        if(line.trim())found.push(line.trim());
+        if(found.length>maxLines)break;
+      }
+      return found;
+    }
+    let lines=rows(width);
+    const clipped=lines.length>maxLines;
+    if(clipped){
+      lines=lines.slice(0,maxLines);
+      const pieces=units(lines.at(-1));
+      while(pieces.length&&measure(pieces.join("")+"…")>width)pieces.pop();
+      lines[maxLines-1]=pieces.join("").trimEnd()+"…";
+    }else if(lines.length>1&&(balance||measure(lines.at(-1))<width*.31)){
+      // Reduce the measure to redistribute short final lines without adding a row.
+      let lo=Math.max(width/lines.length,...blocks.flat().map(measure)),hi=width;
+      for(let k=0;k<9&&hi-lo>.5;k++){
+        const mid=(lo+hi)/2,trial=rows(mid);
+        if(trial.length>lines.length)lo=mid;
+        else{lines=trial;hi=mid;}
+      }
+    }
+    return {lines,size,weight,width,clipped};
+  }
+  const W=1920,H=1080, pad=64;
   function canvas(){
     const c=document.createElement("canvas");
     c.width=W;c.height=H;
     return c;
   }
+  const note=v=>v.talk?.trim()||v.caption||v.method;
+  const letter=k=>String.fromCharCode(65+k);
+  function compose(ctx,v,title){
+    const header=layout(ctx,title||L("研究报告","Research report"),500,2,26,500,true);
+    let heading=layout(ctx,v.name||v.source,500,3,48,650,true);
+    // Prefer a single legible headline when only one or two glyphs spill over.
+    if(heading.lines.length>1){
+      for(const pts of [45,42]){
+        const q=layout(ctx,v.name||v.source,500,3,pts,650,true);
+        if(q.lines.length<heading.lines.length||heading.clipped&&!q.clipped){heading=q;break;}
+      }
+    }
+    const y=395+Math.max(1,heading.lines.length)*65;
+    let body;
+    for(const pts of [34,31,28]){
+      const n=1+Math.floor((900-y)/(pts*1.46));
+      body=layout(ctx,note(v),500,n,pts,450);
+      if(!body.clipped)break;
+    }
+    const source=layout(ctx,v.source+"   /   "+v.status,500,2,24,550);
+    return {header,heading,y,body,source,clipped:header.clipped||heading.clipped||body.clipped||source.clipped};
+  }
   async function frame(items,k,title){
     const v=items[k],img=new Image(),sheet=canvas(),ctx=sheet.getContext("2d");
-    // SVG images with intrinsic dimensions are resampled directly at display resolution.
     img.src=v.url;await img.decode();
-    ctx.fillStyle="#edf4f0";ctx.fillRect(0,0,W,H);ctx.fillStyle="#133e35";ctx.fillRect(0,0,628,H);
-    function text(x,y,txt,size,color,width,lines=1,weight=500){
-      ctx.font=weight+" "+size+"px"+font;ctx.fillStyle=color;
-      const run=wrap(ctx,txt,width,lines);
-      run.forEach((line,i)=>ctx.fillText(line,x,y+i*size*1.44));
+    const view=compose(ctx,v,title);
+    ctx.fillStyle="#edf4f0";ctx.fillRect(0,0,W,H);ctx.fillStyle="#123f36";ctx.fillRect(0,0,628,H);
+    function draw(block,y,color,gap){
+      ctx.font=block.weight+" "+block.size+"px"+font;ctx.fillStyle=color;
+      block.lines.forEach((s,i)=>ctx.fillText(s,pad,y+i*(gap||block.size*1.46),block.width));
     }
-    text(pad,88,"PHYTOFLOW    /    "+(k+1).toString().padStart(2,"0")+" — "+items.length,24,"#b4e9d3",500);
-    text(pad,157,title||L("研究报告","Research report"),26,"#c8dfd7",486,2);
-    ctx.fillStyle="#c3f6ba";ctx.fillRect(pad,257,78,6);
-    text(pad,352,String.fromCharCode(65+k)+"   "+(v.name||v.source),47,"#fff",498,3,650);
-    text(pad,583,v.caption||v.method,30,"#dcedea",492,7);
-    text(pad,971,v.source+"   /   "+v.status,25,"#c3f6ba",500,2,600);
+    ctx.font="700 27px"+font;ctx.fillStyle="#b5ecd2";ctx.fillText("PHYTOFLOW",pad,83);
+    ctx.font="550 26px"+font;ctx.textAlign="right";
+    ctx.fillText(String(k+1).padStart(2,"0")+"  /  "+String(items.length).padStart(2,"0"),564,83);
+    ctx.textAlign="left";
+    draw(view.header,151,"#c8dfd7");
+    ctx.fillStyle="#c3f6ba";ctx.fillRect(pad,240,55,55);
+    ctx.fillStyle="#123f36";ctx.font="700 34px"+font;ctx.textAlign="center";ctx.fillText(letter(k),pad+27.5,280);
+    ctx.textAlign="left";
+    ctx.fillStyle="#437866";ctx.fillRect(pad+78,267,422,2);
+    draw(view.heading,372,"#fff",65);
+    draw(view.body,view.y,"#e3f3ef");
+    draw(view.source,980,"#c3f6ba");
     ctx.fillStyle="#fff";ctx.fillRect(665,48,1215,984);
     const scale=Math.min(1179/img.naturalWidth,948/img.naturalHeight);
     const w=Math.round(img.naturalWidth*scale),h=Math.round(img.naturalHeight*scale);
@@ -98,12 +167,14 @@ window.StoryMovie=(()=>{
       for(let k=0;k<items.length;k++){
         if(failure||requestedStop())break;
         const sheet=await frame(items,k,title);
+        if(failure||requestedStop())break;
         if(k===0){rec.start(1000);start=performance.now();}
+        const began=performance.now();
         await new Promise(resolve=>{
           const paint=now=>{
             if(requestedStop()||failure)return resolve();
             if(document.hidden){failure=L("录制期间需保持应用在前台。","Please keep the app visible while recording.");return resolve();}
-            const local=Math.max(0,now-start-k*step);
+            const local=Math.max(0,now-began);
             const phase=Math.min(1,k===0?1:local/235,k===items.length-1?1:(step-local)/235);
             ctx.fillStyle="#133e35";ctx.fillRect(0,0,W,H);
             ctx.globalAlpha=Math.max(0,phase);ctx.drawImage(sheet,0,0);ctx.globalAlpha=1;
@@ -135,37 +206,147 @@ window.StoryMovie=(()=>{
       stream.getTracks().forEach(t=>t.stop());
     }
   }
-  async function show(items,title,download){
-    const mime=support(),kind=mime.includes("mp4")?"mp4":"webm";
-    const d=Workspace.dialog("bk-movie",L("录制图表讲解","Record a figure walkthrough"),mime?`<div>
-      <p>${L("仅录制下方图表画布，无声。长图注在视频中缩略，完整文字保留在报告。录制时请保持本窗口可见。","Only the canvas below is recorded, without audio. Long notes are shortened. Keep this view visible.")}</p>
-      <canvas id="bk-frame" width="1920" height="1080"></canvas>
-      <footer><label>${L("每张停留","Seconds per figure")} <select id="bk-speed"><option>4</option><option selected>6</option><option>10</option></select> s</label>
-        <span>1920 × 1080 · ${kind.toUpperCase()}</span>
-        <button class="bk-confirm" id="bk-record" disabled>${L("开始录制","Record")}</button></footer>
-      <progress id="bk-progress" value="0" max="1"></progress><p id="bk-record-status" role="status"></p>
-      </div>`:`<p>${L("当前系统 WebView 缺少视频编码器。可导出讲解幻灯，离线逐页展示。","This WebView has no compatible video encoder. Export HTML slides for offline presentation.")}</p>`);
-    if(!mime)return;
-    const view=$("bk-frame"),start=$("bk-record"),speed=$("bk-speed"),bar=$("bk-progress"),note=$("bk-record-status");
-    let recording=false,cancel=false;
-    function reset(){
-      note.textContent=items.length+L(" 张图 · 预计 "," figures · about ")+items.length*(+speed.value)+" s";
-      start.textContent=L("开始录制","Record");
+  async function show(items,title,download,update,selected=0){
+    if(!items.length)return;
+    const mime=support(),kind=mime.includes("mp4")?"MP4":"WebM";
+    const d=Workspace.dialog("bk-movie",L("短片预演","Video rehearsal"),`
+      <div class="bk-rehearse">
+        <div class="bk-screen">
+          <canvas id="bk-frame" width="1920" height="1080" role="img"></canvas>
+          <div class="bk-paging">
+            <button type="button" id="bk-back">${L("← 上一张","← Previous")}</button>
+            <span id="bk-number"></span>
+            <button type="button" id="bk-forward">${L("下一张 →","Next →")}</button>
+          </div>
+        </div>
+        <div class="bk-cues">
+          <nav id="bk-jump" aria-label="${L("选择分图","Choose figure")}"></nav>
+          <label for="bk-talk">${L("演示短句","Presentation text")}</label>
+          <textarea id="bk-talk" rows="4" maxlength="320" placeholder="${L("留空时沿用完整图注","Leave blank to use the full caption")}"></textarea>
+          <p>${L("与图册中的演示短句同步，报告原图注保持不变。修改后请保存图册。","Edits change the slides and video, keeping report captions intact. Save your book after editing.")}</p>
+          <div id="bk-cut" role="status"></div>
+        </div>
+      </div>
+      <footer>
+        ${mime?`<label>${L("每张停留","Per figure")} <select id="bk-speed">${[4,6,10,15].map(n=>`<option value="${n}" ${n===6?"selected":""}>${n} s</option>`).join("")}</select></label>
+        <span id="bk-time"></span><button type="button" class="bk-confirm" id="bk-record" disabled>${L("开始录制","Record")}</button>`:""}
+      </footer>
+      <progress id="bk-progress" value="0" max="1" hidden></progress>
+      <p id="bk-record-status" role="status"></p>
+      <p>${mime?L("仅录制图表画布，无声。请保持当前窗口在前台，关闭即取消。","Silent, canvas only. Keep this window visible. Closing cancels recording."):
+       L("当前系统不支持录制，仍可预演。请用讲解幻灯导出可离线放映的 HTML。","Recording unavailable. You can still rehearse and export offline HTML slides.")}</p>`);
+    const el=id=>d.querySelector("#bk-"+id);
+    const view=el("frame"),ctx=view.getContext("2d"),start=el("record"),speed=el("speed"),
+      bar=el("progress"),status=el("record-status"),input=el("talk"),nav=el("jump"),cut=el("cut");
+    let recording=false,cancel=false,position=Math.min(Math.max(selected,0),items.length-1);
+    let revision=0,paintHandle=0;
+    const audit=items.map(v=>compose(ctx,v,title));
+    const jumps=items.map((v,i)=>{
+      const btn=document.createElement("button");
+      btn.type="button";btn.textContent=letter(i);
+      btn.onclick=()=>select(i);
+      nav.appendChild(btn);return btn;
+    });
+    function describe(){
+      const n=items.length,short=[];
+      for(let i=0;i<n;i++){
+        const btn=jumps[i],v=items[i],clipped=audit[i].clipped;
+        if(clipped)short.push(letter(i));
+        btn.title=letter(i)+" · "+(v.name||v.source)+(clipped?L(" · 视频文字有省略"," · Text shortened in video"):"");
+        btn.setAttribute("aria-label",btn.title);btn.setAttribute("aria-pressed",String(i===position));
+        btn.classList.toggle("bk-clipped",clipped);
+        btn.disabled=recording;
+      }
+      el("back").disabled=recording||position===0;
+      el("forward").disabled=recording||position===n-1;
+      el("number").textContent=letter(position)+"   ·   "+(position+1)+" / "+n;
+      if(mime)el("time").textContent=`1920 × 1080 · ${kind} · ${+speed.value*n} s`;
+      cut.classList.toggle("bk-flagged",!!short.length);
+      cut.textContent=short.length?(L("短片中会省略部分文字，请检查 ","Video text shortened on ")+short.join("、")):
+        L("各页文字均能完整显示","All text fits the video");
     }
-    reset();speed.onchange=reset;
-    try{view.getContext("2d").drawImage(await frame(items,0,title),0,0);start.disabled=false;}
-    catch(e){note.textContent=e.message;return;}
+    async function redraw(){
+      const own=++revision;
+      if(start)start.disabled=true;
+      try{
+        const sheet=await frame(items,position,title);
+        if(!d.open||own!==revision||recording)return;
+        ctx.drawImage(sheet,0,0);
+        const v=items[position];
+        view.setAttribute("aria-label",letter(position)+" · "+(v.name||v.source)+" · "+note(v));
+        if(start)start.disabled=false;
+      }catch(e){
+        if(d.open&&own===revision){
+          ctx.clearRect(0,0,W,H);
+          status.textContent=L("无法预览这幅图。","Unable to preview this figure.");
+        }
+      }
+    }
+    function select(i){
+      if(recording||!items[i])return;
+      cancelAnimationFrame(paintHandle);
+      position=i;
+      status.textContent="";
+      input.value=items[i].talk||"";
+      describe();
+      redraw();
+    }
+    el("back").onclick=()=>select(position-1);
+    el("forward").onclick=()=>select(position+1);
+    d.onkeydown=e=>{
+      if(recording||e.target===input||e.target===speed||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+      if(["ArrowLeft","ArrowRight","PageUp","PageDown"].includes(e.key)){
+        e.preventDefault();e.stopPropagation();
+        select(position+(["ArrowLeft","PageUp"].includes(e.key)?-1:1));
+      }
+    };
+    input.oninput=()=>{
+      if(recording)return;
+      const v=items[position];
+      v.talk=input.value;
+      update(position,v.talk);
+      audit[position]=compose(ctx,v,title);
+      status.textContent="";
+      describe();
+      ++revision;
+      if(start)start.disabled=true;
+      cancelAnimationFrame(paintHandle);
+      paintHandle=requestAnimationFrame(redraw);
+    };
+    d.addEventListener("close",()=>{cancel=true;++revision;cancelAnimationFrame(paintHandle);},{once:true});
+    select(position);
+    if(!mime)return;
+    speed.onchange=describe;
     start.onclick=async()=>{
       if(recording){cancel=true;start.disabled=true;return;}
-      recording=true;cancel=false;speed.disabled=true;start.textContent=L("取消录制","Cancel recording");
+      recording=true;cancel=false;speed.disabled=input.disabled=true;
+      describe();status.textContent=L("从第一张开始录制…","Recording from the first figure…");
+      bar.hidden=false;bar.value=0;
+      start.textContent=L("取消录制","Cancel recording");
+      let showing=-1;
+      function progress(v){
+        bar.value=v;
+        const slide=Math.min(items.length-1,Math.floor(v*items.length));
+        if(slide===showing)return;
+        showing=slide;position=slide;describe();
+        input.value=items[slide].talk||"";
+        view.setAttribute("aria-label",letter(slide)+" · "+(items[slide].name||items[slide].source)+" · "+note(items[slide]));
+        status.textContent=L("正在录制第 ","Recording figure ")+(slide+1)+" / "+items.length;
+      }
+      const firstPreview=position;
       try{
-        const blob=await record(items,title,view,mime,+speed.value,()=>cancel||!d.open,v=>{bar.value=v;});
-        if(!blob){note.textContent=L("录制已取消。","Recording cancelled.");bar.value=0;return;}
-        note.textContent=L("录制完成，正在导出。","Recording complete. Exporting.");
-        const saved=await download(blob,"PhytoFlow_Slides."+kind);
-        note.textContent=saved===false?L("未保存。","Not saved."):L("录制完成","Recorded")+" · "+(blob.size/1024**2).toFixed(1)+" MiB";
-      }catch(e){note.textContent=e.message;}
-      finally{recording=false;start.disabled=speed.disabled=false;start.textContent=L("重新录制","Record again");}
+        const blob=await record(items,title,view,mime,+speed.value,()=>cancel||!d.open,progress);
+        if(!blob||!d.open){status.textContent=L("录制已取消。","Recording cancelled.");return;}
+        status.textContent=L("录制完成，正在导出。","Recording complete. Exporting.");
+        start.disabled=true;
+        const saved=await download(blob,"PhytoFlow_Slides."+kind.toLowerCase());
+        status.textContent=saved===false?L("未保存。","Not saved."):L("录制完成","Recorded")+" · "+(blob.size/1024**2).toFixed(1)+" MiB";
+      }catch(e){status.textContent=e.message;}
+      finally{
+        recording=false;bar.hidden=true;speed.disabled=input.disabled=false;
+        start.textContent=L("重新录制","Record again");
+        if(d.open){position=firstPreview;input.value=items[position].talk||"";describe();redraw();}
+      }
     };
   }
   return {show};

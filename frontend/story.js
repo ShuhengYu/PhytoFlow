@@ -1,4 +1,4 @@
-/* Session-only publication workspace. Figures are captured as immutable,
+/* Local figure workspace. Figures are captured as immutable,
    validated snapshots. Captions and ordering are editable independently. */
 window.Story=(()=>{
   "use strict";
@@ -60,9 +60,9 @@ window.Story=(()=>{
   }
   async function normalize(data){
     const validated=await post("check",data.svg);
-    const item={name:"",caption:"",method:"",full:false,demo:null,...data,...validated};
+    const item={name:"",caption:"",talk:"",method:"",full:false,demo:null,...data,...validated};
     // Headings and notes copied from long plot labels still need to fit the editor.
-    for(const [key,limit] of Object.entries({name:180,source:125,caption:1600,method:1600})){
+    for(const [key,limit] of Object.entries({name:180,source:125,caption:1600,talk:320,method:1600})){
       const chars=Array.from(String(item[key]??""));
       if(chars.length>limit)item[key]=chars.slice(0,limit-1).join("")+"…";
     }
@@ -274,7 +274,15 @@ window.Story=(()=>{
         apply:value=>{if(book===target){target.brief=value;changed();briefStatus();}}});
     };
     $("book-play").onclick=()=>present();
-    $("book-film").onclick=()=>StoryMovie.show(book.items.map(i=>({...i,url:url(i),status:status(i)})),book.title,download);
+    $("book-film").onclick=()=>{
+      const target=book,refs=book.items.slice();
+      StoryMovie.show(refs.map(i=>({...i,url:url(i),status:status(i)})),book.title,download,(k,text)=>{
+        if(book!==target||target.items[k]!==refs[k]||refs[k].talk===text)return;
+        refs[k].talk=text;
+        if(selected===k&&$("book-talk"))$("book-talk").value=text;
+        changed();
+      },selected);
+    };
     for(const fmt of ["zip","svg","html","slides"])$("book-"+fmt).onclick=()=>publish(fmt);
     root.querySelectorAll("button").forEach(b=>{if(working)b.disabled=true;});
   }
@@ -316,8 +324,10 @@ window.Story=(()=>{
        <div class="bk-meta"><b>${A(selected)}</b><span>${esc(rec.source)} · ${status(rec)}${rec.raster?L(" · 含位图"," · raster layer"):""}</span>
         <small title="${rec.hash}">SHA-256 · ${rec.hash.slice(0,12)}</small></div>
        <label for="book-name">${L("分图标题","Panel title")}</label><input maxlength="180" id="book-name" value="${esc(rec.name)}">
-       <label for="book-caption">${L("图注与讲解词","Caption and talking points")}</label>
+       <label for="book-caption">${L("报告图注","Report caption")}</label>
        <textarea id="book-caption" maxlength="1600" rows="3">${esc(rec.caption)}</textarea>
+       <label for="book-talk">${L("演示短句（可选）","Presentation text (optional)")}</label>
+       <textarea id="book-talk" maxlength="320" rows="2" placeholder="${L("放映、幻灯和短片优先使用。留空则沿用图注。","For slides and video. Leave blank to use the caption.")}">${esc(rec.talk||"")}</textarea>
        <p>${esc(rec.method)}</p><div class="rs-actions">
         ${button("one",L("下载单图 SVG","Save this SVG"))}
         ${button("zoom",L("放大查看","Enlarge"))}
@@ -327,6 +337,7 @@ window.Story=(()=>{
         $("book-list").querySelector("[aria-pressed=true] strong").textContent=head(rec);
       };
       $("book-caption").oninput=e=>{rec.caption=e.target.value;changed();};
+      $("book-talk").oninput=e=>{rec.talk=e.target.value;changed();};
       $("book-one").onclick=()=>download(new Blob([rec.svg],{type:"image/svg+xml"}),"PhytoFlow_"+A(selected)+".svg");
       $("book-zoom").onclick=()=>present(selected);
     }
@@ -381,7 +392,7 @@ window.Story=(()=>{
       const item=book.items[pos];
       d.querySelector(".bk-stage").innerHTML=`<small>${esc(item.source)}　/　${status(item)}</small>
         <h3>${A(pos)}　${esc(head(item))}</h3>
-        <img src="${url(item)}" alt="${esc(head(item))}"><p>${esc(item.caption)}</p>`;
+        <img src="${url(item)}" alt="${esc(head(item))}"><p>${esc(item.talk?.trim()||item.caption)}</p>`;
       $("book-prev").disabled=pos===0;
       $("book-next").disabled=pos===book.items.length-1;
       d.querySelector("footer span").textContent=(pos+1)+" / "+book.items.length;

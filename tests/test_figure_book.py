@@ -264,3 +264,38 @@ def test_drafts_reject_invalid_data_and_paginate(api, monkeypatch):
     doc["items"][0]["svg"] = '<svg width="10" height="10"><script/></svg>'
     assert api.post(url, json=dict(operation="save", project=doc)).status_code == 422
     assert api.post(url, json=dict(operation="list")).json()["total"] == 3
+
+
+def test_optional_talk_is_separate_roundtrip_and_safe(tmp_path):
+    raw = project()
+    raw["items"][0]["talk"] = "Keep short <img src=x> & α"
+    book = books.Book.model_validate(raw)
+    path = books.write_book(book, tmp_path, "zip")
+    with ZipFile(path) as z:
+        data = json.loads(z.read("figure_book.json"))
+        assert data["items"][0]["talk"] == raw["items"][0]["talk"]
+        assert "talk" not in data["items"][1]
+        report, slides = z.read("Report.html"), z.read("Slides.html")
+        assert b"&lt;caption&gt;" in report and b"Keep short" not in report
+        assert b"Keep short &lt;img src=x&gt; &amp;" in slides
+        assert b"&lt;caption&gt;" not in slides and b"<img src=x>" not in slides
+    reopened = books.reopen(path.read_bytes())
+    assert reopened.items[0].talk == raw["items"][0]["talk"]
+    assert reopened.items[0].caption == raw["items"][0]["caption"]
+    assert reopened.items[1].talk == ""
+    assert books.plate(book) == books.plate(books.Book.model_validate(project()))
+
+
+@pytest.mark.parametrize("value", ["\x01not-allowed", "a"*321, ["not text"], None])
+def test_talk_length_and_plain_text(value):
+    data = project()
+    data["items"][1]["talk"] = value
+    with pytest.raises(ValueError):
+        books.Book.model_validate(data)
+
+
+def test_empty_presentation_text_uses_full_caption():
+    data = project()
+    data["items"][0]["talk"] = " \t "
+    book = books.Book.model_validate(data)
+    assert b"&lt;caption&gt;" in books.html_book(book, book.figures(), slides=True)
