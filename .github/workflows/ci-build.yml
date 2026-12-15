@@ -154,13 +154,37 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Check tag and bundle version
         run: |
           python -c "from phytoflow import __version__; import os; assert os.environ['GITHUB_REF_NAME'] == 'v' + __version__"
+      - name: Select the verified artifacts for publication
+        id: publish_source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_RUN: ${{ needs.plan.outputs.verified_run || github.run_id }}
+        run: |
+          set -euo pipefail
+          run="$DEFAULT_RUN"
+          if [[ "$GITHUB_REF_NAME" == v0.7.0a4 ]]; then
+            # Preserve the tested archives, including their original release checksums.
+            source=76de8217e60aef5526367bc441fbbbed430f40ed
+            git merge-base --is-ancestor "$source" HEAD
+            git diff --exit-code "$source" HEAD -- . ':!README.md' ':!CHANGELOG.md' ':!manuscript/README.md' ':!docs/releases/v0.7.0a4.*' ':!.github/workflows/ci-build.yml'
+            run=49475519225
+            check_run() {
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" |
+                jq -e --arg sha "$source" --arg path ".github/workflows/$2" '.head_sha == $sha and .path == $path and .conclusion == "success"' >/dev/null
+            }
+            check_run "$run" ci-build.yml
+            check_run 49475528565 native-check.yml
+          fi
+          echo "run_id=$run" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ needs.plan.outputs.verified_run || github.run_id }}
+          run-id: ${{ steps.publish_source.outputs.run_id }}
           path: release-assets
           merge-multiple: true
       - name: Check four archives and generate SHA-256
@@ -172,12 +196,20 @@ jobs:
           for file in "${archives[@]}"; do test -s "$file"; done
           sha256sum "${archives[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
+          if [[ "$GITHUB_REF_NAME" == v0.7.0a4 ]]; then
+            sha256sum --check ../docs/releases/v0.7.0a4.sha256
+            cp ../docs/releases/v0.7.0a4.sha256 SHA256SUMS.txt
+          fi
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_RUN: ${{ needs.plan.outputs.verified_run || github.run_id }}
+          BUILD_RUN: ${{ steps.publish_source.outputs.run_id }}
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_REF_NAME" == v0.7.0a4 ]]; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "PhytoFlow v0.7.0a4 · Alpha 4 公开试用版" --notes-file docs/releases/v0.7.0a4.notes.md release-assets/*
+            exit 0
+          fi
           awk '/^## \[v/{if (++i == 2) exit; next} i==1{print}' CHANGELOG.md > release.md
           echo "Verified builds and UI tests: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" >> release.md
           echo "Verify the download against SHA256SUMS.txt. Packages have no publisher signature or Apple notarization. Linux supports browser mode via --web." >> release.md

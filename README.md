@@ -1,8 +1,22 @@
 # PhytoFlow · Plant genomics workbench
 
-**v0.7.0a4 试用版**　从研究首页选择数据，用 Ctrl / ⌘ + K 搜索分析或 31 种绘图模板。打开「转录组分析 → WGCNA 共表达网络」，无需 R 即可查看 24 样本合成示例。切换性状、试算候选门槛、追溯到基因和样本，将图加入研究报告，导出可编辑图册、一页图解或离线演示。另有泛基因家族的位点核查、本机与 SSH 运行规划及远程建网恢复。[五分钟体验与计算边界](docs/RESEARCH_v0.7.0a4_zh.md) · [WGCNA 统计说明](docs/RESEARCH_v0.7.0a3_zh.md)
+[**下载 v0.7.0a4 公开试用版 / Download**](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.7.0a4) · [四端校验值](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.7.0a4/SHA256SUMS.txt) · [验证摘要](docs/releases/v0.7.0a4.md)
+
+**v0.7.0a4 公开试用版**　从研究首页选择数据，用 Ctrl / ⌘ + K 搜索分析或 31 种绘图模板。打开「转录组分析 → WGCNA 共表达网络」，无需 R 即可查看 24 样本合成示例。切换性状、试算候选门槛、追溯到基因和样本，将图加入研究报告，导出可编辑图册、一页图解或离线演示。另有泛基因家族的位点核查、本机与 SSH 运行规划及远程建网恢复。[五分钟体验与计算边界](docs/RESEARCH_v0.7.0a4_zh.md) · [WGCNA 统计说明](docs/RESEARCH_v0.7.0a3_zh.md)
 
 This preview groups analyses by research question. Search tools, check compute capacity, inspect presence and copy number by locus, or explore a bundled synthetic WGCNA fit offline. Test candidate cutoffs with the network held fixed and share a script-free, aggregate HTML page. Fit with optional local R, Windows WSL or a trusted SSH host. Collect figures in an editable book and export SVG plates, a visual summary, printable reports or slides. [Quick start](docs/RESEARCH_v0.7.0a4_zh.md)
+
+## 下载与首次启动
+
+从 [Releases](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.7.0a4) 选择 **Windows x64、Linux x64、Apple 芯片 Mac arm64 或 Intel Mac x86_64**。核对同页 SHA256SUMS.txt 后完整解压。Windows 需 WebView2，Linux 以 Ubuntu 24.04、GTK 3 及 WebKitGTK 4.1 为验证基线。原生窗口不可用时可用 `--web`。真实分析需要各自的外部工具。
+
+### First launch on macOS · Mac 首次打开
+
+在「关于本机」确认芯片，使用访达解压，将 PhytoFlow.app 放到「应用程序」。当前包未使用 Apple Developer ID 签名，也未公证。若首次启动被限制，请先核实下载来源及摘要，并遵守所在机构的设备管理规定。若提示损坏、恶意软件或校验失败，请停止使用。Mac builds have no Developer ID signature or Apple notarization. Check provenance and the checksum before opening.
+
+## Version scope
+
+The [release record](docs/releases/v0.7.0a4.md) identifies the build commit, supported systems and validation limits. The files in [manuscript](manuscript/README.md) describe the historical 0.5.1 and 0.5.2 studies. They predate this release.
 
 **v0.7.0a1 引入的进化工作区**　打开「基因组进化」，先用八物种模拟项目体验。选择 H1 的「对照」，点「树、Ks 与核型合图」。点物种旁的 Ks 小图可核查区间，点参考投影色带可沿区块编号追到点图。详见[基因组进化与 WGDI 使用指南](docs/EVOLUTION_v0.7.0a1_zh.md)。该预览默认使用独立的 0.7 工作区，旧的自定义 `PHYTOFLOW_DATA_DIR` 仍优先。
 
@@ -46,6 +60,4 @@ Install the development dependencies and check the source and frozen app.
     python scripts/smoke_desktop.py build/release-check --ui --research
 
 Use arm64 for an Apple Silicon build. UI checks require Node, Playwright and
-Chromium. The included CI recipes describe supported checks. This local source
-preview is separate from GitHub releases and excludes manuscript drafts, private
-archives, original research inputs, user profiles and external analysis binaries.
+Chromium. The included CI recipes describe supported checks.

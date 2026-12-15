@@ -2,7 +2,7 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
-## v0.7.0a4 · From data to research reports · Preview
+## [v0.7.0a4] · From data to research reports · 2026-12-15
 
 - Group tools by question, suggest local file routes, search analysis and chart names, and compare local and SSH capacity.
 - Check family presence and copy dosage independently. Trace missing calls to individual loci and preserve outgroups.
