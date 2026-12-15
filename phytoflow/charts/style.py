@@ -5,6 +5,8 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import re
+import warnings
 import zipfile
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
@@ -14,6 +16,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib import font_manager
 from matplotlib.patches import Ellipse
 from phytoflow.charts.replay_files import DRIVER, add_runtime
 
@@ -52,6 +55,15 @@ def get_cmap(name: str, diverging: bool = False) -> str:
     return CONTINUOUS_CMAPS.get(name, "viridis")
 
 
+def publication_fonts():
+    """Use explicit families so Matplotlib can fall back per glyph, including in PDFs."""
+    installed = {face.name for face in font_manager.fontManager.ttflist}
+    candidates = ("Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC",
+                  "Heiti SC", "Heiti TC", "SimHei", "WenQuanYi Zen Hei", "Noto Sans CJK JP",
+                  "DengXian", "SimSun", "Arial Unicode MS")
+    return ["DejaVu Sans"] + [name for name in candidates if name in installed][:1]
+
+
 @contextlib.contextmanager
 def publication_rc(font_size: float = 10.0) -> Iterator[None]:
     """Configure crisp, Illustrator-editable SVG & TrueType-embedded PDF publication styling."""
@@ -74,8 +86,7 @@ def publication_rc(font_size: float = 10.0) -> Iterator[None]:
         "legend.frameon": True,
         "legend.facecolor": "white",
         "legend.edgecolor": "#E2E8F0",
-        "font.family": "sans-serif",
-        "font.sans-serif": ["DejaVu Sans", "Arial", "Microsoft YaHei", "SimHei", "Helvetica"],
+        "font.family": publication_fonts(),
         "axes.unicode_minus": False,
         "svg.fonttype": "none",  # Editable text in Adobe Illustrator / Inkscape
         "pdf.fonttype": 42,  # Embedded TrueType fonts in PDF
@@ -259,9 +270,23 @@ def save_figure_bundle(
     zip_path = out_dir / f"{chart_id}_reproducible_bundle.zip"
 
     try:
-        fig.savefig(svg_path, format="svg", bbox_inches="tight")
-        fig.savefig(pdf_path, format="pdf", bbox_inches="tight")
-        fig.savefig(png_path, format="png", dpi=max(120, min(int(dpi), 600)), bbox_inches="tight")
+        with warnings.catch_warnings(record=True) as messages:
+            warnings.filterwarnings("once", message="Glyph .* missing from font")
+            fig.savefig(svg_path, format="svg", bbox_inches="tight")
+            fig.savefig(pdf_path, format="pdf", bbox_inches="tight")
+            fig.savefig(png_path, format="png", dpi=max(120, min(int(dpi), 600)), bbox_inches="tight")
+        missing = set()
+        for message in messages:
+            match = re.search(r"Glyph (\d+) .*missing from font", str(message.message))
+            if match:
+                missing.add(int(match[1]))
+            else:
+                warnings.warn(message.message, stacklevel=2)
+        recipe.pop("missing_glyphs", None)
+        if missing:
+            recipe["missing_glyphs"] = [f"U+{code:04X}" for code in sorted(missing)[:16]]
+            warnings.warn("Some chart labels cannot be printed with the installed fonts. Check the vector labels.",
+                          stacklevel=2)
     finally:
         plt.close(fig)
 

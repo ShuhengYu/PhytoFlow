@@ -2,7 +2,7 @@
 window.FitExplorer=(()=>{
   "use strict";
   const L=(zh,en)=>state.lang==="zh"?zh:en;
-  const {fmt,prob}=FitPlots, sessions=new WeakMap();
+  const {fmt,prob,corr}=FitPlots, sessions=new WeakMap();
   const strip=svg=>svg.replace(/ (?:tabindex|role|aria-pressed|data-fit-[a-z]+)="[^"]*"/g,"");
   const control=(id,value,style="secondary")=>`<button type="button" class="btn small ${style}" id="wf-${id}">${value}</button>`;
   const select=(id,prompt,items,current)=>`<label class="wf-select">${prompt}<select id="wf-${id}">${items.map((v,i)=>`<option value="${i}" ${i===current?"selected":""}>${esc(v)}</option>`).join("")}</select></label>`;
@@ -40,7 +40,7 @@ window.FitExplorer=(()=>{
         <div id="wf-stats"></div><div id="wf-detail"></div>
         <div id="wf-audit" aria-live="polite"></div>
       </aside></div>
-      <details class="wf-drill"><summary>${L("按模块查看基因和候选","Explore genes in this module")} <span id="wf-n"></span></summary><div id="wf-genes"></div></details>`;
+      <details class="wf-drill"><summary>${L("逐基因查看表达、候选和邻居","Explore gene expression, candidates and neighbors")} <span id="wf-n"></span></summary><div id="wf-genes"></div></details>`;
     const valid=()=>host.isConnected&&$("wf-explore")===host;
     const reset=()=>{s.offset=0;s.gene="";s.search="";s.only=false;s.near=null;};
     function pick(i,focus=false){
@@ -75,7 +75,7 @@ window.FitExplorer=(()=>{
       $("wf-choice").innerHTML=select("module",L("模块","Module"),modules,mu)+select("trait",L("性状","Trait"),traits,tr);
       $("wf-module").onchange=e=>{choose(modules[+e.target.value],a.trait);$("wf-module").focus({preventScroll:true});};
       $("wf-trait").onchange=e=>{choose(a.module,traits[+e.target.value]);$("wf-trait").focus({preventScroll:true});};
-      $("wf-stats").innerHTML=`<div><b>${fmt(a.r,4)}</b><span>Pearson r</span></div><div><b>${prob(a.padj)}</b><span>BH</span></div>
+      $("wf-stats").innerHTML=`<div><b>${corr(a.r,4)}</b><span>Pearson r</span></div><div><b>${prob(a.padj)}</b><span>BH</span></div>
         <small>n = ${a.n} · P = ${prob(a.pvalue)} · ${fit.distribution[a.module]} ${L("个基因","genes")}</small>`;
       const extra=$("wf-detail");
       const list=[...fit.power].sort((a,b)=>a.power-b.power),sel=list.findIndex(b=>+b.power===s.beta);
@@ -138,7 +138,7 @@ window.FitExplorer=(()=>{
         <label><input type="checkbox" id="wf-only" ${s.only?"checked":""}> ${L("仅候选","Candidates only")}</label>
         ${s.near?control("release",L("清除邻近筛选","Clear region")+" ("+s.near.size+")"):""}
         ${control("previous","←")} <span id="wf-range"></span>${control("next","→")}${control("tsv",L("导出筛选表","Save filtered TSV"))}</div>
-        <div class="rs-scroll"><table><thead><tr><th>Gene ID</th><th>GS</th><th>GS · BH</th><th>MM</th><th>${L("达标度数","Passing degree")}</th><th>${L("导出度数","Export degree")}</th><th>${L("候选","Candidate")}</th></tr></thead><tbody id="wf-rows"></tbody></table></div>
+        <div class="rs-scroll"><table><thead><tr><th>Gene ID</th><th>${L("表达与邻居","Profile")}</th><th>GS</th><th>GS · BH</th><th>MM</th><th>${L("达标度数","Passing degree")}</th><th>${L("导出度数","Export degree")}</th><th>${L("候选","Candidate")}</th></tr></thead><tbody id="wf-rows"></tbody></table></div>
         <small>${L("依次按 min(|GS|, |MM|) 降序。度数来自建网结果的全部模块。候选标记只按阈值，未使用显著性筛选。","Sorted by min(|GS|, |MM|). Degrees cover the full fit across modules. Candidate calls use thresholds only.")}</small>`;
       const size=12;
       function list(){
@@ -147,8 +147,8 @@ window.FitExplorer=(()=>{
         $("wf-tsv").disabled=!hits.length;
         $("wf-range").textContent=hits.length?(s.offset+1)+"–"+Math.min(hits.length,s.offset+size)+" / "+hits.length:"0";
         $("wf-rows").innerHTML=hits.slice(s.offset,s.offset+size).map(r=>`<tr ${r.gene_id===s.gene?'class="wf-highlight"':""}>
-          <td><button type="button" data-wf-mark="${esc(r.gene_id)}">${esc(r.gene_id)}</button></td><td>${fmt(r.GS,5)}</td><td>${prob(r.GS_padj)}</td>
-          <td>${fmt(r.MM,5)}</td><td>${+r.passing_degree}</td><td>${+r.exported_degree}</td><td>${+r.candidate?"✓":"—"}</td></tr>`).join("");
+          <td><button type="button" data-wf-mark="${esc(r.gene_id)}">${esc(r.gene_id)}</button></td><td><button type="button" data-wf-gene="${esc(r.gene_id)}">${L("查看表达","Inspect")}</button></td><td>${corr(r.GS,5)}</td><td>${prob(r.GS_padj)}</td>
+          <td>${corr(r.MM,5)}</td><td>${+r.passing_degree}</td><td>${+r.exported_degree}</td><td>${+r.candidate?"✓":"—"}</td></tr>`).join("");
         $("wf-tsv").onclick=()=>{
           const fields=["gene_id","module","GS","GS_pvalue","GS_padj","MM","candidate","passing_degree","exported_degree"];
           const raw=[["trait","fit_trait","synthetic",...fields],...hits.map(r=>[a.trait,target,fit.meta.synthetic,...fields.map(k=>r[k])])];
@@ -176,7 +176,7 @@ window.FitExplorer=(()=>{
       s.chart=k;paint();
     }
     host.onclick=e=>{
-      const b=e.target.closest("[data-wf],[data-fit-cell],[data-fit-power],[data-fit-sample],[data-fit-gene],[data-wf-mark]");
+      const b=e.target.closest("[data-wf],[data-fit-cell],[data-fit-power],[data-fit-sample],[data-fit-gene],[data-wf-mark],[data-wf-gene]");
       if(!b)return;
       const d=b.dataset;
       if(d.wf)setChart(d.wf);
@@ -191,6 +191,8 @@ window.FitExplorer=(()=>{
           Math.hypot(+mark.getAttribute("cx")-cx,+mark.getAttribute("cy")-cy)<=9).map(mark=>mark.dataset.fitGene));
         host.querySelector("details").open=true;draw();candidates();
         $("wf-genes").scrollIntoView({block:"nearest"});
+      }else if(d.wfGene){
+        GeneProfile.open(id,fit,d.wfGene,active().trait,save);
       }else if(d.wfMark){
         s.gene=d.wfMark;setChart("mm");$("wf-figure").scrollIntoView({block:"center"});
       }
@@ -215,7 +217,7 @@ window.FitExplorer=(()=>{
         "R "+fit.summary.R,"WGCNA "+fit.summary.engine];
       let caption=L("已保留原始聚类分支高度。","Original dendrogram merge heights.");
       if(["mm","matrix","scatter"].includes(s.chart)){
-        caption=summary(a)+" · r = "+fmt(a.r,5)+" · BH = "+prob(a.padj)+L("。关联不代表因果。",". Association does not imply causality.");
+        caption=summary(a)+" · r = "+corr(a.r,5)+" · BH = "+prob(a.padj)+L("。关联不代表因果。",". Association does not imply causality.");
         if(s.chart==="mm")note.push("GS · "+a.trait+"  |  "+L("原始目标","Fitted target")+" · "+target+"  |  "+L("候选阈值","Candidate cutoff")+" "+parameters.hub);
       }else if(s.chart==="power")caption=L("自动达标需负斜率、平均连接度 ≥ 1 且 R² ≥ ","Automatic selection requires negative slope, mean connectivity ≥ 1 and R² ≥ ")+parameters.fit_cut;
       if(fit.summary.rule==="exploratory_fallback")caption+=" "+L("软阈值使用探索性回退。","Exploratory fallback power.");

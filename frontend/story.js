@@ -36,7 +36,7 @@ window.Story=(()=>{
   }
 
   const fresh=()=>({title:"",intro:"",columns:2,names:true,items:[]});
-  let book=fresh(),selected=0,panel=false,working=false,dirty=false,revision=0;
+  let book=fresh(),selected=0,panel=false,working=false,dirty=false,revision=0,local=null;
   const A=i=>String.fromCharCode(65+i);
   const url=item=>item.url??(item.url=URL.createObjectURL(new Blob([item.svg],{type:"image/svg+xml"})));
   const dispose=item=>{if(item.url)URL.revokeObjectURL(item.url);};
@@ -44,7 +44,10 @@ window.Story=(()=>{
   function changed(){dirty=true;revision++;updateCount();}
   function updateCount(){
     $("pf-basket").querySelector("b").textContent=book.items.length;
-    if($("book-saved"))$("book-saved").textContent=dirty?L("尚未打包","Unsaved changes"):L("已生成图册","Book generated");
+    if($("book-saved"))$("book-saved").textContent=dirty?L("修改未保存","Unsaved changes"):
+      local?.marker===revision?L("本机已保存 · 修订 ","Saved locally · r")+local.revision:
+      local?L("已生成图册 · 本机草稿未更新","Book generated · draft unchanged"):L("已生成图册","Book generated");
+    if($("book-store"))$("book-store").textContent=local?L("更新本机草稿","Update draft"):L("保存到本机","Save locally");
   }
   const clean=({hash,raster,size,url,...item})=>item;
   const payload=()=>({...book,title:book.title.trim()||L("研究报告","Research report"),lang:state.lang,items:book.items.map(clean)});
@@ -101,6 +104,87 @@ window.Story=(()=>{
       caption:note||args,method:[...metrics,args,mode,...extra].filter(Boolean).join(" · "),demo:d.demo,svg:chart.outerHTML});
   }
 
+  const draft=body=>post("drafts",JSON.stringify(body));
+  const refOf=record=>({key:record.key,revision:record.revision});
+  async function storeDraft(copy=false){
+    if(working||!book.items.length)return;
+    await task(L("正在保存本机草稿…","Saving a local draft…"),async()=>{
+      const marker=revision,cursor=local&&!copy?refOf(local):{};
+      const response=await draft({operation:"save",project:payload(),...cursor});
+      local={...response,marker};
+      if(marker===revision)dirty=false;
+      updateCount();
+      toast(copy?L("已切换到新副本","Now editing a copy"):L("本机草稿已保存","Local draft saved"));
+    });
+  }
+  async function drafts(){
+    if(working)return;
+    const d=Workspace.dialog("bk-shelf",L("本机草稿","Local drafts"),
+      `<p>${L("草稿保存在此设备的应用数据目录，包含图中的样本名、图注和方法。共用设备请留意隐私。外发或备份请另存图册 ZIP。",
+      "Drafts keep figures, visible sample names, notes and methods in local app storage. Check privacy on shared devices. Export a book ZIP for sharing or backup.")}</p>
+       <div id="bk-shelf-error" class="rs-status rs-error" role="alert"></div>
+       <div id="bk-folder" aria-live="polite"></div>
+       <footer><div id="bk-pager"></div>${book.items.length?button("copy",L("将当前报告另存为副本","Save a copy of this report")):""}</footer>`);
+    const live=()=>d.open&&d.isConnected;
+    let busy=false,page=0;
+    const during=async fn=>{
+      if(busy||!live())return;
+      busy=true;
+      $("bk-shelf-error").textContent="";
+      $("bk-folder").inert=true;
+      try{await fn();}
+      catch(e){if(live())$("bk-shelf-error").textContent=e.message;}
+      finally{busy=false;if(live())$("bk-folder").inert=false;}
+    };
+    if($("book-copy"))$("book-copy").onclick=()=>{if(!busy){d.close();storeDraft(true);}};
+    async function list(){
+      const res=await draft({operation:"list",page});
+      if(!live())return;
+      page=res.page;
+      const shortTime=t=>new Date(t).toLocaleString(state.lang==="zh"?"zh-CN":"en-GB");
+      const count=Math.ceil(res.total/res.size);
+      $("bk-folder").innerHTML=res.items.length?res.items.map((rec,i)=>
+        `<article><div><strong>${esc(rec.title||L("研究报告","Research report"))}</strong>
+        ${rec.key===local?.key?`<b>${L("当前","Current")}</b>`:""}
+        <small>${rec.panels} ${L("幅图","figures")} · ${shortTime(rec.updated)} · ${L("修订 ","Revision ")}${rec.revision}</small></div>
+        <button type="button" class="btn small secondary" data-bk-open="${i}">${L("打开","Open")}</button>
+        <button type="button" class="btn small ghost" data-bk-remove="${i}">${L("删除","Delete")}</button></article>`).join(""):
+        `<p>${L("还没有草稿。添加图形后，点“保存到本机”或按 Ctrl / ⌘ + S。","No drafts yet. Add a figure, then use Save locally or Ctrl / ⌘ + S.")}</p>`;
+      $("bk-folder").onclick=e=>{
+        const op=e.target.closest("[data-bk-open],[data-bk-remove]");
+        if(!op||busy)return;
+        const remove=op.dataset.bkRemove!=null;
+        const rec=res.items[+(remove?op.dataset.bkRemove:op.dataset.bkOpen)];
+        if(remove){
+          if(!confirm(L("删除本机草稿？已导出的文件不受影响。此操作无法撤销。","Delete this local draft? Exports are kept. This cannot be undone.")+"\n"+rec.title))return;
+          during(async()=>{
+            await draft({operation:"remove",...refOf(rec)});
+            if(rec.key===local?.key){local=null;dirty=true;updateCount();}
+            if(live())await list();
+          });
+          return;
+        }
+        if(dirty&&!canDiscard())return;
+        during(async()=>{
+          const restored=await draft({operation:"open",...refOf(rec)});
+          if(!live())return;
+          delete restored.lang;
+          d.close();replace(restored,rec);
+        });
+      };
+      $("bk-pager").innerHTML=count<=1?"":`<button class="btn small secondary" type="button" ${page?"":"disabled"} id="bk-pre">←</button>
+       ${page+1} / ${count} <button class="btn small secondary" type="button" ${page+1<count?"":"disabled"} id="bk-post">→</button>`;
+      if(count>1)for(const [id,dir] of [["bk-pre",-1],["bk-post",1]])$(id).onclick=()=>during(()=>{page+=dir;return list();});
+    }
+    during(list);
+  }
+  document.addEventListener("keydown",event=>{
+    if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==="s"&&
+       root.classList.contains("active")&&book.items.length&&!document.querySelector("dialog[open]")){
+      event.preventDefault();
+      if(!event.repeat)storeDraft();
+    }
+  });
   function show(){
     const n=book.items.length,rec=book.items[selected];
     const editor=L("编辑图注","Edit captions"),preview=L("预览组图","Preview plate");
@@ -108,11 +192,15 @@ window.Story=(()=>{
       <p>${L("收集不同分析的图，写下解读，再导出组图、报告或讲解。","Collect figures, add notes and export a panel, report or presentation.")}</p></div>
       <div class="header-actions">
         ${n?button("new",L("新建","New")):""}
+        ${button("drafts",L("本机草稿","Local drafts"))}
+        ${n?button("store",L("保存到本机","Save locally"),"secondary",'title="Ctrl / ⌘ + S"'):""}
         <button type="button" class="btn small secondary" id="book-load">${L("打开图册 ZIP","Open book ZIP")}</button>
         <input type="file" id="book-file" accept=".zip" hidden></div></header>
       <div id="book-status" class="rs-status" role="status"></div>`;
     $("book-file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)load(f);};
     $("book-load").onclick=()=>$("book-file").click();
+    $("book-drafts").onclick=drafts;
+    if($("book-store"))$("book-store").onclick=()=>storeDraft();
     if(!n){
       root.insertAdjacentHTML("beforeend",`<section class="bk-empty">
         <div class="bk-art" aria-hidden="true"><i>A</i><i>B</i><i>C</i></div>
@@ -120,7 +208,7 @@ window.Story=(()=>{
         <p>${L("在分析结果或绘图工坊点击“加入报告”。保留当时的图形、方法与说明，调整原分析不会改变已收集的图。","Use Add to report on a result or chart. Snapshots keep their figure, method and notes when the original changes.")}</p>
         <div class="rs-actions">${button("demo",L("体验三图示例","Try a three-figure book"),"primary")}
          ${button("studio",L("去绘图工坊","Go to plot studio"))}</div></section>
-        <p class="bk-advice">${L("图册只在当前会话保留。退出前保存图册 ZIP 以便继续编辑。","Books stay in this session. Save the ZIP before closing to continue editing later.")}</p>`);
+        <p class="bk-advice">${L("草稿需主动保存。退出前可保存到本机，或另存图册 ZIP 以便继续编辑。","Drafts are manual. Save locally or save a book ZIP before closing to continue editing later.")}</p>`);
       $("book-studio").onclick=()=>switchView("studio");
       $("book-demo").onclick=demo;
       return;
@@ -246,9 +334,11 @@ window.Story=(()=>{
   function canDiscard(){
     return !book.items.length||confirm(L("替换当前图册？未打包的图注和排序将丢失。","Replace this figure book? Unsaved edits will be lost."));
   }
-  function replace(project){
+  function replace(project,stored=null){
     book.items.forEach(dispose);
-    book=project;selected=0;panel=false;dirty=false;++revision;updateCount();show();
+    book=project;selected=0;panel=false;dirty=false;++revision;
+    local=stored?{...refOf(stored),marker:revision}:null;
+    updateCount();show();
   }
   async function task(message,fn){
     if(working)return;
@@ -268,9 +358,9 @@ window.Story=(()=>{
   }
   async function publish(fmt){
     await task(L("正在生成，请稍候…","Preparing export…"),async()=>{
-      const file=await post(fmt,JSON.stringify(payload()));
+      const marker=revision,file=await post(fmt,JSON.stringify(payload()));
       const saved=await save(file);
-      if(saved&&fmt==="zip"){dirty=false;updateCount();}
+      if(saved&&fmt==="zip"&&marker===revision){dirty=false;updateCount();}
     });
   }
   async function load(file){

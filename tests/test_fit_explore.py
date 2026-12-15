@@ -101,3 +101,82 @@ def test_review_api_session_and_integrity(tmp_path):
         assert client.post(route, content=b"X"*4100).status_code == 413
         client.post(PATH+"restore", content=DEMO.read_bytes())
         assert client.post(route, json={"trait": "A"}).status_code == 404
+
+
+def test_gene_inspection_recovers_exact_libraries_and_validates_scope(demo):
+    from zipfile import ZipFile
+
+    data = fit_explore.GeneProfiles(DEMO.read_bytes(), demo)
+    records = list(csv.DictReader(io.StringIO(demo["primary"]), delimiter="\t"))
+    focal = max(records, key=lambda r: int(r["exported_degree"]))
+    alternate = "B"
+    gene = focal["gene_id"]
+    a = data.inspect(gene, "index_value")
+    assert a["passing"] >= a["exported"] >= len(a["neighbors"]) == 10
+    edges = list(csv.DictReader(io.StringIO(demo["secondary"]), delimiter="\t"))
+    expected = sorted([(float(r["Weight"]), r["Target"] if gene == r["Source"] else r["Source"])
+                       for r in edges if gene in (r["Source"], r["Target"])], key=lambda p: (-p[0], p[1]))
+    assert [(n["weight"], n["gene"]) for n in a["neighbors"]] == expected[:10]
+    with ZipFile(DEMO) as z:
+        rows = list(csv.reader(io.StringIO(z.read("expression.tsv").decode()), delimiter="\t"))
+    counts = {r[0]: np.asarray(r[1:], dtype=int) for r in rows[1:]}
+    total = np.sum(list(counts.values()), axis=0)
+    assert len(counts) > demo["summary"]["retained"]
+    assert rows[0][1:] == a["samples"] and len(a["conditions"]) == len(a["samples"])
+    assert total.tolist() == a["libraries"] and counts[gene].tolist() == a["counts"]
+    for row in [a, *a["neighbors"]]:
+        y = np.log2(1. + counts[row["gene"]] * 1e6 / total)
+        np.testing.assert_allclose(y, row["expression"], atol=1.e-12, rtol=0)
+        assert pearsonr(a["values"], y)[0] == pytest.approx(row["GS"], abs=1.e-12)
+    b = data.inspect(gene, alternate)
+    assert b["fitted_trait"] == a["trait"] and b["trait"] == alternate
+    assert b["GS"] == pytest.approx(pearsonr(b["values"], a["expression"])[0])
+    assert b["expression"] == a["expression"] and b["MM"] == a["MM"]
+    assert data.inspect(gene, "index_value") == a
+    with pytest.raises(ValueError):
+        data.inspect("unknown", alternate)
+
+
+def test_gene_log_scale_and_isolated_gene(demo):
+    from zipfile import ZipFile
+
+    raw = io.BytesIO()
+    names = demo["scores"]["samples"]
+    labels = list(csv.DictReader(io.StringIO(demo["primary"]), delimiter="\t"))
+    gene = labels[0]["gene_id"]
+    source = fit_explore.GeneProfiles(DEMO.read_bytes(), demo)
+    rows = ["gene_id\t" + "\t".join(names)] + [
+        k + "\t" + "\t".join(str(x) for x in source.x[index]) for k, index in source.positions.items()]
+    with ZipFile(raw, "w") as z:
+        z.writestr("expression.tsv", "\n".join(rows))
+    fit = copy.deepcopy(demo)
+    fit["meta"]["settings"]["scale"] = "log"
+    fit["meta"]["groups"] = {}
+    fit["secondary"] = "Source\tTarget\tWeight\n"
+    labels[0]["exported_degree"] = "0"
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=list(labels[0]), delimiter="\t", lineterminator="\n")
+    w.writeheader()
+    w.writerows(labels)
+    fit["primary"] = buf.getvalue()
+    d = fit_explore.GeneProfiles(raw.getvalue(), fit).inspect(gene, "index_value")
+    assert d["neighbors"] == d["conditions"] == [] and d["exported"] == 0
+    assert d["counts"] is d["libraries"] is None
+    assert d["expression"] == source.x[0].tolist()
+
+
+def test_session_gene_api_requires_current_job(tmp_path):
+    with TestClient(create_app(tmp_path, "r"), headers={"X-PhytoFlow-Token": "r"}) as client:
+        data = client.post(PATH+"restore", content=DEMO.read_bytes()).json()
+        url = PATH+"gene/"+data["id"]
+        gene = data["result"]["primary"].splitlines()[1].split("\t")[0]
+        query = {"gene": gene, "trait": "index_value"}
+        res = client.post(url, json=query)
+        assert res.status_code == 200 and res.headers["cache-control"] == "no-store"
+        assert res.json()["gene"] == gene and "archive" not in res.json()
+        for changes in [{"gene": ""}, {"trait": "missing"}, {"gene": [gene]}, {"extra": ""}]:
+            assert client.post(url, json={**query, **changes}).status_code == 422
+        assert client.post(PATH+"restore", content=DEMO.read_bytes()).status_code == 200
+        assert client.post(url, json=query).status_code == 404
+        client.headers.pop("X-PhytoFlow-Token")
+        assert client.post(url, json=query).status_code == 401

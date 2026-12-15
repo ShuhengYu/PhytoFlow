@@ -30,15 +30,27 @@ def _as_list(val: object) -> List[str]:
     return []
 
 
+def _matrix_artist(ax, matrix, cmap, vmin, vmax, aspect):
+    """Editable vector cells for ordinary plates, bounded rasters for dense matrices."""
+    if matrix.size > 4096:
+        return ax.imshow(matrix, aspect=aspect, cmap=cmap, vmin=vmin, vmax=vmax, interpolation="nearest")
+    height, width = matrix.shape
+    artist = ax.pcolormesh(np.arange(width+1)-.5, np.arange(height+1)-.5, matrix, shading="flat",
+                           cmap=cmap, vmin=vmin, vmax=vmax, edgecolors="face", linewidth=.12, rasterized=False)
+    ax.set(xlim=(-.5, width-.5), ylim=(height-.5, -.5), aspect=aspect)
+    return artist
+
+
 def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
     cols = _as_list(mapping.get("features"))
     if not cols:
-        cols = [c for c in df.columns if numeric_series(df, c).notna().mean() >= 0.8][:25]
-    cols = cols[:35]
+        cols = [c for c in df.columns if numeric_series(df, c).notna().mean() >= 0.8]
+    if len(cols) > 35 or len(cols) != len(set(cols)):
+        raise ValueError("Choose up to 35 distinct variables / 相关热图请选取至多 35 个不同变量")
     if len(cols) < 2:
         raise ValueError("Correlation heatmap requires at least 2 numeric columns.")
 
-    mat_df = pd.DataFrame({c: numeric_series(df, c) for c in cols}).dropna()
+    mat_df = pd.DataFrame({c: numeric_series(df, c) for c in cols}).replace([np.inf, -np.inf], np.nan).dropna()
     if len(mat_df) < 3:
         raise ValueError("Correlation heatmap requires at least 3 complete numeric rows.")
 
@@ -67,6 +79,15 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
             r_mat[i, j] = r_mat[j, i] = float(rv)
             p_mat[i, j] = p_mat[j, i] = float(pv)
 
+    # Old recipes without p_adjust used unadjusted two-sided P values.
+    adjustment = opts.get("p_adjust", "raw")
+    if adjustment not in ("raw", "bh"):
+        raise ValueError("Choose raw or BH-adjusted P / 请选择原始或 BH 校正的 P 值")
+    i0, j0 = np.where(np.triu(np.isfinite(p_mat), 1))
+    if adjustment == "bh" and len(i0):
+        q = stats.false_discovery_control(np.clip(p_mat[i0, j0], 0., 1.), method="bh")
+        p_mat[i0, j0] = p_mat[j0, i0] = q
+
     plot_mat = r_mat.copy()
     mask = np.zeros((k, k), dtype=bool)
     if triangle == "lower":
@@ -79,7 +100,7 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     cmap = plt.get_cmap(get_cmap(str(opts.get("palette", "nature")), diverging=True)).with_extremes(bad="#E2E8F0")
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.2)), float(opts.get("height", 6.2))))
-    im = ax.imshow(plot_mat, cmap=cmap, vmin=-1.0, vmax=1.0, aspect="equal")
+    im = _matrix_artist(ax, plot_mat, cmap, -1.0, 1.0, "equal")
     for i in range(k):
         for j in range(k):
             if mask[i, j]:
@@ -111,15 +132,27 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
                 else:
                     st = pval_to_stars(p_mat[i, j]) if (show_stars and np.isfinite(p_mat[i, j])) else ""
                     st = "" if st == "ns" else st
-                    lbl = f"{rv:.2f}\n{st}".strip() if show_values else st
+                    num = f"{rv:.2f}"
+                    if abs(rv) < 1 and abs(float(num)) == 1:
+                        num = f"{rv:.3f}" if abs(rv) < .9995 else ("<−.999" if rv < 0 else ">.999")
+                    elif num == "-0.00":
+                        num = "0.00"
+                    lbl = f"{num}\n{st}".strip() if show_values else st
                 if lbl:
                     ax.text(j, i, lbl, ha="center", va="center", fontsize=fs, color=txt_col, fontweight="bold" if "*" in lbl else "normal")
 
     cbar = fig.colorbar(im, ax=ax, fraction=0.042, pad=0.03)
+    if cbar.solids is not None:
+        cbar.solids.set_rasterized(False)
     cbar.set_label("Spearman ρ" if method == "spearman" else "Pearson r", fontweight="bold")
     ax.set_title(str(opts.get("title") or f"Correlation Matrix ({method.title()})"), pad=12)
+    note = f"Complete rows: {len(mat_df)}/{len(df)}"
+    if show_stars and k <= 16:
+        note += f"  ·  {'BH-adjusted' if adjustment == 'bh' else 'Raw'} P ({len(i0)} pairs)  ·  * < .05, ** < .01, *** < .001, **** < .0001"
+    ax.set_xlabel(note, fontsize=7.2, labelpad=10)
     fig.tight_layout()
-    return fig, {"n_vars": k, "n_obs": len(mat_df)}
+    return fig, {"n_vars": k, "n_obs": len(mat_df), "n_omitted": len(df)-len(mat_df),
+                 "n_pairs": len(i0), "p_adjust": adjustment}
 
 
 def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
@@ -127,11 +160,21 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
     val_cols = _as_list(mapping.get("values"))
     if not val_cols:
         val_cols = [c for c in df.columns if c != id_col and numeric_series(df, c).notna().mean() >= 0.8]
-    val_cols = val_cols[:MAX_CLUSTER_COLS]
+    if len(val_cols) > MAX_CLUSTER_COLS:
+        raise ValueError(f"Select up to {MAX_CLUSTER_COLS} columns / 聚类热图最多显示 {MAX_CLUSTER_COLS} 列，请明确选择样本")
+    if len(set(val_cols)) != len(val_cols) or id_col in val_cols:
+        raise ValueError("Choose distinct matrix columns apart from row ID / 样本列不能重复或包含行名称列")
     if len(val_cols) < 2:
         raise ValueError("Clustered heatmap requires at least 2 numeric matrix columns.")
 
-    raw_mat = np.column_stack([numeric_series(df, c).fillna(0.0).to_numpy(dtype=float) for c in val_cols])
+    raw_mat = np.column_stack([numeric_series(df, c).to_numpy(dtype=float, na_value=np.nan) for c in val_cols])
+    missing = ~np.isfinite(raw_mat)
+    if missing.any():
+        i, j = np.unravel_index(missing.argmax(), missing.shape)
+        raise ValueError(f"Missing or invalid values: {int(missing.sum())}. Data row {i+1}, column {val_cols[j][:100]}. "
+                         "Address missing values before clustering / 请先处理缺失或无效值，不会自动补零")
+    if opts.get("preset") == "log2_zscore" and (raw_mat < 0).any():
+        raise ValueError("log2(x+1) needs nonnegative input / 数据有负值。已变换的表达量可用行 Z 分数")
     row_labels = df[id_col].astype(str).tolist()
 
     note = ""
@@ -145,7 +188,7 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
     preset = str(opts.get("preset", "row_zscore"))
     # Keep unclipped `cluster_mat` for dendrogram linkage so visual color-scale clipping NEVER alters clustering!
     if preset == "log2_zscore":
-        base = np.log2(np.maximum(raw_mat, 0.0) + 1.0)
+        base = np.log2(raw_mat + 1.0)
         sd = np.std(base, axis=1, keepdims=True)
         sd[sd < 1e-9] = 1.0
         cluster_mat = (base - np.mean(base, axis=1, keepdims=True)) / sd
@@ -200,9 +243,11 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
 
     ax_hm = fig.add_subplot(gs[1, 1])
     cmap = get_cmap(str(opts.get("palette", "nature")), diverging=diverging)
-    im = ax_hm.imshow(mat_ord, aspect="auto", cmap=cmap, vmin=vmin, vmax=vmax)
+    im = _matrix_artist(ax_hm, mat_ord, cmap, vmin, vmax, "auto")
     ax_hm.set_xticks(np.arange(len(col_labels_ord)))
-    ax_hm.set_xticklabels(col_labels_ord, rotation=38, ha="right", fontsize=max(7.0, 9.0 - len(col_labels_ord) * 0.08))
+    vertical = len(col_labels_ord) >= 18 or max(map(len, col_labels_ord)) > 20
+    ax_hm.set_xticklabels(col_labels_ord, rotation=90 if vertical else 38, ha="center" if vertical else "right",
+                          fontsize=max(7.0, 9.0 - len(col_labels_ord) * 0.08))
     if has_row_labels:
         ax_hm.set_yticks(np.arange(len(row_labels_ord)))
         ax_hm.set_yticklabels(row_labels_ord, fontsize=max(6.4, 8.6 - len(row_labels_ord) * 0.06))
@@ -222,6 +267,8 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
 
     ax_cb = fig.add_subplot(gs[1, 3])
     cbar = fig.colorbar(im, cax=ax_cb)
+    if cbar.solids is not None:
+        cbar.solids.set_rasterized(False)
     cbar.set_label(cbar_lbl, fontweight="bold", fontsize=8.8)
 
     title_str = str(opts.get("title") or "Hierarchical Clustered Heatmap")
@@ -229,6 +276,15 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
         title_str = f"{title_str} ({note})"
     fig.suptitle(title_str, fontsize=11.5, fontweight="bold", y=0.98)
     fig.subplots_adjust(left=0.04, right=0.92, top=0.91, bottom=0.17)
+    if has_row_labels:
+        # Labels with long locus names must not run into the scale bar. All
+        # export formats use tight bounds, so the legend can move independently.
+        renderer = fig.canvas.get_renderer()
+        stop = max(t.get_window_extent(renderer).x1 for t in ax_hm.get_yticklabels())
+        edge = (stop + fig.dpi * .16) / fig.bbox.width
+        pos = ax_cb.get_position()
+        if pos.x0 < edge:
+            ax_cb.set_position([edge, pos.y0, pos.width, pos.height])
     return fig, {"rows": int(mat_ord.shape[0]), "cols": int(mat_ord.shape[1]), "note": note}
 
 

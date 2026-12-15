@@ -154,6 +154,9 @@ def restore_chart(raw, manager):
                 raise ValueError("缺少图中表校验值 / Missing plotted table digest.")
             reference = arc.read(chart + "_plot_data.tsv", 48 * MIB, expected)
     opts = _options(spec, recipe.get("options"))
+    if chart == "corr_heatmap" and "p_adjust" not in recipe["options"]:
+        # Preserve unadjusted legacy stars on explicit replay.
+        opts["p_adjust"] = "raw"
     df = _input(buf, recipe.get("table_shape"))
     mapping = _mapping(spec, recipe.get("mapping"), df.columns)
     version = recipe.get("phytoflow_version")

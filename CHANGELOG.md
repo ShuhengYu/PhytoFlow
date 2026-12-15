@@ -7,7 +7,9 @@ All notable changes to **PhytoFlow** are documented in this file.
 - Group tools by question, suggest local file routes, search analysis and chart names, and compare local and SSH capacity.
 - Check family presence and copy dosage independently. Trace missing calls to individual loci and preserve outgroups.
 - Preview a synthetic WGCNA fit offline. Review module and sample trees, correlations, alternate traits and edge coverage, or preflight and recover a remote fit.
-- Compose validated SVG panels, printable reports, portable slides, visual briefs and optional silent recordings. Reopen books from their data and figures.
+- Trace per-sample expression, stratified displays and retained TOM neighbors for a selected gene, with explicit heatmap transfer.
+- Reject incomplete heatmap matrices and hidden sample truncation. Label correlation stars by correction method and retain legacy replay semantics. Improve CJK font fallback.
+- Compose validated SVG panels, printable reports, portable slides, visual briefs and optional silent recordings. Save local drafts on demand with revision checks and reopen portable books from their data and figures.
 - Exercise new imports and exports in packaged workbench and native desktop checks.
 
 ## v0.7.0a3 · WGCNA and linked analyses · Preview

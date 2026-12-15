@@ -122,6 +122,29 @@ async function run(browser,p){
    }
    await p.setViewportSize({width:1360,height:912});
  }
+ await click("#book-store");
+ await p.waitForFunction(()=>document.querySelector("#book-saved")?.textContent.includes("1"));
+ await p.fill("#book-title","Report <α> & 02");
+ await p.keyboard.press("Control+s");
+ await p.waitForFunction(()=>document.querySelector("#book-saved")?.textContent.includes("2"));
+ await p.reload({waitUntil:"networkidle"});
+ await click("#pf-basket");await click("#book-drafts");
+ await p.waitForSelector("[data-bk-open]");await shot(p,"drafts");
+ await p.setViewportSize({width:390,height:805});
+ assert(await p.locator("#bk-shelf").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+ await click("[data-bk-open]");await waitCount(8);
+ assert.equal(await p.inputValue("#book-title"),"Report <α> & 02");
+ await p.setViewportSize({width:1360,height:912});
+ await click("#book-drafts");await click("#book-copy");
+ await p.waitForFunction(()=>document.querySelector("#book-saved")?.textContent.includes("1"));
+ await click("#book-drafts");
+ await p.waitForFunction(()=>document.querySelectorAll("[data-bk-open]").length===2);
+ for(const n of [1,0]){
+   p.once("dialog",d=>d.accept());await click("[data-bk-remove]");
+   await p.waitForFunction(n=>document.querySelectorAll("[data-bk-open]").length===n,n);
+ }
+ await p.keyboard.press("Escape");await waitCount(8);
+ console.log("PASS draft save, keyboard update, reload, copy and remove without losing current panels");
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log("PASS 8 panels from research, evolution, evidence, WGCNA and BioChart. Vector, report, slides, offline images, reorder and ZIP replay.");
 }

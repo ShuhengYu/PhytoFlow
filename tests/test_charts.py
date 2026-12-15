@@ -232,3 +232,83 @@ def test_biochart_job_import_security_csp_and_reproduce(tmp_path: Path) -> None:
         reproduce_from_bundle(data, recipe, repro_dir / "out")
     for ext in ("svg", "pdf", "png"):
         assert (repro_dir / "reproduced" / ("volcano_plot." + ext)).stat().st_size > 0
+
+
+def test_heatmap_sample_boundaries_and_missing_calls():
+    import numpy as np
+    import pandas as pd
+    from phytoflow.charts import CHART_SPEC_MAP, auto_map_columns
+    from phytoflow.charts.io_parser import ParsedTable
+    from phytoflow.charts.renderers_advanced import render_cluster_heatmap, render_corr_heatmap
+
+    df = pd.DataFrame({"gene": ["a", "b", "c"], **{f"S{n}": [1, 2, 3] for n in range(81)}})
+    src = ParsedTable(df, "test.tsv", "utf8", "\t")
+    cols = auto_map_columns(CHART_SPEC_MAP["cluster_heatmap"], src)
+    assert len(cols["values"]) == 81
+    with pytest.raises(ValueError, match="80"):
+        render_cluster_heatmap(df, cols, {})
+    with pytest.raises(ValueError, match="35"):
+        render_corr_heatmap(df, {}, {})
+    limited = {"row_id": "gene", "values": ["S0", "S1"]}
+    for missing in ["NA", "", float("nan"), np.inf]:
+        with pytest.raises(ValueError, match="invalid values"):
+            render_cluster_heatmap(df.assign(S0=[1, 2, missing]), limited, {})
+    with pytest.raises(ValueError, match="nonnegative"):
+        render_cluster_heatmap(df.assign(S1=[1, -2, 3]), limited, {"preset": "log2_zscore"})
+
+
+def test_correlation_heatmap_adjustment_excludes_constants_and_diagonal():
+    import numpy as np
+    import pandas as pd
+    import matplotlib.pyplot as plt
+    from scipy import stats
+    from phytoflow.charts.renderers_advanced import render_corr_heatmap
+    from phytoflow.charts.style import pval_to_stars
+
+    df = pd.DataFrame({
+        "a": [1, 2, 3, 4, 5, 6, np.inf], "b": [1, 2, 3, 4, 5, 6.4, 7],
+        "c": [1, 2, 4, 3, 6, 4, 7], "constant": [1]*7,
+    })
+    pairs = [(0, 1), (0, 2), (1, 2)]
+    p = np.array([stats.pearsonr(df.iloc[:6, i], df.iloc[:6, j])[1] for i, j in pairs])
+    for method, ps in [("bh", stats.false_discovery_control(p)), ("raw", p)]:
+        fig, meta = render_corr_heatmap(df, {"features": list(df.columns)}, {"p_adjust": method})
+        try:
+            assert meta == dict(n_vars=4, n_obs=6, n_omitted=1, n_pairs=3, p_adjust=method)
+            marks = {t.get_position(): t.get_text() for t in fig.axes[0].texts}
+            assert marks[3, 3] == "NA" and marks[1, 0].splitlines()[0] != "1.00"
+            for (i, j), value in zip(pairs, ps):
+                assert marks[j, i].count("*") == pval_to_stars(value).count("*")
+        finally:
+            plt.close(fig)
+
+
+def test_vector_heatmap_keeps_first_row_on_top_and_full_label_space():
+    import numpy as np
+    import pandas as pd
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import QuadMesh
+    from phytoflow.charts.renderers_advanced import render_cluster_heatmap, render_corr_heatmap
+    from phytoflow.charts.style import publication_rc
+    from phytoflow.research.figure_svg import static_svg
+
+    df = pd.DataFrame({"gene": ["long_locus_identifier_0123456789", "x", "y"],
+                       "S1": [1., 2., 3.], "S2": [3., 1., 6.]})
+    with publication_rc():
+        for render, mapping in ((render_cluster_heatmap, {"row_id": "gene", "values": ["S1", "S2"]}),
+                                (render_corr_heatmap, {"features": ["S1", "S2"]})):
+            fig, _ = render(df, mapping, {"preset": "raw_counts", "cluster_rows": False})
+            try:
+                ax = fig.axes[0]
+                cells = next(c for c in ax.collections if isinstance(c, QuadMesh))
+                assert ax.get_ylim()[0] > ax.get_ylim()[1]
+                if render is render_cluster_heatmap:
+                    np.testing.assert_array_equal(cells.get_array().reshape(3, 2), df[["S1", "S2"]].values)
+                    right = max(t.get_window_extent(fig.canvas.get_renderer()).x1 for t in ax.get_yticklabels())
+                    assert right < fig.axes[-1].get_window_extent().x0
+                buf = io.StringIO()
+                fig.savefig(buf, format="svg", bbox_inches="tight")
+                assert "<image " not in buf.getvalue()
+                assert not static_svg(buf.getvalue()).raster
+            finally:
+                plt.close(fig)

@@ -140,7 +140,7 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
     app.state.job_manager = job_manager
     app.state.chart_manager = chart_manager
     app.state.file_token = file_token
-    install_figures(app, chart_manager)
+    install_figures(app, chart_manager, resolved_data)
 
     @app.get("/api/health")
     def health() -> Dict[str, str]:

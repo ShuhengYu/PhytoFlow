@@ -172,23 +172,50 @@ def plate(book):
 
 
 STYLE = """
-*{box-sizing:border-box}html{scroll-padding-top:12px}body{margin:0;background:#eef4f1;color:#142f2b;
-font:16px/1.65 system-ui,'Microsoft YaHei',sans-serif;overflow-wrap:anywhere}
-a{color:#126a54}main{max-width:1120px;margin:auto;padding:28px}
-header,section{padding:32px 38px;border:1px solid #dde7e3;background:#fff;border-radius:16px;margin-bottom:20px}
-header{background:#123d34;color:white}header a{color:#e2f6d4}
-h1,h2,p{margin:0 0 14px}h1{font-size:clamp(27px,3.5vw,44px);line-height:1.2;margin-top:18px}
-p{white-space:pre-line}nav{display:flex;gap:24px;flex-wrap:wrap}nav a{text-decoration:none;font-weight:600}
-li{margin-bottom:5px}small{font-size:13px}h2{line-height:1.38;margin-top:5px;color:#103d34}
-section>small{color:#497569}section b{color:#885009}img{display:block;width:100%;object-fit:contain;max-height:78vh;margin:14px auto 20px}
+*{box-sizing:border-box}html{scroll-padding-top:16px}body{margin:0;background:#edf3f1;color:#142f2b;
+font:16px/1.7 system-ui,'PingFang SC','Microsoft YaHei',sans-serif;overflow-wrap:anywhere}
+a{color:#126a54;text-underline-offset:4px}main{max-width:1080px;margin:auto;padding:32px}
+header,section{padding:34px 42px;border:1px solid #dae6e0;background:#fff;border-radius:17px;margin-bottom:24px}
+header{background:#103d34;color:white}header a{color:#f3fff7}
+header>small,section>small{font-size:13px;letter-spacing:.035em;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header>small:before{content:"";width:28px;height:3px;background:#81d0aa}
+small em{margin-left:auto;font:600 13px/1.4 system-ui;color:inherit}
+h1,h2,p{margin:0 0 16px}h1{font-size:clamp(27px,3.5vw,43px);line-height:1.3;margin-top:23px}
+p{white-space:pre-line}header p{color:#e2f2ea}
+nav{display:flex;gap:24px;flex-wrap:wrap}nav a{text-decoration:none;font-weight:600}
+nav a:hover,header a:hover{text-decoration:underline}
+ol{list-style:none;padding:0;margin:24px 0 0;display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
+li{min-width:0;border-top:1px solid #ffffff47;padding:12px 0;break-inside:avoid}
+li a{display:flex;align-items:flex-start;text-decoration:none;font-weight:600;line-height:1.5;gap:14px}
+li a span{flex:1;min-width:0}li small{display:block;font:400 13px/1.45 system-ui;color:#c4e6d5;margin-top:5px}
+h2{line-height:1.4;display:flex;gap:14px;align-items:baseline;margin-top:14px;color:#103d34}
+h2 i,li i{width:1.65em;height:1.65em;flex:none;display:inline-block;background:#dbf2e6;color:#114236;
+text-align:center;border-radius:.32em;font:700 1em/1.65 system-ui}
+section>small{color:#497569}section b{color:#885009}section>small em{color:#54746c}
+img{display:block;width:100%;object-fit:contain;max-height:78vh;margin:18px auto 24px}
+.cover{border-radius:10px;max-height:55vh;background:#fff}
 aside{padding:14px 18px;border-left:4px solid #397e6c;background:#f1f7f5;margin-bottom:18px;font-size:14px;white-space:pre-line}
 footer{color:#5f7670;font-size:14px}
-@media(max-width:720px){main{padding:10px}header,section{padding:18px}h2{font-size:19px}}
-@media print{@page{size:A4;margin:14mm}html,body,main{background:#fff;margin:0;padding:0;font-size:10pt}
-header,section{background:white;color:#102f2b;border:none;break-before:page;margin:0;padding:0}
-header{break-before:auto}header a{color:#193c34}nav,footer{display:none}
-img{max-height:151mm;page-break-inside:avoid;object-fit:contain}
-aside,small{font-size:9pt}h1{font-size:22pt}h2{font-size:15pt}}
+@media screen and (max-width:720px){main{padding:10px}header,section{padding:18px}h2{font-size:19px}ol{grid-template-columns:1fr}}
+@media print{
+@page{size:A4;margin:15mm 15mm 19mm;
+@bottom-left{content:"PHYTOFLOW    /    RESEARCH";font:600 8pt system-ui;color:#376856;letter-spacing:.1em}
+@bottom-right{content:counter(page)"   /   "counter(pages);font:600 9pt system-ui;color:#376856}}
+html,body,main{background:white;margin:0;padding:0;font-size:11pt;line-height:1.65;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+header,section{background:white;color:#102f2b;border:none;border-radius:0;break-before:page;margin:0;padding:0}
+header{break-before:auto}header a,header p{color:#193c34}nav,footer{display:none}
+header>small,section>small{color:#366953;border-top:3px solid #184d3d;padding-top:3mm}
+header>small:before{display:none}
+small,small em,header>small,section>small{font-size:9pt}h1{font-size:23pt;margin:8mm 0 4mm}h2{font-size:17pt;margin:6mm 0 4mm}
+header p{font-size:10.5pt;line-height:1.5}p{orphans:2;widows:2}
+ol{column-gap:6mm;margin:5mm 0 0}li{padding:3mm 0;border-top:1px solid #c7dbd1}
+li a{font-size:10.5pt;gap:2.8mm}li small{font-size:8.5pt;color:#486e60;margin-top:1mm}
+img{max-height:146mm;break-inside:avoid;object-fit:contain;margin:0 auto 6mm}
+.cover{max-height:100mm;background:#fff;margin:4mm auto;border-radius:2mm}
+section p{border-top:1px solid #bdd2ca;padding-top:5mm;margin:0 0 6mm;font-size:11.5pt}
+aside{font-size:9.5pt;line-height:1.55;padding:4mm 5mm;margin-bottom:0}
+header>small,section>small,h1,h2{break-after:avoid}
+}
 """
 SLIDES = """
 @media screen{html{scroll-snap-type:y proximity;scroll-padding:0}main{max-width:none;padding:0}
@@ -209,14 +236,22 @@ def html_book(book, images, slides=False):
         f'<meta http-equiv="Content-Security-Policy" content="{POLICY}">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         f"<title>{title}</title><style>{STYLE}{SLIDES if slides else ''}</style></head><body><main>",
-        f'<header id="start"><small>PHYTOFLOW　/　v{__version__}　·　{len(images)} '
-        + L("幅图", "figures")+f'</small><h1>{title}</h1><p>{h(book.intro)}</p>',
+        f'<header id="start"><small>PHYTOFLOW　/　v{__version__}'
+        + '<em>' + L("研究报告","Research report") + f'　·　{len(images)} '
+        + L("幅图", "figures")+f'</em></small><h1>{title}</h1><p>{h(book.intro)}</p>',
     ]
     if slides:
         parts.append('<nav><a href="#A">'+L("开始讲解", "Start presentation")+" →</a></nav>")
     else:
-        parts.append('<ol type="A">'+''.join(
-            f'<li><a href="#{letter}">{h(item.name)}</a> · {h(item.source)} · {book.status(item)}</li>'
+        # Rebuild the cover from the same passive vectors. Avoid embedding
+        # a second copy of very large panels in the portable HTML document.
+        if book.brief and sum(len(book.items[i].svg.encode()) for i in book.brief.panels) <= 3*MIB:
+            cover = base64.b64encode(brief_svg(book)).decode("ascii")
+            alt = h(book.brief.title or book.title or L("一页图解", "Visual brief"))
+            parts.append(f'<img class="cover" alt="{alt}" src="data:image/svg+xml;base64,{cover}">')
+        parts.append('<ol>'+''.join(
+            f'<li><a href="#{letter}"><i>{letter}</i><span>{h(item.name or item.source)}'
+            f'<small>{h(item.source)} · {book.status(item)}</small></span></a></li>'
             for letter, item in zip(string.ascii_uppercase, book.items))+'</ol>')
     parts.append("</header>")
     for i, (item, image) in enumerate(zip(book.items, images)):
@@ -228,8 +263,9 @@ def html_book(book, images, slides=False):
         if image.raster:
             source += L(" · 含位图层", " · contains raster")
         parts += [
-            f'<section id="{letter}"><small>{source} · <b>{book.status(item)}</b></small>',
-            f'<h2>{letter}　{h(item.name)}</h2>',
+            f'<section id="{letter}"><small>{source} · <b>{book.status(item)}</b>'
+            f'<em>{i+1:02d}　/　{len(images):02d}</em></small>',
+            f'<h2><i>{letter}</i>{h(item.name or item.source)}</h2>',
             f'<img alt="{h(item.name)}" src="data:image/svg+xml;base64,{img}">',
             f'<p>{h(item.caption)}</p>',
         ]
@@ -244,6 +280,23 @@ def html_book(book, images, slides=False):
     return "".join(parts).encode("utf8")
 
 
+def write_editable(z, book, images):
+    """Write only edit state and sanitized figure data for portable and local copies."""
+    data = book.model_dump()
+    size = 0
+    for letter, item, figure in zip(string.ascii_uppercase, data["items"], images):
+        raw = figure.xml()
+        size += len(raw)
+        check(len(raw) <= MAX_SVG and size <= MAX_BYTES, "Split the book / 请拆分图册")
+        item.pop("svg")
+        item["sha256"] = digest(raw)
+        z.writestr("figures/"+letter+".svg", raw)
+    project = json.dumps(data, ensure_ascii=False, indent=2).encode()
+    z.writestr("figure_book.json", project)
+    z.writestr("manifest.json", json.dumps(dict(schema="phytoflow-book-1", version=__version__,
+                                               project_sha256=digest(project)), indent=2))
+
+
 def write_book(book, folder, fmt):
     if fmt in ("svg", "brief"):
         check(sum(len(i.svg.encode()) for i in book.items) <= MAX_BYTES, BAD)
@@ -255,20 +308,8 @@ def write_book(book, folder, fmt):
     elif fmt == "zip":
         out = folder / "PhytoFlow_FigureBook.zip"
         images = book.figures()
-        data = book.model_dump()
-        size = 0
         with ZipFile(out, "w", ZIP_DEFLATED, compresslevel=5) as z:
-            for letter, item, figure in zip(string.ascii_uppercase, data["items"], images):
-                raw = figure.xml()
-                size += len(raw)
-                check(len(raw) <= MAX_SVG and size <= MAX_BYTES, "Split the book / 请拆分图册")
-                item.pop("svg")
-                item["sha256"] = digest(raw)
-                z.writestr("figures/"+letter+".svg", raw)
-            project = json.dumps(data, ensure_ascii=False, indent=2).encode()
-            z.writestr("figure_book.json", project)
-            z.writestr("manifest.json", json.dumps(dict(schema="phytoflow-book-1", version=__version__,
-                                                       project_sha256=digest(project)), indent=2))
+            write_editable(z, book, images)
             z.writestr("Figure.svg", plate(book))
             if book.brief:
                 z.writestr("Brief.svg", brief_svg(book))

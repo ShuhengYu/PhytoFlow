@@ -115,11 +115,11 @@ def _expressions(archive, nodes, meta, np):
     check(not pos, MISMATCH)
     if raw:
         check((total > 0).all(), MISMATCH)
-        x = np.log2(1. + x/(total / 1.e6))
-    return x
+        return np.log2(1. + x/(total / 1.e6)), x, total
+    return x, None, None
 
 
-def review(archive, fit, trait):
+def review(archive, fit, trait, *, matrix=None):
     """Audit all stored associations, MM, fitted GS and adjust a chosen trait separately."""
     m, scores = fit["meta"], fit["scores"]
     names = m["traits"]
@@ -127,7 +127,9 @@ def review(archive, fit, trait):
     check(isinstance(trait, str) and trait in names, "Unknown trait / 未找到指定性状")
     np, unit, statistics = _math()
     nodes = list(csv.DictReader(io.StringIO(fit["primary"]), delimiter="\t", quoting=csv.QUOTE_NONE))
-    x = unit(_expressions(archive, nodes, m, np))
+    if matrix is None:
+        matrix, _, _ = _expressions(archive, nodes, m, np)
+    x = unit(matrix)
     traits = unit(np.array([scores["traits"][k] for k in names]))
     labels = list(scores["modules"])
     eigen = unit(np.array([scores["modules"][k] for k in labels]))
@@ -173,3 +175,68 @@ def review(archive, fit, trait):
     return dict(trait=trait, original=target, primary=buf.getvalue(),
                 candidates=sum(int(r["candidate"]) for r in nodes), n=n, genes=len(nodes),
                 max_absolute_error=deltas, tolerance=1e-6)
+
+
+class GeneProfiles:
+    """One validated fit in memory. No re-fit and no inference of omitted TOM edges."""
+
+    def __init__(self, archive, fit):
+        import numpy as np
+
+        self.archive, self.fit = archive, fit
+        nodes = self._records(fit["primary"])
+        self.positions = {r["gene_id"]: i for i, r in enumerate(nodes)}
+        self.x, self.counts, self.total = _expressions(archive, nodes, fit["meta"], np)
+        self.trait = None
+        self.scored = {}
+        scores, levels = fit["scores"], list(fit["meta"]["groups"])
+        self.conditions = []
+        if len(levels) == 1:
+            self.conditions = levels * fit["meta"]["samples"]
+        elif levels:
+            for i in range(fit["meta"]["samples"]):
+                values = [name for name in levels if scores["traits"][name][i] == 1]
+                check(len(values) == 1, BAD)
+                self.conditions.append(values[0])
+
+    @staticmethod
+    def _records(data):
+        return list(csv.DictReader(io.StringIO(data), delimiter="\t", quoting=csv.QUOTE_NONE))
+
+    def inspect(self, gene, trait):
+        check(isinstance(gene, str) and gene in self.positions,
+              "Gene not in this network / 该基因不在当前拟合网络中")
+        check(isinstance(trait, str) and trait in self.fit["meta"]["traits"],
+              "Unknown trait / 未找到指定性状")
+        if self.trait != trait:
+            reviewed = review(self.archive, self.fit, trait, matrix=self.x)
+            self.scored = {r["gene_id"]: r for r in self._records(reviewed["primary"])}
+            self.trait = trait
+
+        row = self.scored[gene]
+        # Rank only incident edges *present in the exported graph*. The number
+        # of passing edges can be larger even when the coverage policy was used.
+        links = []
+        for edge in csv.DictReader(io.StringIO(self.fit["secondary"]), delimiter="\t", quoting=csv.QUOTE_NONE):
+            a, b = edge["Source"], edge["Target"]
+            if gene == a or gene == b:
+                links.append((float(edge["Weight"]), b if gene == a else a))
+        check(len(links) == int(row["exported_degree"]), BAD)
+        links.sort(key=lambda x: (-x[0], x[1]))
+
+        def series(name, weight=None):
+            data = self.scored[name]
+            return dict(gene=name, module=data["module"], weight=weight, GS=float(data["GS"]),
+                        expression=self.x[self.positions[name]].tolist())
+
+        idx = self.positions[gene]
+        cfg = self.fit["meta"]["settings"]
+        return dict(**series(gene), scale=cfg["scale"], fitted_trait=cfg["target"], trait=trait,
+                    p=float(row["GS_pvalue"]), bh=float(row["GS_padj"]),
+                    MM=None if row["module"] == "grey" else float(row["MM"]),
+                    candidate=bool(int(row["candidate"])), conditions=self.conditions,
+                    samples=self.fit["scores"]["samples"], values=self.fit["scores"]["traits"][trait],
+                    counts=self.counts[idx].astype("int64").tolist() if self.counts is not None else None,
+                    libraries=self.total.astype("int64").tolist() if self.total is not None else None,
+                    passing=int(row["passing_degree"]), exported=len(links),
+                    neighbors=[series(name, w) for w, name in links[:10]])

@@ -1,4 +1,5 @@
 """Publications, offline portability, native save and non-execution boundaries."""
+import base64
 import io
 import json
 import xml.etree.ElementTree as ET
@@ -181,6 +182,11 @@ def test_summary_sheet_geometry_and_roundtrip(tmp_path,mode,count):
     data = books.write_book(book, tmp_path, "zip").read_bytes()
     with ZipFile(io.BytesIO(data)) as z:
         assert z.read("Brief.svg")==raw
+        report = z.read("Report.html")
+        assert b'class="cover"' in report and b"counter(page)" in report
+        cover = report.split(b'class="cover"', 1)[1].split(b'base64,', 1)[1].split(b'"', 1)[0]
+        assert base64.b64decode(cover) == raw
+        assert b'class="cover"' not in z.read("Slides.html")
     assert books.brief_svg(books.reopen(data))==raw
 
 
@@ -201,3 +207,60 @@ def test_oversized_export_never_returns_unreadable_book(tmp_path, monkeypatch, c
     monkeypatch.setattr(books, cap, 1)
     with pytest.raises(ValueError):
         books.write_book(books.Book.model_validate(project()), tmp_path, "zip")
+
+
+def test_device_drafts_are_opt_in_versioned_and_passive(tmp_path):
+    import sqlite3
+    url = API+"drafts"
+    path = tmp_path/"report-drafts"/"reports.sqlite3"
+    hdr = {"X-PhytoFlow-Token": "reports"}
+    with TestClient(create_app(tmp_path, "reports"), headers=hdr) as c:
+        send = lambda op, **params: c.post(url, json={"operation": op, **params})
+        assert send("list").json()["items"] == [] and not path.exists()
+        assert c.post(API+"zip", json=project()).status_code == 200 and not path.exists()
+        doc = project()
+        doc["brief"] = dict(notes=["x", "y", "z"], panels=[1], result="Conclusion")
+        saved = send("save", project=doc)
+        assert saved.status_code == 200 and "no-store" in saved.headers["cache-control"]
+        ref = {k: saved.json()[k] for k in ("key", "revision")}
+        with sqlite3.connect(path) as db:
+            data = db.execute("SELECT content FROM drafts").fetchone()[0]
+            with ZipFile(io.BytesIO(data)) as z:
+                assert not any(name.endswith(".html") for name in z.namelist())
+                assert len(z.namelist()) == 5
+        db.close()
+    with TestClient(create_app(tmp_path, "reports"), headers=hdr) as c:
+        response = send("list").json()
+        assert response["total"] == 1 and "content" not in response["items"][0]
+        recovered = send("open", **ref).json()
+        assert recovered["brief"]["notes"] == ["x", "y", "z"] and all("hash" in item for item in recovered["items"])
+        doc["title"] = "Another window"
+        updated = send("save", project=doc, **ref).json()
+        assert updated["revision"] == 2
+        assert send("save", project=project(), **ref).status_code == 422
+        assert send("open", **ref).status_code == 422
+        assert send("remove", **ref).status_code == 422
+        ref["revision"] = 2
+        assert send("open", **ref).json()["title"] == "Another window"
+        assert send("remove", **ref).json()["removed"]
+        assert send("list").json()["total"] == 0
+        assert send("save", project=doc, **ref).status_code == 422
+        assert send("open", key="../escape", revision=1).status_code == 422
+        assert send("save", key=ref["key"], project=doc).status_code == 422
+        c.headers.pop("X-PhytoFlow-Token")
+        assert send("list").status_code == 401
+        assert send("save", project=doc).status_code == 401
+
+
+def test_drafts_reject_invalid_data_and_paginate(api, monkeypatch):
+    from phytoflow.research import figure_drafts
+    monkeypatch.setattr(figure_drafts, "PAGE", 2)
+    url = API+"drafts"
+    for i in range(3):
+        assert api.post(url, json=dict(operation="save", project={**project(), "title": str(i)})).status_code == 200
+    result = api.post(url, json=dict(operation="list", page=1)).json()
+    assert result["page"] == 1 and len(result["items"]) == 1
+    doc = project()
+    doc["items"][0]["svg"] = '<svg width="10" height="10"><script/></svg>'
+    assert api.post(url, json=dict(operation="save", project=doc)).status_code == 422
+    assert api.post(url, json=dict(operation="list")).json()["total"] == 3

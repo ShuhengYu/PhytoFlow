@@ -455,13 +455,14 @@ CHART_SPECS: List[ChartSpec] = [
         desc_zh="计算多基因/多生理指标间 Pearson 或 Spearman 相关系数矩阵并标注 * / ** / ***。",
         desc_en="Pairwise Pearson/Spearman correlation matrix with significance stars.",
         roles=(
-            ColumnRole("features", "待计算相关性的数值列 (≥3列)", "Numeric Variables (≥3)", "multi_numeric", True, ()),
+            ColumnRole("features", "待计算相关性的数值列 (2–35 列)", "Numeric variables (2–35)", "multi_numeric", True, ()),
         ),
         options=(
             OptionSpec("method", "相关性算法", "Method", "select", "pearson", (("pearson", "Pearson r"), ("spearman", "Spearman rho"))),
             OptionSpec("triangle", "显示区域", "Matrix Layout", "select", "full", (("full", "Full Matrix"), ("lower", "Lower Triangle"), ("upper", "Upper Triangle"))),
-            OptionSpec("show_stars", "标注显著性星号", "Show Significance Stars", "checkbox", True),
-            OptionSpec("show_values", "格子内显示相关系数", "Show r Values", "checkbox", True),
+            OptionSpec("p_adjust", "双侧检验校正", "Two-sided tests", "select", "bh", (("bh", "BH · FDR"), ("raw", "Raw P"))),
+            OptionSpec("show_stars", "标注显著性星号 (≤16 列)", "Show stars (≤16 variables)", "checkbox", True),
+            OptionSpec("show_values", "格子内显示相关系数 (≤16 列)", "Show r Values", "checkbox", True),
         ),
         compatible_job_files=("tpm_matrix.tsv", "cis_elements_summary.tsv"),
         tags=("correlation", "corrplot", "相关性热图", "显著性"),
@@ -478,7 +479,7 @@ CHART_SPECS: List[ChartSpec] = [
         desc_en="Dual-dendrogram hierarchical clustered heatmap for expression Z-scores or copy counts.",
         roles=(
             ColumnRole("row_id", "行名称列 (如基因 ID)", "Row Label (e.g. Gene ID)", "any", True, ("gene", "id", "family", "name")),
-            ColumnRole("values", "数值矩阵列 (多选)", "Matrix Columns (Numeric)", "multi_numeric", True, ()),
+            ColumnRole("values", "数值矩阵列 (2–80 列)", "Numeric matrix columns (2–80)", "multi_numeric", True, ()),
         ),
         options=(
             OptionSpec("preset", "数据标准化预设", "Scaling Preset", "select", "row_zscore", (("row_zscore", "RNA-seq Row Z-score"), ("log2_zscore", "log2(x+1) + Row Z-score"), ("raw_counts", "Raw Counts / Copy Number"))),

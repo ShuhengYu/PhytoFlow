@@ -76,6 +76,37 @@ async function run(p){
   assert(!await p.isVisible("#wc-track .rs-error"),await read("#wc-track"));
   assert.match(await read("#wc-results .rs-kpi"),/160/);
   assert(!await p.isVisible("#rs-output"),"Do not mix a fit with a second demo");
+  assert.deepEqual(await p.evaluate(()=>[.995662,-.999991,1,-1,-.002].map(r=>FitPlots.corr(r,2,true))),
+    ["0.996","<−.999","1.00","-1.00","0.00"]);
+  for(const chart of ["samples","genes","matrix","power","scatter","mm"]){
+    await click('[data-wf="'+chart+'"]');await p.waitForSelector("#wf-figure svg");
+    const clipped=await p.locator("#wf-figure svg").evaluate(svg=>{
+      const frame=svg.getBoundingClientRect();
+      return [...svg.querySelectorAll("text")].filter(el=>{
+        const r=el.getBoundingClientRect();
+        return r.left<frame.left-2||r.right>frame.right+2||r.top<frame.top-2||r.bottom>frame.bottom+2;
+      }).map(el=>el.textContent).slice(0,4);
+    });
+    assert.deepEqual(clipped,[],chart+" clipped labels: "+clipped);
+  }
+  await click(".wf-drill summary");
+  const firstGene=await p.locator("[data-wf-gene]").first().getAttribute("data-wf-gene");
+  await click("[data-wf-gene]");await p.waitForSelector("#gp-chart svg");
+  assert.equal(await read(".gp-meta strong"),firstGene);
+  assert.equal(await p.locator("#gp-chart [data-gp-point]").count(),24);
+  await click("#gp-groups");
+  await p.selectOption("#gp-sample","1");
+  const expr=await download("#gp-tsv");
+  assert.equal(expr.buffer.toString().trim().split(/\r?\n/).length,25);
+  assert.match(expr.buffer.toString(),/library_total/);
+  const profileSvg=await download("#gp-svg");assert(!profileSvg.buffer.toString().includes("data-gp-"));
+  await click("#gp-neighbors button");
+  await p.waitForSelector("#gp-back");
+  assert.notEqual(await read(".gp-meta strong"),firstGene);
+  await click("#gp-back");
+  await p.waitForFunction(s=>document.querySelector(".gp-meta strong")?.textContent===s,firstGene);
+  await p.keyboard.press("Escape");await p.waitForSelector("#gp",{state:"detached"});
+  console.log("Audited teaching gene, all 24 samples, saved TSV and SVG and navigated exported neighbors");
   const fit=await download("#wc-download");
   await home();
   await choose([fit],"restore-fit");

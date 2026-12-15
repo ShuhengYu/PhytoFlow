@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from phytoflow.api.evidence import binary_input
 from phytoflow.core.archive_data import digest, json_object
-from phytoflow.research import figure_book as book
+from phytoflow.research import figure_book as book, figure_drafts
 from phytoflow.research.figure_svg import MAX_SVG, MIB, static_svg
 from phytoflow.research.tables import check
 
@@ -22,14 +22,17 @@ def register(charts, name, data, fmt="zip"):
     return charts.export_report(fmt, write)
 
 
-def install_figures(app, charts):
+def install_figures(app, charts, data_dir):
     gate = threading.BoundedSemaphore(1)
-    limits = {"layout": MIB, "brief": 42*MIB, "image": 40*MIB, "check": MAX_SVG, "single": MAX_SVG, "reopen": book.MAX_ZIP, "webm": 80*MIB, "mp4": 80*MIB,
+    limits = {"drafts": 42*MIB, "layout": MIB, "brief": 42*MIB, "image": 40*MIB, "check": MAX_SVG, "single": MAX_SVG, "reopen": book.MAX_ZIP, "webm": 80*MIB, "mp4": 80*MIB,
               "table": 3*MIB, **{k: 42*MIB for k in ("html", "zip", "svg", "slides")}}
 
     def serve(action, data):
-        if action == "reopen":
-            result = book.reopen(data).model_dump()
+        if action in ("reopen", "drafts"):
+            saved = book.reopen(data) if action == "reopen" else figure_drafts.run(data_dir, data)
+            if isinstance(saved, dict):
+                return saved
+            result = saved.model_dump()
             for item in result["items"]:
                 item["hash"] = digest(item["svg"].encode())
                 item["raster"] = "<image " in item["svg"]

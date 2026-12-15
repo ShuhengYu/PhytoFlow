@@ -406,6 +406,13 @@ def exercise():
         wait(lambda:js("!!document.getElementById('wc-example')"))
         js("document.getElementById('wc-example').click()")
         wait(lambda:js("!!document.querySelector('#wf-figure svg') && !!document.getElementById('wf-add')"))
+        js("document.querySelector('.wf-drill').open=true;document.querySelector('[data-wf-gene]').click()")
+        wait(lambda:js("document.querySelectorAll('#gp-chart [data-gp-point]').length===24"),30)
+        js("document.getElementById('gp-groups').click()")
+        assert js("document.getElementById('gp-groups').getAttribute('aria-pressed')==='true'")
+        assert js("document.querySelectorAll('#gp-neighbors button').length>0")
+        js("document.getElementById('gp').close()")
+        receipt['native_gene_profile']=True
         js("document.getElementById('wf-add').click()")
         wait(lambda:js("document.querySelector('#pf-basket b').textContent==='2'"))
         receipt['native_fit_example']=True
@@ -413,6 +420,13 @@ def exercise():
         js("document.getElementById('book-brief').click()")
         wait(lambda:js("document.querySelectorAll('#br-paper img').length===3"))
         js("document.getElementById('br-apply').click()")
+        js("document.getElementById('book-store').click()")
+        wait(lambda:js("document.getElementById('book-saved').textContent.includes('1') && !document.getElementById('book-store').disabled"))
+        js("document.getElementById('book-drafts').click()")
+        wait(lambda:js("!!document.querySelector('#bk-shelf [data-bk-open]')"))
+        js("document.querySelector('#bk-shelf [data-bk-open]').click()")
+        wait(lambda:js("!document.getElementById('bk-shelf') && document.querySelectorAll('#book-list button').length===2"))
+        receipt['native_draft']=True
         figure_book=directory/'PhytoFlow_FigureBook.zip'
         w.create_file_dialog=save_in_fixture
         js("setTimeout(()=>document.getElementById('book-zip').click(),100);true")

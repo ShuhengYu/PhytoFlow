@@ -193,3 +193,13 @@ def test_private_session_cache_never_removes_neighbouring_results(tmp_path):
     assert second.resolve_render_file(two["render_id"], "table").read_text() == "IDs"
     second.close()
     assert saved.read_text() == "saved"
+
+
+@pytest.mark.parametrize("settings,expected", [({}, "raw"), ({"p_adjust": "bh"}, "bh"), ({"p_adjust": "raw"}, "raw")])
+def test_correlation_replay_keeps_legacy_star_interpretation(tmp_path, settings, expected):
+    matrix = b"A\tB\r\n3\t1\r\n1\t3\r\n2\t1\r\n"
+    recipe = dict(chart_id="corr_heatmap", phytoflow_version="0.7.0a3", options=settings,
+                  input_sha256=digest(matrix), table_shape=[3, 2], mapping={"features": ["A", "B"]})
+    restored = restore_chart(archive({"recipe.json": json.dumps(recipe), "input_data.tsv": matrix}),
+                             BioChartManager(tmp_path))
+    assert restored["options"]["p_adjust"] == expected

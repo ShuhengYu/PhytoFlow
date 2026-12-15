@@ -81,8 +81,11 @@ def auto_map_columns(spec: ChartSpec, table: ParsedTable) -> Dict[str, object]:
             continue
         if role.kind == "multi_numeric":
             picks = [c for c in num_cols if c not in used]
-            mapping[role.key] = picks[:35]
-            used.update(picks[:35])
+            # Heatmaps must never silently drop samples from the selected matrix.
+            if spec.id not in ("corr_heatmap", "cluster_heatmap"):
+                picks = picks[:35]
+            mapping[role.key] = picks
+            used.update(picks)
             continue
         if role.kind == "multi_any":
             picks = [c for c in all_cols if c not in used]
@@ -319,6 +322,10 @@ class BioChartManager:
                 effective_map[role.key] = auto_map.get(role.key, "")
 
         clean_opts = dict(options or {})
+        if chart_id in ("corr_heatmap", "cluster_heatmap") and table.warnings:
+            raise ValueError("Incomplete matrix / 导入表被截断，请缩小矩阵后重试。 " + str(table.warnings[0]))
+        if chart_id == "corr_heatmap":
+            clean_opts.setdefault("p_adjust", "bh")
         if spec.category == "studio":
             if table.warnings:
                 raise ValueError("Subset this table before plotting. " + " ".join(table.warnings))
@@ -400,6 +407,7 @@ class BioChartManager:
             **({"derived_comparison": delta} if delta else {}),
             "stats": stats_meta,
             "inspector": inspector,
+            "missing_glyphs": recipe.get("missing_glyphs", []),
             "mapping": effective_map,
             "plot_data_sha256": recipe.get("plot_data_sha256"),
             "input_sha256": recipe["input_sha256"],

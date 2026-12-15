@@ -888,6 +888,7 @@
       input_rows:"输入行数",measurements:"数值列",groups:"分组",row_labels:"行标签",transform:"变换",
       samples:"样品",locations:"地点",co_located_sites:"多样品地点",map:"底图",pairs:"组合",
       missing:"缺失组合",with_padj:"有校正值",significant:"达阈值",
+      rows:"行数",cols:"列数",n_vars:"变量数",n_obs:"有效行",n_omitted:"不完整行",n_pairs:"有效变量对",p_adjust:"多重校正",
       n_genes:"有效检验",n_up:"上调",n_down:"下调",n_na_excluded:"缺失排除",n_underflow_p0:"P 值为零",
       n_pinned:"已突出",n_pin_missing:"指定 ID 未绘制",n_clipped:"纵轴截顶",p_scale:"P 值口径"
     };
@@ -897,6 +898,7 @@
       .map(([k, v]) => {
         const key = isEn() ? k.replaceAll("_", " ") : zh[k] || k;
         let value = Array.isArray(v) ? v.join(" / ") : String(v);
+        if(k==="p_adjust")value=v==="bh"?"BH":(isEn()?"raw P":"原始 P");
         if (!isEn() && (k === "tracks" || k === "transform"))
           value = value.split(", ").map(part=>values[part] || part).join(" → ");
         return key + " " + value;
@@ -945,9 +947,10 @@
       const zipDl = chartFileUrl(res.files.zip, { download: 1 });
 
       const img = $("bc-canvas-img");
-      img.src = pngSrc;
+      const fallback=res.missing_glyphs?.length>0;
+      img.src = fallback ? chartFileUrl(res.files.svg,{t:ts}) : pngSrc;
       img.style.display = "block";
-      img.onclick = () => openLightbox(chartName(chartSnap), pngSrc, svgDl, pngDl);
+      img.onclick = () => openLightbox(chartName(chartSnap), img.src, svgDl, pngDl);
       $("bc-canvas-empty").style.display = "none";
 
       $("bc-export-bar").style.display = "flex";
@@ -971,14 +974,16 @@
       $("bc-dl-pdf").href = pdfDl;
       $("bc-dl-zip").href = zipDl;
       if (res.files.table) $("bc-dl-table").href = chartFileUrl(res.files.table, {download:1});
-      $("bc-btn-zoom").onclick = () => openLightbox(chartName(chartSnap), pngSrc, svgDl, pngDl);
+      $("bc-btn-zoom").onclick = () => openLightbox(chartName(chartSnap), img.src, svgDl, pngDl);
       setExportsEnabled(true);
 
       showStats(res);
       showInspector(res);
       rememberPlot(res, chartSnap, dsSnap);
       originNote();
-      $("bc-canvas-status").textContent = t("bc_canvas_ready");
+      $("bc-canvas-status").textContent = fallback ? (isEn()
+        ?"Showing SVG. Some PNG or PDF glyphs are missing. Install matching fonts and restart, or rename the labels."
+        :"已改用 SVG 预览。PNG 或 PDF 缺少部分字形，请安装相应字体后重启，或修改标签。") : t("bc_canvas_ready");
     } catch (err) {
       if (seq === bcState.renderSeq && revSnap === bcState.rev) {
         setExportsEnabled(false);
@@ -1267,9 +1272,15 @@
     switchView("studio");
     if (!await openChartWorkbench(id,false)) return;
     applyDataset(ds);
-    const mapping = Object.fromEntries(rows[0].map(k=>[k,k]));
+    const mapping = id==="cluster_heatmap"
+      ? {row_id:rows[0][0],values:rows[0].slice(1)}
+      : Object.fromEntries(rows[0].map(k=>[k,k]));
     buildColumnMapper(bcState.activeChart, ds, mapping);
     buildChartOptionsForm(bcState.activeChart, options);
+    if(id==="cluster_heatmap"){
+      $("bc-opt-width").value=String(Math.min(16,Math.max(8.4,Math.ceil((rows[0].length-1)*.2+4))));
+      $("bc-opt-height").value=String(Math.min(12,Math.max(5.2,Math.ceil((rows.length-1)*.24+3))));
+    }
     for (const key of ["title","xlabel","ylabel"]) $("bc-opt-"+key).value =
       key==="title" && demo ? (isEn()?"Synthetic · ":"合成示例 · ")+(options[key]||id) : options[key]||"";
     switchInputTab("upload");

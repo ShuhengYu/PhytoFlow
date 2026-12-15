@@ -28,6 +28,7 @@ class Job:
     error: str = ""
     result: dict | None = None
     archive: bytes | None = None
+    profiles: fit_explore.GeneProfiles | None = None
 
 
 def download(data):
@@ -134,6 +135,25 @@ def install_fit(app, data_dir, slot, limit):
             return fit_explore.review(job.archive, job.result, query["trait"])
 
         return await guarded(check, request, 4096)
+
+    @app.post("/api/coexpression/gene/{job_id}")
+    async def gene(job_id: str, request: Request, response: Response):
+        response.headers.update(NO_STORE)
+
+        def examine(raw):
+            query = json_object(raw)
+            if set(query) != {"gene", "trait"} or not all(isinstance(v, str) for v in query.values()):
+                raise ValueError("Select a gene and a trait / 请选择一个基因和一个性状")
+            with lock:
+                job = get(job_id)
+                if job.state != "complete" or not job.result or not job.archive:
+                    raise HTTPException(409, "Wait for the fit to finish / 建网尚未完成")
+            # guarded() serializes access. A new job drops the old fit and cache.
+            if job.profiles is None:
+                job.profiles = fit_explore.GeneProfiles(job.archive, job.result)
+            return job.profiles.inspect(query["gene"], query["trait"])
+
+        return await guarded(examine, request, 4096)
 
     @app.post("/api/coexpression/plan")
     async def inspect(request: Request, response: Response):

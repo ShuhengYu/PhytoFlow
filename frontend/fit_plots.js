@@ -6,6 +6,16 @@ window.FitPlots=(()=>{
   const ink="#183d35",muted="#506963",accent="#047960",hot="#b04b2b",bg="#fff";
   const pos=v=>Number(v.toFixed(2));
   const fmt=(v,n=3)=>Number.isFinite(+v)?(+v).toLocaleString("en-US",{maximumFractionDigits:n}):"NA";
+  // A value close to one must not be labelled as perfect correlation.
+  function corr(v,n=3,dense=false){
+    if(v==null||!Number.isFinite(+v))return "NA";
+    const r=+v,m=Math.abs(r);
+    if(m<1&&m.toFixed(n)===(1).toFixed(n)){
+      if(dense)return m>=.9995?(r<0?"<−.999":">.999"):r.toFixed(3);
+      return String(r);
+    }
+    return dense?(m.toFixed(n)===(0).toFixed(n)?(0).toFixed(n):r.toFixed(n)):fmt(r,n);
+  }
   const prob=v=>v==null||!Number.isFinite(+v)?"NA":+v===0?"0":+v<.001?(+v).toExponential(2):(+v).toPrecision(3);
   const clip=(s,len=16)=>Array.from(s).length<=len?s:Array.from(s).slice(0,len-5).join("")+"…"+Array.from(s).slice(-4).join("");
   const title=v=>`<title>${esc(v)}</title>`;
@@ -15,9 +25,14 @@ window.FitPlots=(()=>{
   const swatch=n=>/^[a-zA-Z]{2,24}$/.test(n)&&CSS.supports("color",n)?n:"#65887c";
   const svg=(w,h,head,note,body,extra="")=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="Arial, Microsoft YaHei, sans-serif" role="img" aria-label="${esc(head)}">
     ${title(head)}<desc>${esc(note)}</desc>${rect(0,0,w,h,bg,0)}${txt(24,32,head,18,ink,"start",700)}${txt(24,54,note,12,muted)}${body}${extra}</svg>`;
-  function color(r){
+  function shade(r){
     const hi=r<0?[37,93,161]:[180,66,34],white=[246,248,248];
-    return "rgb("+white.map((v,i)=>Math.round(v+(hi[i]-v)*Math.abs(r))).join(",")+")";
+    return white.map((v,i)=>Math.round(v+(hi[i]-v)*Math.min(1,Math.abs(r))));
+  }
+  const color=r=>"rgb("+shade(r).join(",")+")";
+  function textColor(r){
+    const light=shade(r).reduce((sum,c,i)=>sum+[.2126,.7152,.0722][i]*((c/255+.055)/1.055)**2.4,0);
+    return light<.18?bg:light<.34?"#071311":ink;
   }
   const labels=(s,n=16)=>clip(s,/[^\x00-\x7f]/.test(s)?Math.ceil(n*.63):n);
   function matrix(f,selection){
@@ -25,21 +40,21 @@ window.FitPlots=(()=>{
     const traitNames=f.meta.traits, moduleNames=Object.keys(f.scores.modules);
     const modules=moduleNames.slice(selection.y,selection.y+14),traits=traitNames.slice(selection.x,selection.x+8);
     const index=new Map(all.map((a,i)=>[a.module+"\t"+a.trait,i]));
-    const dx=Math.min(112,528/traits.length),left=161,top=141,dy=38;
-    const w=726,h=top+dy*modules.length+66;
+    const dx=Math.min(112,528/traits.length),left=161,top=161,dy=38;
+    const w=762,h=top+dy*modules.length+66;
     let g="";
     traits.forEach((name,j)=>{
-      g+=`<g transform="translate(${left+dx*(j+.5)-7} ${top-8}) rotate(-43)">${title(name)}${txt(0,0,labels(name,15),12,name===f.meta.settings.target?accent:muted,"start",name===f.meta.settings.target?700:500)}</g>`;
+      g+=`<g transform="translate(${left+dx*(j+.5)-7} ${top-8}) rotate(-43)">${title(name)}${txt(0,0,labels(name,13),12,name===f.meta.settings.target?accent:muted,"start",name===f.meta.settings.target?700:500)}</g>`;
     });
     modules.forEach((name,i)=>{
       const y=top+dy*i;
       g+=`<g>${title(name)}${rect(18,y+12,10,12,swatch(name))}${txt(35,y+23,labels(name,14),12)}${txt(151,y+23,f.distribution[name],11,muted,"end")}</g>`;
       traits.forEach((t,j)=>{
         const x=left+j*dx,k=index.get(name+"\t"+t),record=all[k],r=+record.r,significant=+record.padj<.05;
-        const a11y=name+" · "+t+"  r = "+fmt(r,5)+"  BH = "+prob(record.padj);
+        const a11y=name+" · "+t+"  r = "+corr(r,5)+"  BH = "+prob(record.padj);
         g+=`<g data-fit-cell="${k}" tabindex="${k===selection.i?0:-1}" role="button" aria-label="${esc(a11y)}" aria-pressed="${k===selection.i}">
         ${title(a11y)}${rect(x,y,dx-3,dy-3,color(r),4)}
-        ${txt(x+dx/2-1,y+22,r.toFixed(2)+(significant?" *":""),13,Math.abs(r)>.57?bg:ink,"middle",600)}
+        ${txt(x+dx/2-1,y+22,corr(r,2,true)+(significant?" *":""),Math.abs(r)>=.995?12:13,textColor(r),"middle",600)}
         ${k===selection.i?`<rect x="${x+1}" y="${y+1}" width="${dx-5}" height="${dy-5}" rx="4" stroke="#102d32" stroke-width="2.2" fill="none"/>`:""}</g>`;
       });
     });
@@ -93,7 +108,7 @@ window.FitPlots=(()=>{
     for(const v of ticks(ys,ay,by)){g+=line(83,y(v),673,y(v))+txt(75,y(v)+4,fmt(v,4),12,muted,"end");}
     for(const v of ticks(xs,ax,bx)){g+=line(x(v),91,x(v),386)+txt(x(v),406,fmt(v,3),11,muted,"middle");}
     g+=txt(378,433,labels(row.trait,56),13,muted,"middle");
-    g+=txt(24,81,"ME · "+row.module,13,accent,"start",600)+txt(692,81,"r = "+fmt(row.r)+"   BH = "+prob(row.padj),13,ink,"end",600);
+    g+=txt(24,81,"ME · "+row.module,13,accent,"start",600)+txt(692,81,"r = "+corr(row.r)+"   BH = "+prob(row.padj),13,ink,"end",600);
     samples.forEach((s,i)=>{
       const tip=s+" · "+row.trait+" = "+fmt(xs[i],6)+" · ME = "+fmt(ys[i],6);
       g+=`<circle cx="${pos(x(xs[i]))}" cy="${pos(y(ys[i]))}" r="5.5" fill="${accent}" stroke="#fff" opacity=".78" data-fit-sample="${i}" role="button" aria-label="${esc(tip)}">${title(tip)}</circle>`;
@@ -110,7 +125,7 @@ window.FitPlots=(()=>{
   function tree(f,selection){
     const gene=selection.chart==="genes",t=f.trees[selection.chart];
     const n=t.leaves.length,span=Math.max(646,n*(gene?.56:17));
-    const height=gene?456:538,w=Math.ceil(95+span),step=span/n;
+    const height=gene?456:567,w=Math.ceil((gene?95:164)+span),step=span/n;
     const x=i=>72+step*(i-.5),peak=Math.max(1e-12,...t.merges.map(m=>m[2])),y=v=>337-242*v/peak;
     let body="",path="";
     const nodes=new Map();
@@ -122,7 +137,7 @@ window.FitPlots=(()=>{
       const a=x(pos);
       nodes.set(-i-1,[a,y(0)]);
       if(!gene){
-        body+=`<g transform="translate(${a} 352) rotate(67)">${title(t.leaves[i])}${txt(0,4,labels(t.leaves[i],24))}</g>`;
+        body+=`<g transform="translate(${a} 352) rotate(67)">${title(t.leaves[i])}${txt(0,4,labels(t.leaves[i],21))}</g>`;
       }else{
         for(const [key,yy] of [["initial",348],["module",373]]){
           body+=`<g>${title(t.leaves[i]+" · "+t[key][i])}${rect(a-step/2,yy,step+.02,20,swatch(t[key][i]),0)}</g>`;
@@ -180,5 +195,5 @@ window.FitPlots=(()=>{
   }
   const make=(fit,s,rows)=>s.chart==="matrix"?matrix(fit,s):s.chart==="power"?powers(fit,s):
     s.chart==="scatter"?scatter(fit,s):s.chart==="mm"?genes(fit,s,rows):tree(fit,s);
-  return {make,rule,prob,fmt};
+  return {make,rule,prob,fmt,corr};
 })();

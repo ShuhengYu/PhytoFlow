@@ -10,18 +10,16 @@ from functools import wraps
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib import font_manager, rc_context
+from matplotlib import rc_context
 
 from .studio_catalog import STUDIO_SPECS
-from .style import get_palette
+from .style import get_palette, publication_fonts
 
 INK = "#203546"
 MUTED = "#5C7082"
 PALE = "#DFE9EB"
 SPECS = {s.id: s for s in STUDIO_SPECS}
 STUDIO_RENDERERS = {}
-_CJK = ("Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimHei", "WenQuanYi Zen Hei")
-_INSTALLED = {f.name for f in font_manager.fontManager.ttflist}
 
 
 def label(value, n=20):
@@ -110,7 +108,7 @@ def register(name, max_rows):
                     if col.str.len().max() > 160:
                         raise ValueError(f"{role.key}: values longer than 160 characters.")
                     cols[role.key] = col
-            fonts = ["DejaVu Sans", *[f for f in _CJK if f in _INSTALLED][:1]]
+            fonts = publication_fonts()
             opts["_mapping"] = mapping
             with rc_context(
                 {"font.family": fonts, "text.parse_math": False, "font.size": raw.get("font_size", 10)}
