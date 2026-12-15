@@ -4,15 +4,9 @@ window.Research = (() => {
   const root = $("view-research");
   const zh = () => state.lang==="zh";
   const L = (a,b) => zh()?a:b;
-  const kinds=["assembly","pan","family","rna","network"];
-  const title=k=>({
-    assembly:L("组装与注释","Assembly & annotation"),
-    pan:L("泛基因组与泛家族","Pan-genome & family"),
-    family:L("多物种家族","Multi-species family"),
-    rna:L("多处理比较","Multiple treatments"),
-    network:L("共表达网络","Co-expression")
-  }[k]);
+  const title=k=>Workspace.label(k);
   const fieldNames=()=>({
+    families:"家族数",groups_used:"纳入同源群",incomplete:"内群拷贝缺测格",
     assemblies:"组装数",sequences:"序列数",with_QC:"附评估表",ingroup:"内群",outgroup:"外类群",groups:"所选同源群",uncertain:"待核查",
     species:"物种 / 参考份数",members:"成员数",samples:"样本数",genes:"基因数",comparisons:"处理对照比较",tested_pairs:"已检验项",nodes:"节点",
     edges:"边",candidates:"候选节点",isolates:"孤立点",core:"核心",soft:"软核心",shared:"其他共有",private:"特有",absent:"内群全零"
@@ -21,7 +15,8 @@ window.Research = (() => {
   const keyList=(value)=>value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const summary=(k)=>({
     assembly:L("比较每一份组装的连续性，再对照完整度和功能注释覆盖率。","Compare assembly continuity, completeness and annotation coverage."),
-    pan:L("从同源群拷贝数表查看 PAV、核心集和指定家族的材料分布。","Explore presence, copy number, core sets and selected groups across materials."),
+    pan:L("比较同源群的存在与缺失，查看核心集和累积曲线。","Track group presence, copy number, core sets and accumulation."),
+    panfamily:L("将同源群或独立位点归到指定家族，比较材料间的存在与拷贝数。","Group non-overlapping loci into families. Compare family presence and dosage across materials."),
     family:L("同一目标家族按物种比较成员数量、蛋白长度和定位情况。","Compare membership, protein length and location in one target family."),
     rna:L("按同一对照分别比较盐、热或不同浓度等处理，保留各比较的检验范围。","Screen each treatment against a shared control with explicit test sets."),
     network:L("用表达矩阵建网，或导入 WGCNA 节点与 TOM 边，筛选候选并导出 Gephi 网络。","Fit WGCNA or import nodes and TOM edges, then filter and export to Gephi.")
@@ -31,6 +26,8 @@ window.Research = (() => {
       L("长读长组装、Hi-C 挂载、重复序列与基因预测需另行评估峰值内存和临时磁盘，建议在服务器完成，带回结果表。这里不启动组装器。","Plan peak RAM and scratch storage for assembly, Hi-C and annotation on a server. Bring back summaries. No assembler is launched.")],
     pan:[L("材料与外类群","Materials & outgroups"),L("支持 OrthoFinder 的 Orthogroups.GeneCount.tsv。最后一列 Total 可选。缺测用 NA，0 表示已确认未检测到。","Use Orthogroups.GeneCount.tsv with optional final Total. Mark unknowns NA and observed zeroes 0."),
       L("仅对完整且在内群检出的行计算累积曲线。分类来自基因内容表，不等同于结构变异、图泛基因组构建或祖先得失推断。","Curves use complete rows present in the ingroup. This is gene content, not SV calling, graph assembly or ancestral inference.")],
+    panfamily:[L("同源群归属","Group assignments"),L("上传拷贝表和两列映射表 family、group_id。每个同源群只分配一次。仅统计映射表列出的行。","Supply counts and a family, group_id map. Each group belongs to only one family. Unmapped rows are excluded."),
+      L("分类仅用内群。任一位点阳性即可确认家族存在，全部观察为零才记缺失。若有缺测，总拷贝数未知。不同材料之间需统一注释和倍性口径。","Ingroup only for classification. One positive establishes presence. Absence requires all zeroes. Missing calls preclude a total dosage. Check ploidy and annotation consistency.")],
     family:[L("同一目标家族","One target family"),L("可合并多次家族任务，或提供 species、gene_id、length_aa。pi、mw_kda、chrom 可选。","Merge family jobs or supply species, gene_id and length_aa. Optional pi, mw_kda and chrom."),
       L("按物种或参考版本与基因 ID 组合分组，不同版本不代表独立物种。请统一筛选标准、家族和异构体口径。数量差异不能直接解释为扩张或收缩。","References need distinct labels and may represent the same species. Match domains and isoform policies. Counts alone cannot establish expansion or loss.")],
     rna:[L("独立样本","Independent samples"),L("上传整数基因计数和 sample、condition 分组表。支持 2–13 组。每组建议至少 3 个生物学重复。","Integer gene counts and a sample, condition design. Use 2–13 groups and preferably ≥3 biological replicates per group."),
@@ -54,6 +51,9 @@ window.Research = (() => {
       const patterns=["11112111111","21121213110","11111111100","01010110101","11000001110","01112210001","10000000000","00000020000","00000000001","010?1000000"];
       data.primary=rows([["Orthogroup",...materials],...patterns.map((p,i)=>["OG"+String(i+1).padStart(5,"0"),...p])]);
       data.exclude="Out"; data.soft=0.9;
+    }else if(k==="panfamily"){
+      Object.assign(data,example("pan"));
+      data.secondary=rows([["family","group_id"],...["F1","F1","F2","F2","F2","F3","F4","F4","F5","F1"].map((f,i)=>[f,"OG"+String(i+1).padStart(5,"0")])]);
     }else if(k==="family"){
       data.primary=rows([["species","gene_id","length_aa","pi","mw_kda","chrom"],
         ...["SpA","SpB","SpC","SpD","Out"].flatMap((a,j)=>Array.from({length:[18,14,21,9,7][j]},(_,i)=>
@@ -74,11 +74,11 @@ window.Research = (() => {
     return data;
   }
 
-  let kind="assembly", current="rnaseq";
+  let kind="assembly", current="home", networkMode="fit";
   const history=[], drafts=new Map();
   const draft=()=>drafts.get(kind);
   const fresh=(k,demo)=>({data:demo?example(k):defaults(),demo,rev:0,mode:{},error:"",progress:"",result:null});
-  const key=()=>current==="research" ? title(kind) : document.querySelector('.nav-btn[data-view="'+current+'"]')?.title;
+  const key=()=>current==="research" ? title(kind) : Workspace.label(current);
   const inEditor=()=>current==="studio"&&state.studioTab==="gallery"&&$("bc-workbench-screen").style.display==="block";
   function trail(){
     const back=$("pf-back"), prev=history.at(-1);
@@ -86,10 +86,12 @@ window.Research = (() => {
     const dest=inEditor()?L("图表目录","Chart gallery"):prev?.name==="research"?title(prev.tab):
       prev&&document.querySelector('.nav-btn[data-view="'+prev.name+'"]')?.title;
     back.title=dest?t("back")+" · "+dest+" (Alt+←)":L("尚无上一个页面","No previous page");
-    $("pf-route").textContent=(current==="research"?t("nav_research"):"PhytoFlow")+"   /   "+key();
+    const parent=Workspace.parent(kind);
+    const rootName=current==="research"?Workspace.section(parent):"PhytoFlow";
+    $("pf-route").textContent=rootName===key()?key():rootName+"   /   "+key();
   }
   function navigate(name,options){
-    const tab=name==="research"?options.study||kind:kind;
+    const tab=name==="research"?options.study||"assembly":kind;
     if(!options.pop&&(current!==name||tab!==kind)){
       history.push({name:current,tab:kind,scroll:window.scrollY});
       if(history.length>60)history.shift();
@@ -113,7 +115,6 @@ window.Research = (() => {
   new MutationObserver(trail).observe($("bc-workbench-screen"),{attributes:true,attributeFilter:["style"]});
   new MutationObserver(trail).observe($("studio-panel-gallery"),{attributes:true,attributeFilter:["class"]});
   const go=k=>switchView("research",{study:k});
-  document.querySelectorAll("[data-study]").forEach(b=>b.onclick=()=>go(b.dataset.study));
 
   const button=(id,text,style="secondary")=>`<button id="rs-${id}" class="btn ${style} small" type="button">${text}</button>`;
   const fileBtn=(target,txt,accept=".txt,.tsv,.csv",many=false)=>`<label class="rs-file">${txt}<input type="file" data-import="${target}" accept="${accept}" ${many?"multiple":""}></label>`;
@@ -136,6 +137,10 @@ window.Research = (() => {
     if(kind==="pan")return button("evo",L("读取当前进化项目的拷贝表与外类群","Load counts and outgroups from evolution"))+primary(L("同源群 × 材料","Groups × materials"))+outgroups+
        field("soft",L("软核心最低覆盖比例","Soft-core prevalence"),"number",'min="0.501" max="1" step="any"')+
        area("subset",L("目标家族的同源群 ID · 可选","Target group IDs · optional"),L("每行一个 ID，留空分析全表","One per line, blank for all"),false);
+    if(kind==="panfamily")return button("from-pan",L("带入泛基因组中的拷贝表","Use pan-genome counts"))+
+       primary(L("同源群或位点 × 材料","Groups or loci × materials"))+
+       area("secondary",L("家族映射表","Family map"),"family    group_id")+
+       outgroups+field("soft",L("软核心最低覆盖比例","Soft-core prevalence"),"number",'min="0.501" max="1" step="any"');
     if(kind==="family")return batchForm()+primary(L("跨物种成员表","Family members"))+outgroups+
        area("secondary",L("已完成且零命中的物种 · 可选","Confirmed zero-hit species"),L("每行一个，未分析的物种不要填","One per line, completed searches only"),false);
     if(kind==="rna")return `<details class="rs-batch"><summary>${L("从已完成的 M1 任务读取","Load completed M1 counts")}</summary>${button("m1",L("查找任务","Find jobs"))}<div id="rs-counts" class="rs-ties"></div></details><label class="rs-field"><span>${L("定量来源","Quantification source")}</span>
@@ -150,8 +155,9 @@ window.Research = (() => {
       <div class="rs-split">${field("weight","TOM ≥","number",'min="0" max="1" step="any"')}${field("hub","|GS|, |MM| >","number",'min="0" max="1" step="any"')}</div>`;
   }
 
-  const resource={open:false,ram:"",disk:"",host:null};
+  let localCapacity;
   function hostForm(){
+    const resource=Capacity.draft(kind);
     return `<details id="rs-host" class="rs-host" ${resource.open?"open":""}><summary><strong>${L("本机资源检查","Local resources")}</strong>
       <span id="rs-snapshot"></span></summary>
       <div><div><b>${L("已有峰值估计时，可核对本机余量","Compare estimated peaks with local capacity")}</b>
@@ -159,45 +165,54 @@ window.Research = (() => {
       <label>${L("峰值内存","Peak RAM")} (GiB)<input type="number" min="0" step="any" id="rs-ram" value="${esc(resource.ram)}"></label>
       <label>${L("工作盘需求","Job disk")} (GiB)<input type="number" min="0" step="any" id="rs-disk" value="${esc(resource.disk)}"></label>
       ${button("refresh",L("刷新","Refresh"))}</div>
-      <div id="rs-advice" role="status"></div></details>`;
+      <div class="rs-inline"><span id="rs-advice" role="status"></span>${button("compare-host",L("与 SSH 服务器比较","Compare with SSH"))}</div></details>`;
   }
   function assess(){
-    const info=resource.host, status=$("rs-advice");
+    const info=localCapacity, status=$("rs-advice");
     if(!status||!info)return;
-    const GiB=1024**3, size=n=>n==null?"—":(Math.floor(n/GiB*10)/10)+" GiB";
-    $("rs-snapshot").textContent=L("可用内存 ","Available RAM ")+size(info.available)+" / "+size(info.total)+" · "+
-      L("工作盘可用 ","Job disk free ")+size(info.disk)+" · "+(info.cpus||"—")+" CPU";
-    const shortage=[], unspecified=[];
-    for(const [name,key,value] of [[L("内存","RAM"),"ram",info.available],[L("磁盘","Disk"),"disk",info.disk]]){
-      const input=Number(resource[key]);
-      if(!(input>0)||value==null)unspecified.push(name);
-      else if(input*GiB>=value)shortage.push(name);
-    }
-    status.classList.toggle("rs-error",shortage.length>0);
-    status.textContent=shortage.length?shortage.join(" / ")+L(" 余量不足，建议缩小任务或改用服务器。"," insufficient. Reduce the job or switch to a server."):
-      unspecified.length?unspecified.join(" / ")+L(" 缺少需求或可用值，暂不判断。"," unknown capacity or demand."):
-      L("当前余量高于填写的峰值。请预留系统和其他任务开销。","Currently above both estimates. Leave headroom for other processes.");
+    $("rs-snapshot").textContent=Capacity.resources(info);
+    const {kind:grade,msg}=Capacity.score(kind,info);
+    status.classList.toggle("rs-error",grade==="short"||grade==="tight");
+    status.textContent=msg+(grade==="short"||grade==="tight"?
+      L("。请释放资源或对比服务器。",". Free resources or compare a server."):"");
     if(kind==="family"&&!info.hmmsearch)status.textContent+=" "+L("本机未找到 hmmsearch，仍可合并已有结果。","hmmsearch unavailable. Existing jobs can still be merged.");
   }
   async function refreshHost(){
-    try{resource.host=await api("/api/research/resources");assess();}
+    try{localCapacity=await api("/api/research/resources");assess();}
     catch{if($("rs-snapshot"))$("rs-snapshot").textContent=L("暂时无法读取","Unavailable");}
   }
   function bindHost(){
-    $("rs-host").ontoggle=e=>resource.open=e.target.open;
+    const resource=Capacity.draft(kind);
+    $("rs-host").ontoggle=e=>{if(e.target.isConnected)resource.open=e.target.open;};
+    $("rs-compare-host").onclick=Capacity.show;
     for(const key of ["ram","disk"])$("rs-"+key).oninput=e=>{resource[key]=e.target.value;assess();};
     $("rs-refresh").onclick=refreshHost;
     refreshHost();
   }
 
+  function switchNetwork(mode){
+    networkMode=mode;
+    if(kind!=="network"||!$("wc"))return;
+    $("wc").hidden=mode!=="fit";
+    root.querySelector(".rs-grid").hidden=mode==="fit";
+    for(const b of root.querySelectorAll("[data-network]")){
+      b.setAttribute("aria-pressed",String(b.dataset.network===mode));
+      b.onclick=()=>switchNetwork(b.dataset.network);
+    }
+    if(mode==="fit")$("wc-panel").open=true;
+    else if(draft().demo&&!draft().started&&!draft().busy)run();
+  }
   function show(){
     if(!draft())drafts.set(kind,fresh(kind,true));
     const d=draft(), [tag,desc,limit]=hints(kind);
-    root.innerHTML=`<header class="view-header"><div><h1>${t("nav_research")}</h1><p>${summary(kind)}</p></div>
-      <div class="rs-ties"><button data-target="evolution">${L("WGDI 与比较进化","WGDI & evolution")} ↗</button>
-      <button data-target="servers">${L("服务器","Servers")} ↗</button></div></header>
-      <nav class="rs-tabs" aria-label="${t("nav_research")}">${kinds.map((k,i)=>`<button data-tab="${k}" aria-pressed="${kind===k}"><b>0${i+1}</b>${title(k)}</button>`).join("")}</nav>
-      ${hostForm()}${kind==="network"?`<div id="wc"></div>`:""}<div class="rs-grid"><article class="rs-card rs-input"><header><h2>${L("分析数据","Inputs")}</h2>
+    const parent=Workspace.parent(kind);
+    root.innerHTML=`<header class="view-header"><div><h1>${Workspace.section(parent)}<small>${Workspace.short(kind)}</small></h1><p>${summary(kind)}</p></div>
+      <div class="rs-ties">${Workspace.helpButton(kind)}</div></header>
+      ${Workspace.tabBar(kind)}
+      ${hostForm()}${kind==="network"?`<div class="rs-inline ws-modes">
+        <button type="button" data-network="fit" aria-controls="wc">${L("表达建网与结果回看","Fit or review WGCNA")}</button>
+        <button type="button" data-network="filter" aria-controls="rs-form">${L("节点与边筛选","Filter nodes & edges")}</button>
+        <small>${L("切换会保留两边的草稿。","Switch without losing either draft.")}</small></div><div id="wc"></div>`:""}<div class="rs-grid"><article class="rs-card rs-input"><header><h2>${L("分析数据","Inputs")}</h2>
       ${button("reset",d.demo?L("用我的数据","Use my data"):L("载入示例","Load demo"))}</header>
       <p class="rs-desc"><strong>${tag} · </strong>${desc}</p>
       <form id="rs-form"><fieldset id="rs-fields">${inputs()}</fieldset>
@@ -206,14 +221,11 @@ window.Research = (() => {
       <div class="rs-status" id="rs-status" role="status"></div>
       <small>${L("在本机处理 · 支持 TSV / CSV，合计请求上限 24 MiB","Processed locally · TSV / CSV, combined request ≤24 MiB")}</small>
       <details class="rs-replay"><summary>${L("恢复上次输入","Restore inputs")}</summary>
-      ${fileBtn("restore",L("导入解压出的 inputs.json","Import extracted inputs.json"),".json")}</details></article>
+      ${fileBtn("restore",L("导入结果 ZIP 或 inputs.json","Open results ZIP or inputs.json"),".json,.zip")}</details></article>
       <article class="rs-card rs-main"><header><h2>${title(kind)}</h2><span class="rs-tag" id="rs-badge"></span></header>
       <div id="rs-output"></div>
       <div class="rs-limit"><strong>${L("解读与算力","Scope & resources")}</strong>${limit}</div>
-      <div class="rs-ties">${(kind==="rna"||kind==="network")?`<button data-target="rnaseq">${L("双组与 FASTQ 流程","Two groups & FASTQ")} ↗</button>`:
-        `<button data-target="genefamily">${L("单物种家族鉴定","Family identification")} ↗</button>`}
-      <button data-target="studio">${L("绘图工坊","Plot studio")} ↗</button>
-      <button data-target="evidence">${L("基因证据","Gene evidence")} ↗</button></div></article></div>`;
+      </article></div>`;
     $("rs-form").onsubmit=e=>{e.preventDefault();run();};
     $("rs-reset").onclick=()=>{
       if(d.busy||(!d.demo&&d.data.primary&&!confirm(L("用合成示例替换当前页输入？","Replace this draft with synthetic data?"))))return;
@@ -255,9 +267,30 @@ window.Research = (() => {
       }catch(e){d.error=e.message;}
       finally{d.busy=false;if(visible(d))show();}
     };
+    if(kind==="panfamily")$("rs-from-pan").onclick=()=>{
+      try{usePan();}catch(e){d.error=e.message;paint();}
+    };
     if(kind==="family")bindBatch();
     paint();
-    if(!d.started&&d.demo&&!d.busy)run();
+    if(kind==="network")switchNetwork(networkMode);
+    else if(!d.started&&d.demo&&!d.busy)run();
+  }
+  function replaceOK(k) {
+    const old=drafts.get(k);
+    if(old?.busy)throw Error(L("该工具仍在计算或读表，请稍后导入。","Tool busy. Wait for the active request."));
+    return !old||old.demo||![old.data.primary,old.data.secondary,old.data.exclude,old.data.subset].some(Boolean)||
+      confirm(L("替换「"+title(k)+"」中已有的输入？","Replace the draft in "+title(k)+"?"));
+  }
+  function usePan(){
+    const src=drafts.get("pan");
+    if(!src?.result||src.busy)throw Error(L("请先完成泛基因组计算。","Run the pan-genome comparison first."));
+    if(!replaceOK("panfamily"))return;
+    const d=fresh("panfamily",false),{primary,exclude,soft,subset}=src.data;
+    Object.assign(d.data,{primary,exclude,soft,secondary:src.demo?example("panfamily").secondary:""});
+    d.demo=src.demo;
+    if(!src.demo)d.progress=subset.trim()?L("已带入全表。原筛选不再生效，请在映射表列出指定同源群。","Full table imported. Specify groups in the map to apply a selection."):
+      L("已带入拷贝表和外类群。请补充家族映射表。","Counts and outgroups loaded. Add the family map.");
+    drafts.set("panfamily",d);go("panfamily");
   }
   const visible=d=>draft()===d&&current==="research";
   function dirty(d){
@@ -289,6 +322,17 @@ window.Research = (() => {
       filter=`<div class="rs-inline">${["","pav","curve","set"].map((v,i)=>`<button data-mode="${v}" aria-pressed="${(d.mode.chart||"")===v}">${[L("拷贝数","Copies"),"PAV",L("累积曲线","Pan/core"),L("材料汇总","Per material")][i]}</button>`).join("")}</div>
         <div class="rs-classes">${Object.entries(p.classes).map(([k,v])=>`<button data-filter="${k}" aria-pressed="${d.mode.filter===k}" ${v?"":"disabled"}>${local(k)} <b>${v}</b></button>`).join("")}</div>`;
       note=d.mode.chart==="set"?L("按选中同源群合计。任一行缺测则总拷贝数未知，任一行检出即可确认存在。","Totals for selected groups. Any missing call makes total copies unknown. A positive call confirms presence."):L("点击类别筛选矩阵，再点一次恢复。软核心不含核心，特有仅出现于一个内群材料。","Select a class to filter the matrix. Click again to reset. Private means present in one ingroup sample.");
+    }else if(kind==="panfamily"){
+      const f=d.mode, page=20, focus=p.loci[f.focus], nPage=Math.ceil((focus||p.heat).length/page), nCol=Math.ceil(p.materials.length/page);
+      const pager=(key,total,what)=>total<2?"":`<div class="rs-inline">${what} <button data-dir="-1" data-axis="${key}" ${f[key]?"":"disabled"}>←</button>${(f[key]||0)+1} / ${total}<button data-dir="1" data-axis="${key}" ${(f[key]||0)+1<total?"":"disabled"}>→</button></div>`;
+      filter=`<div class="rs-split pf-focus"><label class="rs-field"><span>${L("查看家族内的位点","Inspect family loci")}</span>
+        <select id="rs-focus"><option value="">${L("全部家族汇总","All families")}</option>
+        ${p.stats.map(([name],i)=>`<option value="${i}" ${f.focus===i?"selected":""}>${esc(name)}</option>`).join("")}</select></label>
+        <div class="rs-inline"><button data-mode="" aria-pressed="${!f.pav}">${L("总拷贝数","Total copies")}</button>
+        <button data-mode="pav" aria-pressed="${!!f.pav}">${L("家族存在与缺失","Family presence")}</button>
+        </div></div><div class="rs-inline">${pager("row",nPage,focus?L("位点","Loci"):L("家族","Sets"))} ${pager("col",nCol,L("材料","Samples"))}</div>`;
+      note=L("问号表示无法判断。家族确认存在时，总拷贝数仍可能因缺测而未知。图形导出当前页，ZIP 含全表和位点分类。","? means unknown. Presence can be known even if dosage is missing. The vector shows this page. ZIP includes all families and group classes.");
+      if(focus)note=L("首行为家族汇总，下方为成员位点，按输入顺序保留 "+focus.length+" / "+p.stats[f.focus][1]+" 行。","Family total first, then "+focus.length+" / "+p.stats[f.focus][1]+" loci in input order. ")+note;
     }else if(kind==="rna"){
       filter=`<div class="rs-inline"><button data-mode="" aria-pressed="${!d.mode.chart}">${L("上下调","Up / down")}</button>
       <button data-mode="heat" aria-pressed="${d.mode.chart==="heat"}">${L("响应热图","Response map")}</button></div>`;
@@ -305,11 +349,16 @@ window.Research = (() => {
     box.innerHTML=`<div class="rs-kpi">${counts}</div>${filter}
       <figure class="rs-chart">${window.ResearchPlots(kind,p,d.mode)}</figure>
       <p class="rs-caption ${p.exploratory?"rs-caution":""}">${note}</p>
-      <div class="rs-actions">${button("zip",L("导出完整结果 ZIP","Export results ZIP"),"primary")}${button("svg",L("保存图形 SVG","Save plot SVG"))}</div>
+      <div class="rs-actions">${button("zip",L("导出完整结果 ZIP","Export results ZIP"),"primary")}${button("svg",L("保存图形 SVG","Save plot SVG"))}${button("add",t("add_story"))}</div>
       <small>${L("ZIP 含本次输入表与参数，外发前请核对数据权限。","ZIP includes input tables and parameters. Check permissions before sharing.")}</small>
       <details class="rs-data" ${d.open?"open":""}><summary>${L("结果表预览","Result preview")} · ${res.rows.length} / ${res.count}</summary>
       <div class="rs-scroll"><table><thead><tr>${res.columns.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead>
       <tbody>${res.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`;
+    if($("rs-focus"))$("rs-focus").onchange=e=>{
+      d.mode.focus=e.target.value===""?null:+e.target.value;d.mode.row=0;paint();
+      $("rs-focus").focus({preventScroll:true});
+    };
+    if(kind==="panfamily")bindCalls(box,p,d.mode);
     flows(d,box);
     box.querySelector(".rs-data").ontoggle=e=>d.open=e.target.open;
     box.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{
@@ -319,22 +368,95 @@ window.Research = (() => {
     box.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
       d.mode.chart=b.dataset.mode;d.mode.pav=b.dataset.mode==="pav";if(["curve","set"].includes(b.dataset.mode))d.mode.filter="";paint();
     });
+    box.querySelectorAll("[data-axis]").forEach(b=>b.onclick=()=>{
+      const key=b.dataset.axis;d.mode[key]=(d.mode[key]||0)+Number(b.dataset.dir);paint();
+    });
     $("rs-zip").disabled=!!d.busy;
     $("rs-zip").onclick=()=>download(kind,d.data,false);
-    $("rs-svg").onclick=()=>saveBlob(new Blob([box.querySelector("svg").outerHTML],{type:"image/svg+xml"}),"PhytoFlow_"+kind+(d.demo?"_demo":"")+".svg");
+    $("rs-add").onclick=()=>Story.research(kind,d,plotSnapshot(box),note);
+    $("rs-svg").onclick=()=>saveBlob(new Blob([plotSnapshot(box).outerHTML],{type:"image/svg+xml"}),"PhytoFlow_"+kind+(d.demo?"_demo":"")+".svg");
+  }
+  function plotSnapshot(box){
+    const chart=box.querySelector("svg").cloneNode(true);
+    if(kind==="panfamily"){
+      chart.setAttribute("role","img");
+      // Keyboard state and table identifiers belong to the live view, never to a portable plot.
+      for(const cell of chart.querySelectorAll("[data-pf-cell]"))cell.replaceWith(...cell.childNodes);
+    }
+    return chart;
+  }
+  function bindCalls(box,p,mode){
+    const graph=box.querySelector(".rs-chart svg"),cards=document.createElement("div");
+    graph.setAttribute("role","group");
+    cards.className="pf-call";cards.setAttribute("aria-live","polite");
+    graph.closest("figure").after(cards);
+    const help=()=>cards.innerHTML=`<small>${L("点选单元格检查判定依据。可用方向键移动。","Select a cell to inspect the call. Move with the arrow keys.")}</small>`;
+    help();
+    const cells=[...graph.querySelectorAll("[data-pf-cell]")];
+    for(const [i,cell] of cells.entries()){
+      cell.setAttribute("role","button");cell.setAttribute("tabindex",i?"-1":"0");
+      cell.setAttribute("aria-label",cell.querySelector("title").textContent);
+    }
+    function choose(cell,move){
+      if(!cell)return;
+      const [row,col]=cell.dataset.pfCell.split(":").map(Number);
+      const focus=mode.focus!=null,ix=focus?mode.focus:20*(mode.row||0)+row,j=20*(mode.col||0)+col;
+      const [name,,copies,calls]=p.heat[ix], loci=p.loci[ix],total=p.stats[ix][1];
+      const [detected,missing,lower]=p.evidence[ix][j],absent=total-detected-missing;
+      const locus=focus&&row>0?loci[20*(mode.row||0)+row-1]:null;
+      const yes=calls[j]===1, known=calls[j]!==null, count=copies[j];
+      const headline=yes?L("家族存在","Family present"):known?L("未检出家族","Family absent"):L("存在状态未知","Presence unknown");
+      const reason=yes&&missing?L("已有阳性位点。因其余位点有缺测，剂量只能给出下界。","At least one call is positive. Missing loci leave only a lower bound for dosage."):
+        !known?L("未见阳性，但仍有缺测，不能记为缺失。","No positive call yet. Missing calls prevent a claim of absence."):
+        yes?L("所有位点均有数值，总数为各位点之和。","Complete calls. The total sums all mapped loci."):
+        L("所选位点均观测为零。","All mapped loci were observed as zero.");
+      for(const entry of cells){
+        entry.setAttribute("tabindex",entry===cell?"0":"-1");
+        entry.setAttribute("aria-pressed",String(entry===cell));
+      }
+      const role=j<p.n?L("内群","Ingroup"):L("外类群，不参与分类","Outgroup, not used for classification");
+      const showValue=v=>v==null?L("未知","Unknown"):v;
+      cards.innerHTML=`<header><strong>${esc(name)}　/　${esc(p.materials[j])}</strong><span>${role}</span></header>
+        <div class="pf-call-stats">
+          <strong>${headline}</strong>
+          <span>${L("总拷贝数","Copies")} <b>${showValue(count)}</b></span>
+          ${count==null?`<span>${L("已观测下界","Lower bound")} <b>${lower}</b></span>`:""}
+          <span>${L("阳性位点","Positive")} <b>${detected}</b></span>
+          <span>${L("零拷贝","Zero")} <b>${absent}</b></span>
+          <span>${L("缺测","Unknown")} <b>${missing}</b></span>
+        </div>
+        <small>${reason}</small>
+        ${locus?`<p>${L("所选位点","Selected locus")} <b>${esc(locus[0])}</b> · ${L("拷贝数","Copies")} ${showValue(locus[2][j])} · ${L("内群分类","Ingroup class")} ${esc(local(locus[1]))}</p>`:""}
+        ${!focus?button("trace",L("展开此家族","Inspect loci")):""}`;
+      if($("rs-trace"))$("rs-trace").onclick=()=>{
+        mode.focus=ix;mode.row=0;paint();
+        const ref=box.querySelector('[data-pf-cell="0:'+col+'"]');
+        ref?.dispatchEvent(new MouseEvent("click",{bubbles:true}));ref?.focus({preventScroll:true});
+      };
+      if(move)cell.focus({preventScroll:true});
+    }
+    graph.onclick=e=>choose(e.target.closest("[data-pf-cell]"),false);
+    graph.onkeydown=e=>{
+      const current=e.target.closest("[data-pf-cell]");if(!current)return;
+      const [r,c]=current.dataset.pfCell.split(":").map(Number);
+      const shift={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0],Enter:[0,0]," ":[0,0]}[e.key];
+      if(!shift)return;
+      e.preventDefault();e.stopPropagation();
+      choose(graph.querySelector('[data-pf-cell="'+(r+shift[0])+':'+(c+shift[1])+'"]'),true);
+    };
   }
   function saveBlob(blob,name){
-    const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
-    a.download=name;document.body.append(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    return Story.download(blob,name);
   }
   const repaint=d=>{if(visible(d))paint();};
   async function download(k,data,template){
     const d=draft(); if(d.busy)return;
     d.busy=true; d.error="";d.progress=L("正在生成 ZIP…","Building ZIP…");repaint(d);
     try {
-      const res=await fetch("/api/research/"+k+"?export=true",{method:"POST",headers:{"Content-Type":"application/json","X-PhytoFlow-Token":API_TOKEN},body:JSON.stringify({...data,analysis:k,synthetic:template||d.demo})});
+      const native=Story.native();
+      const res=await fetch("/api/research/"+k+"?export=true"+(native?"&native=true":""),{method:"POST",headers:{"Content-Type":"application/json","X-PhytoFlow-Token":API_TOKEN},body:JSON.stringify({...data,analysis:k,synthetic:template||d.demo})});
       if(!res.ok)throw Error((await res.json()).detail||res.status);
+      if(native){await Story.save(await res.json());return;}
       saveBlob(await res.blob(),"PhytoFlow_"+k+(template?"_example":d.demo?"_demo":"")+".zip");
     }catch(e){d.error=e.message;}
     finally{d.busy=false;d.progress="";repaint(d);}
@@ -371,14 +493,13 @@ window.Research = (() => {
       }
     }catch(e){list.textContent=e.message;}
   }
-  async function fromFit(fit){
-    const previous=draft();
-    if(previous.busy||(!previous.demo&&previous.data.primary&&!confirm(L("以拟合结果替换下方节点与边？","Replace current nodes and edges with this fit?"))))return;
+  async function fromFit(fit,module="",review=null){
+    if(!replaceOK("network"))return;
     const d=fresh("network",fit.meta.synthetic),m=fit.meta;
-    Object.assign(d.data,{primary:fit.primary,secondary:fit.secondary,groups:Object.values(m.groups).join(", "),
-      hub:m.settings.hub,weight:m.settings.weight,fit_origin:{rule:fit.summary.rule,trait:m.settings.target,
+    Object.assign(d.data,{primary:review?.primary||fit.primary,secondary:fit.secondary,module,groups:Object.values(m.groups).join(", "),
+      hub:m.settings.hub,weight:m.settings.weight,fit_origin:{rule:fit.summary.rule,trait:review?.trait||m.settings.target,original_trait:m.settings.target,
         power:fit.summary.power,policy:m.settings.edge_policy,passing:fit.summary.passing_edges,exported:fit.summary.exported_edges,min_weight:m.settings.weight}});
-    d.started=true;drafts.set("network",d);show();
+    networkMode="filter";d.started=true;drafts.set("network",d);show();
     $("rs-form").scrollIntoView({block:"center"});
     await run();
   }
@@ -389,17 +510,20 @@ window.Research = (() => {
     const b=button;
     const chart={
       assembly:L("Nx 曲线","Nx curves"),pan:L("泛与核心累积曲线","Pan/core curves"),family:L("成员数","Member counts"),
+      panfamily:d.mode.focus!=null?L("当前页位点的内群检出状态","Ingroup calls for displayed loci"):L("本页家族的内群检出状态","Ingroup calls for displayed families"),
       rna:L("差异基因数","DE counts"),network:L("最强边 · 最多 60 条","Strongest edges · up to 60")
     }[k];
     const hasChart=k!=="network"||p.strongest.length;
     const note=d.data.fit_origin;
     const el=document.createElement("section");el.className="rs-flow";
     el.innerHTML=`<strong>${L("继续分析","Continue with results")}</strong>
-      ${note?`<p class="rs-caption rs-caution">WGCNA · ${esc(note.trait)} · β ${note.power} · ${esc(note.rule)} · ${esc(note.policy)} · TOM ≥ ${note.min_weight} · ${note.exported} / ${note.passing}
+      ${note?`<p class="rs-caption rs-caution">WGCNA · ${esc(note.trait)}${note.original_trait&&note.trait!==note.original_trait?L("（重算 GS，原始目标 "," (GS recalculated, fitted target ")+esc(note.original_trait)+")":""} · β ${+note.power} · ${esc(FitPlots.rule(note.rule))} · ${esc(note.policy)} · TOM ≥ ${note.min_weight} · ${note.exported} / ${note.passing}
       ${L("条边已转入。度数及孤立节点仅代表导出子图。","edges transferred. Degree and isolates describe this subgraph only.")}</p>`:""}
       <div class="rs-actions">${hasChart?b("studio",L("送入绘图工坊 · ","Studio · ")+chart):""}
+      ${k==="pan"?b("to-pf",L("拷贝表与外类群 → 泛基因家族","Counts & outgroups → Pan-families")):""}
       ${k==="family"?b("go-rna",L("与同版转录组联查","Join with matching RNA")):""}
       ${k==="rna"?b("wgcna",L("计数与分组 → WGCNA","Counts and design → WGCNA")):""}</div>
+      ${k==="panfamily"?`<small>${L("按本页各行汇总全部内群，区分检出、未检出和未知。外类群不计入。","All ingroup materials per displayed row. Present, absent and unknown are kept separate. Outgroups excluded.")}</small>`:""}
       ${k==="family"?`<small>${L("进入多处理比较后选择一份参考，按基因 ID 精确联查。","In Multiple treatments, select one reference to match exact gene IDs.")}</small>`:""}
       ${k==="rna"?`<div class="rs-split">
         <label class="rs-field"><span>${L("比较 · 全局 BH","Contrast · global BH")}</span><select id="rs-contrast">${options(p.groups)}</select></label>
@@ -419,9 +543,10 @@ window.Research = (() => {
         finally{btn.disabled=false;}
       };
     };
+    bind("to-pf",usePan);
     bind("go-rna",()=>go("rna"));
     bind("wgcna",()=>{
-      if(window.Coexpression.take(d.data,d.demo)){go("network");$("wc-panel").scrollIntoView({block:"start"});}
+      if(window.Coexpression.take(d.data,d.demo)){networkMode="fit";go("network");$("wc-panel").scrollIntoView({block:"start"});}
     });
     bind("evidence",async()=>{
       const condition=$("rs-contrast").value,reference=$("rs-ref").value;
@@ -443,6 +568,16 @@ window.Research = (() => {
       if(k==="network"){
         id="interaction_network";settings={directed:false,title:"TOM · top "+p.strongest.length};
         rows=[["source","target","weight"],...p.strongest.map(r=>r.slice(0,3))];
+      }else if(k==="panfamily"){
+        const focus=p.loci[d.mode.focus],start=20*(d.mode.row||0);
+        const view=(focus||p.heat).slice(start,start+20);
+        rows=[["x","y","group"]];
+        for(const row of view){
+          const values=row[focus?2:3].slice(0,p.n);
+          const yes=values.filter(v=>v>0).length,unknown=values.filter(v=>v===null).length;
+          rows.push([row[0],yes,"Present"],[row[0],p.n-yes-unknown,"Absent"],[row[0],unknown,"Unknown"]);
+        }
+        settings={...bar,ylabel:"Ingroup materials",title:(focus?"Locus":"Family")+" calls · n = "+p.n};
       }else if(k==="family"){
         rows=[["x","y"],...p.species.map(r=>[r[0],r[2]])];settings={...bar,ylabel:"Members"};
       }else if(k==="rna"){
@@ -473,23 +608,29 @@ window.Research = (() => {
       worker.postMessage(files);
     });
   }
+  async function readDraft(file){
+    if(file.size>64*1024**2)throw Error("Maximum 64 MiB");
+    return api("/api/research-transfer/restore",{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:file});
+  }
   async function importFiles(k,d,target,files){
     d.busy=true;d.error="";d.progress=L("正在读取…","Reading…");repaint(d);
     try{
       const f=files[0];
-      if(target!=="sequence"&&f.size>24*1024**2)throw Error("Maximum 24 MiB");
-      const text=target==="sequence"?await readSequences(files,d):new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());
       if(target==="restore"){
-        const data=JSON.parse(text);
-        if(!data||data.analysis!==k||!Object.keys(defaults()).every(key=>typeof data[key]===typeof defaults()[key]))throw Error("Invalid inputs.json");
+        const data=await readDraft(f);
+        if(data.analysis!==k)throw Error(L("请在对应分析页恢复此文件，或在研究首页打开。","Restore in the matching tool or use Research home."));
         d.data=Object.fromEntries(Object.keys(defaults()).map(key=>[key,data[key]]));
+        if(k==="network"&&data.fit_origin)d.data.fit_origin=data.fit_origin;
+        d.demo=data.synthetic;
       }else{
+        if(target!=="sequence"&&f.size>24*1024**2)throw Error("Maximum 24 MiB");
+        const text=target==="sequence"?await readSequences(files,d):new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());
         if(d.demo)d.data=defaults();
         d.data[target==="sequence"?"primary":target]=text;
+        delete d.data.fit_origin;
+        d.demo=false;
       }
-      if(target==="restore"&&k==="network"&&JSON.parse(text).fit_origin)d.data.fit_origin=JSON.parse(text).fit_origin;
-      else delete d.data.fit_origin;
-      d.demo=target==="restore"&&JSON.parse(text).synthetic===true;dirty(d);
+      dirty(d);
     }catch(e){d.error=e.message;}
     finally{
       d.worker?.terminate();d.worker=null;d.stop=null;d.busy=false;d.progress="";
@@ -611,5 +752,40 @@ window.Research = (() => {
     if(b.dataset.tab&&kind!==b.dataset.tab)go(b.dataset.tab);
   });
   function languageChanged(){trail();if(current==="research")show();}
-  return {show,languageChanged,navigate};
+  // A toolbar route never combines a previous demo table with incoming user data.
+  async function accept(k,data={},sequences=null){
+    if(k==="fit"){
+      if(Coexpression.take(data,false)){networkMode="fit";go("network");}
+      return;
+    }
+    if(k==="restore-fit"){
+      networkMode="fit";go("network");
+      await FitLocation.restore(data);
+      return;
+    }
+    if(data instanceof File){
+      data=await readDraft(data);
+      if(k!=="restore"&&data.analysis!==k)throw Error("Analysis mismatch");
+      k=data.analysis;
+    }
+    if(!["assembly","pan","panfamily","rna","family","network"].includes(k))throw Error("Unknown analysis");
+    if(!replaceOK(k))return;
+    const d=fresh(k,false);
+    d.started=true;d.demo=data.synthetic===true;
+    for(const key of Object.keys(defaults()))if(Object.hasOwn(data,key))d.data[key]=data[key];
+    if(k==="network"){
+      if(data.fit_origin)d.data.fit_origin=data.fit_origin;
+      networkMode="filter";
+    }
+    drafts.set(k,d);go(k);
+    if(sequences)await importFiles(k,d,"sequence",sequences);
+  }
+  async function preview(k){
+    if(k==="network"){
+      networkMode="fit";go(k);await Coexpression.example();return;
+    }
+    if(!replaceOK(k))return;
+    drafts.set(k,fresh(k,true));go(k);
+  }
+  return {show,languageChanged,navigate,accept,preview,example,updateCapacity:assess,get kind(){return kind;}};
 })();

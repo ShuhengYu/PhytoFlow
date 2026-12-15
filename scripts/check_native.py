@@ -229,6 +229,7 @@ def exercise():
         if armed.is_set() and close_seen.wait(25):
             release_seen.set()
         return ok
+    completed_saves=[]
     def check_save(file, expected=True):
         try:
             outcome = saves.get(timeout=20)
@@ -238,6 +239,7 @@ def exercise():
             raise outcome
         assert outcome is expected, (file.name, outcome)
         assert file.is_file() is expected, (file.name, "unexpected file state")
+        completed_saves.append(file.suffix)
     main._save_chart = observe_save
     try:
         wait(lambda:js("!!(document.querySelector('#btn-run-job') && window.pywebview && window.pywebview.api.pick_file)"))
@@ -377,6 +379,54 @@ def exercise():
         wait(lambda: js("document.getElementById('view-evidence').classList.contains('active') && document.getElementById('ev-count').textContent==='1 / 36'"))
         receipt['native_evidence_chart']=True
         save()
+
+        # Exercise the same native bridge for a research ZIP and a two-panel book.
+        js("document.getElementById('pf-capacity').click()")
+        wait(lambda:js("!!document.querySelector('#hp[open] #hp-this .hp-verdict')"))
+        js("document.querySelector('#hp [data-close]').click()")
+        receipt['native_capacity']=True
+        js("document.querySelector('.nav-btn[data-view=panfamily]').click()")
+        wait(lambda:js("!!document.querySelector('#rs-output svg') && !document.getElementById('rs-zip').disabled"))
+        js("document.getElementById('rs-add').click()")
+        wait(lambda:js("document.querySelector('#pf-basket b').textContent==='1'"))
+        example=directory/'PhytoFlow_panfamily_demo.zip'
+        w.create_file_dialog=save_in_fixture
+        js("setTimeout(()=>document.getElementById('rs-zip').click(),100);true")
+        time.sleep(1.6)
+        wait(lambda:close_panel(example),25)
+        check_save(example)
+        w.create_file_dialog=original_dialog
+        with ZipFile(example) as archive:
+            assert archive.testzip() is None
+            inputs=json.loads(archive.read('inputs.json'))
+            assert inputs['synthetic'] and inputs['analysis']=='panfamily'
+        receipt['native_panfamily']=True
+        js("document.querySelector('.nav-btn[data-view=rnaseq]').click()")
+        js("document.querySelector('#tabs-rnaseq [data-study=network]').click()")
+        wait(lambda:js("!!document.getElementById('wc-example')"))
+        js("document.getElementById('wc-example').click()")
+        wait(lambda:js("!!document.querySelector('#wf-figure svg') && !!document.getElementById('wf-add')"))
+        js("document.getElementById('wf-add').click()")
+        wait(lambda:js("document.querySelector('#pf-basket b').textContent==='2'"))
+        receipt['native_fit_example']=True
+        js("document.getElementById('pf-basket').click()")
+        js("document.getElementById('book-brief').click()")
+        wait(lambda:js("document.querySelectorAll('#br-paper img').length===3"))
+        js("document.getElementById('br-apply').click()")
+        figure_book=directory/'PhytoFlow_FigureBook.zip'
+        w.create_file_dialog=save_in_fixture
+        js("setTimeout(()=>document.getElementById('book-zip').click(),100);true")
+        time.sleep(1.8)
+        wait(lambda:close_panel(figure_book),25)
+        check_save(figure_book)
+        w.create_file_dialog=original_dialog
+        with ZipFile(figure_book) as archive:
+            assert archive.testzip() is None and archive.read('Brief.svg')
+            projects=json.loads(archive.read('figure_book.json'))
+            assert len(projects["items"])==2 and all(item["demo"] for item in projects["items"])
+            assert projects["brief"]["panels"]==[0,1]
+        receipt['native_book']=True
+        save()
         js("document.querySelector('[data-view=\"evolution\"]').click()")
         def evolution_ready():
             return js("document.querySelector('#view-evolution')?.getAttribute('aria-busy')==='false' && !!document.querySelector('#ex-picture svg')")
@@ -411,7 +461,8 @@ def exercise():
         if os.getenv("GITHUB_ACTIONS")=="true":
             shutil.copyfile(evolution,"demo-evolution.zip")
         receipt["native_evolution_project"]=True
-        receipt['save_callbacks']=5
+        receipt['save_callbacks']=len(completed_saves)
+        assert len(completed_saves)==7
         receipt['passed']=all(receipt.get(key) for key in ('pick_directory_selected','pick_file_selected'))
     except Exception as e:
         close_panel()

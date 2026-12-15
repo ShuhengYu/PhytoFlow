@@ -120,6 +120,14 @@ modules <- setdiff(sort(unique(colors)), "grey")
 if (!length(modules)) stop("No assigned modules. Inspect sample QC, minimum module size and soft power.")
 saveTable(data.frame(gene_id = ids, order = match(seq_along(ids), tree$order), initial = pre,
                      module = colors), "membership.tsv")
+# Preserve exact hclust geometry so the desktop can draw real vector trees.
+# A negative index refers to a leaf in input order. Positive indices are
+# earlier merges in the same tree. Neither the topology nor heights are refit.
+mergeRows <- function(tree, name) {
+  data.frame(tree = name, left = tree$merge[, 1], right = tree$merge[, 2],
+             height = tree$height)
+}
+saveTable(rbind(mergeRows(sampleTree, "samples"), mergeRows(tree, "genes")), "trees.tsv")
 pngPlot("modules", {
   plotDendroAndColors(tree, cbind(pre, colors), c("Initial", "Merged"), dendroLabels = FALSE,
                       hang = 0.03, addGuide = TRUE, guideHang = 0.05, main = "Signed TOM  /  average linkage")

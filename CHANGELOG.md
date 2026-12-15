@@ -2,6 +2,14 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## v0.7.0a4 · From data to research reports · Preview
+
+- Group tools by question, suggest local file routes, search analysis and chart names, and compare local and SSH capacity.
+- Check family presence and copy dosage independently. Trace missing calls to individual loci and preserve outgroups.
+- Preview a synthetic WGCNA fit offline. Review module and sample trees, correlations, alternate traits and edge coverage, or preflight and recover a remote fit.
+- Compose validated SVG panels, printable reports, portable slides, visual briefs and optional silent recordings. Reopen books from their data and figures.
+- Exercise new imports and exports in packaged workbench and native desktop checks.
+
 ## v0.7.0a3 · WGCNA and linked analyses · Preview
 
 - Fit signed co-expression networks from counts or normalized log data with an optional external R installation. Export portable inputs, script, QC, module membership, adjusted tests, TOM edges and software versions.

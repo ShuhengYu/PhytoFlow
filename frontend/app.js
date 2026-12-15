@@ -11,7 +11,14 @@
 const I18N = {
   zh: {
     brand_sub: "植物多组学工作台",
-    nav_research: "基因组与联合分析",
+    nav_home: "研究首页",
+    nav_research: "基因组分析",
+    nav_pan: "泛基因组",
+    nav_panfamily: "泛基因家族",
+    nav_story: "研究报告",
+    placement: "运行规划",
+    find: "查找工具",
+    basket: "报告",
     back: "返回",
     rna_multi: "多处理比较",
     rna_net: "WGCNA 共表达网络",
@@ -21,7 +28,7 @@ const I18N = {
     nav_gf: "基因家族分析",
     nav_jobs: "任务与结果",
     nav_evidence: "基因证据",
-    nav_evolution: "基因组进化",
+    nav_evolution: "比较进化",
     bc_reopen: "打开复现 ZIP",
     bc_recent: "本次会话的最近绘图",
     nav_studio: "绘图工坊",
@@ -174,6 +181,7 @@ const I18N = {
     no_jobs: "暂无任务记录",
     no_profiles: "尚未添加服务器",
     no_table_data: "当前任务暂无可浏览的结果表（请等待任务完成）。",
+    add_story: "加入报告",
     btn_zoom: "放大",
     btn_highlight: "+ 高亮",
     btn_probe: "检查环境",
@@ -261,7 +269,14 @@ const I18N = {
   },
   en: {
     brand_sub: "Plant multi-omics",
-    nav_research: "Genome & integration",
+    nav_home: "Research home",
+    nav_research: "Genomes",
+    nav_pan: "Pan-genomes",
+    nav_panfamily: "Pan-families",
+    nav_story: "Research report",
+    placement: "Resources",
+    find: "Find a tool",
+    basket: "Report",
     back: "Back",
     rna_multi: "Multiple treatments",
     rna_net: "WGCNA networks",
@@ -424,6 +439,7 @@ const I18N = {
     no_jobs: "No jobs yet",
     no_profiles: "No servers yet",
     no_table_data: "No interactive result table available for this job yet.",
+    add_story: "Add to report",
     btn_zoom: "Zoom",
     btn_highlight: "+ Highlight",
     btn_probe: "Check server",
@@ -645,7 +661,9 @@ function applyLang(lang) {
   if (window.BioCharts) window.BioCharts.onLangChange();
   window.Evidence?.languageChanged();
   window.Evolution?.languageChanged();
+  window.Workspace?.languageChanged();
   window.Research?.languageChanged();
+  window.Story?.languageChanged();
   if ($("view-studio").classList.contains("active")) {
     loadStudioPlots($("studio-job-select").value);
   }
@@ -743,21 +761,29 @@ function updateGfAdvSummary() {
 /* ---------------- NAVIGATION ---------------- */
 
 function switchView(name, options = {}) {
+  if (name === "pan" || name === "panfamily") {
+    options = {...options, study: name};
+    name = "research";
+  }
   if (!$('view-' + name)) return;
   window.Research?.navigate(name, options);
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
   const v = $(`view-${name}`);
   if (v) v.classList.add("active");
-  const b = document.querySelector(`.nav-btn[data-view="${name}"]`);
+  const parent = name === "research" ? Workspace.parent(Research.kind) : name;
+  const b = document.querySelector(`.nav-btn[data-view="${parent}"]`);
   if (b) b.classList.add("active");
   document.querySelectorAll(".nav-btn").forEach((el) => el.setAttribute("aria-current", el === b ? "page" : "false"));
   window.scrollTo(0, 0);
 
+  window.Workspace?.visit(name);
+  if (name === "home") window.Workspace?.home();
+  if (name === "story") window.Story?.show();
   if (name === "research") window.Research?.show();
   if (name === "jobs") refreshJobs();
-  if (name === "evidence") window.Evidence?.show();
-  if (name === "evolution") window.Evolution?.show();
+  if (name === "evidence") window.Evidence?.show(options.projectFile);
+  if (name === "evolution") window.Evolution?.show(options.projectFile);
   if (name === "genefamily") refreshLinkedRnaSelector();
   if (name === "studio") {
     refreshStudioSelector();
@@ -1432,6 +1458,7 @@ function loadStudioPlots(jobId) {
         <div class="plot-head">
           <span>${esc(title)}</span>
           <div class="plot-actions">
+            ${job.outputs[sp.svg]?`<button class="btn secondary xs" type="button" data-story-job="${esc(sp.svg)}" data-story-name="${esc(title)}">${t("add_story")}</button>`:""}
             <button class="btn ghost xs" data-zoom-src="${esc(pngSrc)}" data-zoom-title="${esc(title)}" data-zoom-svg="${esc(svgDl)}" data-zoom-png="${esc(pngDl)}">${esc(t("btn_zoom"))}</button>
             <a class="btn ghost xs" href="${esc(pngDl)}" download>PNG</a>
             <a class="btn primary xs" href="${esc(svgDl)}" download>SVG</a>
@@ -1444,6 +1471,14 @@ function loadStudioPlots(jobId) {
     })
     .join("");
 
+  grid.querySelectorAll("[data-story-job]").forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    try{
+      const key=b.dataset.storyJob,svg=await Story.svgFile(fileUrl(job.job_id,key));
+      await Story.add({source:isGf?t("nav_gf"):t("nav_rnaseq"),name:b.dataset.storyName,
+        method:job.config.plugin_id+" · "+key,demo:job.config.input_type==="demo",svg});
+    }catch(e){toast(e.message);}finally{b.disabled=false;}
+  });
   grid.querySelectorAll("[data-zoom-src]").forEach((el) => {
     el.onclick = () => openLightbox(el.dataset.zoomTitle, el.dataset.zoomSrc, el.dataset.zoomSvg, el.dataset.zoomPng);
   });
@@ -1658,7 +1693,7 @@ async function init() {
   applyLang(state.lang);
 
   document.querySelectorAll(".nav-btn").forEach((b) => {
-    b.onclick = () => switchView(b.dataset.view);
+    b.onclick = () => switchView(b.dataset.view, b.dataset.view === "research" ? {study:"assembly"} : {});
   });
   document.querySelectorAll(".lang-opt").forEach((b) => {
     b.onclick = () => applyLang(b.dataset.lang);

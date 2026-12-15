@@ -50,6 +50,7 @@ a = Analysis(
         ("frontend", "frontend"),
         ("plugins", "plugins"),
         ("phytoflow/research/fit.R", "phytoflow/research"),
+        ("phytoflow/research/compute_node.py", "phytoflow/research"),
         ("phytoflow/core/worker_contract.py", "phytoflow/core"),
         ("phytoflow/evolution/worker.py", "phytoflow/evolution"),
         ("phytoflow/evolution/family_cli.py", "phytoflow/evolution"),

@@ -476,6 +476,7 @@
       ${nRuns?btn("receipts",L("分析记录","Runs")+" · "+nRuns,"info",s.warnings.some(k=>["mcmc_review","clock_b_review","cafe_boundary","refit_boundary"].includes(k))?"ex-band":"ex-quiet"):""}
       ${ib("undo",L("撤销操作","Undo"),"undo",E.history.length?"":"disabled")}
       ${ib("redo",L("恢复操作","Redo"),"redo",E.future.length?"":"disabled")}
+      ${btn("story-add",L("加入报告","Add to report"),"add","ex-quiet",`id="ex-story"`)}
       ${btn("exports",L("导出","Export"),"export","ex-primary",`id="ex-exports"`)}</div></div>
       ${figureMenus(s,v)}
       <div class="ex-work">
@@ -2126,6 +2127,12 @@
     case "copy-trace":return change({chart:"families",family:V().copies.family});
     case "copy-return":return change({chart:"copies",copies:{family:V().family,page:S().observed_page}});
     case "close":return closeDialog();
+    case "story-add":{
+      const kind=V().chart,report=S();
+      return Story.add({name:names()[kind]||kind,source:L("比较进化","Comparative evolution"),svg:E.result.svg,demo:!!report.demo,
+        method:[kind,...report.warnings.map(w=>warning[w]||w)].join(" · ").slice(0,1500),
+        caption:L("图形保留当前比较和显示范围。外类群与物种选择请在原项目中核对。","Snapshot of the current comparison and display. Verify species and outgroup roles in the original project.")});
+    }
     case "help":return guide();
     case "guide-step":return guide(key);
     case "demo-check":return dialog(L("打开模拟项目","Open demo"),
@@ -2559,9 +2566,14 @@
   });
   window.Evolution={
     orderTools:{panel,dataRow,paintedRegion,showSide,copyPager},
-    show(){
+    show(projectFile){
       if(!$("ex-content"))mount();
-      if(!E.result)busy(async()=>adopt(await post("demo")));
+      if(projectFile){
+        if(E.processing)return toast(L("请等待当前操作完成。","Wait for the current operation."));
+        if(!E.result||confirm(L("打开项目并替换当前进化视图？","Replace this evolution workspace?"))){
+          busy(async()=>adopt(await tracked("open",projectFile,upload)),L("核对并重算进化项目","Verifying and recomputing the project"));
+        }
+      }else if(!E.result)busy(async()=>adopt(await post("demo")));
     },
     languageChanged(){
       if(!$("ex-content"))return;

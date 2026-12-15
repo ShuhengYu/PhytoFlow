@@ -18,6 +18,7 @@ class FitOrigin(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
     rule: str = Field(pattern="^(manual|first_eligible|exploratory_fallback)$")
     trait: str = Field(max_length=160)
+    original_trait: str = Field(default="", max_length=160)
     power: int = Field(ge=1, le=30)
     policy: str = Field(default="strongest", pattern="^(coverage|strongest)$")
     passing: int = Field(ge=0)

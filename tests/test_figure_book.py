@@ -1,0 +1,203 @@
+"""Publications, offline portability, native save and non-execution boundaries."""
+import io
+import json
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+from fastapi.testclient import TestClient
+
+from phytoflow.api.app import create_app
+from phytoflow.research import figure_book as books
+from phytoflow.research.figure_svg import static_svg
+
+API = "/api/figures/"
+SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="400pt" height="230pt">
+  <metadata>unnecessary author info</metadata>
+  <defs><path id="gene" d="M0,0L11,0Z" /><clipPath id="frame"><rect width="8" height="8"/></clipPath></defs>
+  <g clip-path="url(#frame)"><use href="#gene" style="fill: #abc;stroke: none;"/></g>
+  <text x="34" y="10">Test &lt;X&gt; <tspan>β</tspan> &amp; α</text></svg>"""
+
+
+def project():
+    return dict(title='Example "植物" <panel>', intro="Wash & check", lang="en", columns=2, items=[
+        dict(name="G1 <1>", source="Genomes", caption="A&B\n<caption>", svg=SVG, full=True, demo=True),
+        dict(name="G2", source="Network", svg=SVG, demo=False, method="Software version"),
+        dict(name="复核", source="Charts", svg=SVG)])
+
+
+@pytest.fixture()
+def api(tmp_path):
+    with TestClient(create_app(tmp_path, "token123"), headers={"X-PhytoFlow-Token":"token123"}) as c:
+        yield c
+
+
+def test_panel_id_isolation_and_replay(tmp_path):
+    p = books.Book.model_validate(project())
+    raw = books.plate(p)
+    root = ET.fromstring(raw)
+    ns = "{http://www.w3.org/2000/svg}"
+    a, b, c = root.findall(ns+"svg")
+    assert float(a.get("width")) > 2*float(b.get("width"))
+    assert float(a.get("y")) < float(b.get("y")) == float(c.get("y"))
+    assert float(b.get("x")) < float(c.get("x"))
+    for letter, elem in zip("ABC", (a,b,c)):
+        xml = ET.tostring(elem)
+        assert f"url(#{letter}_frame)".encode() in xml and f"#{letter}_gene".encode() in xml
+        assert "β & α" in "".join(elem.itertext())
+    assert b"author info" not in raw
+    assert b"Synthetic" in raw and b"Verify origin" in raw
+    path = books.write_book(p, tmp_path, "zip")
+    q = books.reopen(path.read_bytes())
+    assert books.plate(q) == raw
+    with ZipFile(path) as z:
+        assert z.testzip() is None and len(z.namelist()) == 8
+        assert json.loads(z.read("manifest.json"))["schema"] == "phytoflow-book-1"
+        for f in ("Report.html", "Slides.html"):
+            content = z.read(f)
+            assert b"<script" not in content and b"<img" in content
+            assert b"data:image/svg+xml;base64," in content
+            assert b"Content-Security-Policy" in content and b"default-src 'none'" in content
+            assert b"&lt;caption&gt;" in content and b"User data" in content
+
+
+@pytest.mark.parametrize("element",[
+    "<script/>", "<foreignObject/>", '<image href="file:test"/>', '<g onclick="ignored"/>',
+    '<use href="https://example.invalid/s.svg"/>', '<path style="fill:url(#resource)"/>',
+    '<path fill="url(external)"/>', '<path clip-path="url(#gone)"/>', '<use href="#gone"/>',
+    '<g id="n"><use href="#n"/></g>', '<path id="dup"/><g id="dup"/>', '<g>'*40+'</g>'*40,
+    '<image href="data:image/png;base64,Zm9v"/>', '<image href="data:image/svg+xml;base64,Zm9v"/>',
+    '<animate attributeName="x"/>', '<g transform="not-a-transform"/>',
+])
+def test_nonpassive_not_accepted(element):
+    with pytest.raises(ValueError):
+        static_svg('<svg viewBox="0 0 100 100">'+element+"</svg>")
+
+
+@pytest.mark.parametrize("raw", [
+    '<svg width="0" height="2"/>', '<svg viewBox="0 0 1 nan"/>', '<svg viewBox="0 0 1 inf"/>',
+    '<!DOCTYPE svg><svg viewBox="0 0 1 1"/>', "<html/>", "<svg>", ""])
+def test_invalid_figure(raw):
+    with pytest.raises(ValueError):
+        static_svg(raw)
+
+
+def test_reopen_does_not_open_bundled_html(api):
+    meta = api.post(API+"zip", json=project()).json()
+    blob = api.get(meta["file"]).content
+    with ZipFile(io.BytesIO(blob)) as z:
+        files = {k: z.read(k) for k in z.namelist()}
+
+    def reopen(changes):
+        buf = io.BytesIO()
+        with ZipFile(buf, "w") as z:
+            for k, v in {**files, **changes}.items():
+                z.writestr(k, v)
+        return api.post(API+"reopen", content=buf.getvalue())
+
+    assert reopen({"figure_book.json":files["figure_book.json"]+b" "}).status_code == 422
+    assert reopen({"figures/A.svg":files["figures/B.svg"]+b" "}).status_code == 422
+    assert reopen({"../other":b"ignored"}).status_code == 422
+    good = reopen({"Report.html":b"ignore-me", "Figure.svg":b"ignore-me"})
+    assert good.status_code == 200 and b"ignore-me" not in good.content
+    for item in good.json()["items"]:
+        assert len(item["hash"]) == 64 and not item["raster"]
+
+
+def test_artifact_registration_and_limits(api, monkeypatch):
+    for action, fmt in [("zip","zip"), ("slides","html"), ("html","html"), ("svg","svg")]:
+        response = api.post(API+action, json=project())
+        assert response.is_success, response.text
+        meta = response.json()
+        assert meta["format"] == fmt and meta["name"].endswith("."+fmt)
+        assert "no-store" in response.headers["cache-control"]
+        path = api.app.state.chart_manager.resolve_render_file(meta["render_id"], fmt)
+        assert api.get(meta["file"]).content == path.read_bytes()
+    assert api.post(API+"single", content=SVG).json()["format"] == "svg"
+    assert api.post(API+"table", content="gene\tgroup\ng\tF1\n").json()["format"] == "table"
+    assert api.post(API+"table", content=b"no table").status_code == 422
+    assert api.post(API+"webm", content=b"no video").status_code == 422
+    assert api.post(API+"mp4", content=b"no video").status_code == 422
+    assert api.post(API+"another", json={}).status_code == 404
+    for values in ({"items":[]}, {"columns":4}, {"items":project()["items"]*7},
+                   {"columns":True}, {"title":"x"*181}, {"title":"\x00"}):
+        assert api.post(API+"zip", json={**project(), **values}).status_code == 422
+    monkeypatch.setattr(books, "MAX_BYTES", 3)
+    for action in ["zip", "svg", "slides", "html"]:
+        assert api.post(API+action, json=project()).status_code == 422
+    api.headers.pop("X-PhytoFlow-Token")
+    assert api.post(API+"zip", json=project()).status_code == 401
+
+
+@pytest.mark.parametrize("value, expected",[
+    ("", ""), (None,""), ([], ""), ((),""), (["/a/b"], "/a/b"), (("/tmp/示例",),"/tmp/示例"),
+    ("/Users/demo/项目.tsv", "/Users/demo/项目.tsv"), (Path("foo.tsv"),"foo.tsv")])
+def test_dialog_path(value, expected):
+    from phytoflow.main import _chosen_path
+    assert _chosen_path(value) == expected
+
+
+def test_research_and_wgcna_native_zip(api):
+    inp = dict(primary="group_id\tone\ttwo\ng1\t2\t1\ng2\t0\t1", synthetic=True)
+    result = api.post("/api/research/pan?export=true&native=true", json=inp)
+    assert result.is_success, result.text[:140]
+    meta = result.json()
+    assert meta["name"] == "PhytoFlow_pan_demo.zip"
+    with ZipFile(io.BytesIO(api.get(meta["file"]).content)) as z:
+        assert json.loads(z.read("inputs.json"))["synthetic"] is True
+    demo = Path(__file__).resolve().parents[1] / "frontend" / "wgcna-example.zip"
+    with ZipFile(demo) as z:
+        body = {**json.loads(z.read("manifest.json"))["settings"], "expression":z.read("expression.tsv").decode(),
+                "traits":z.read("design.txt").decode(), "synthetic":True}
+    result = api.post("/api/coexpression/kit?native=true", json=body)
+    assert result.is_success, result.text[:180]
+    kit = result.json()
+    assert kit["name"] == "PhytoFlow_WGCNA_kit.zip"
+    with ZipFile(io.BytesIO(api.get(kit["file"]).content)) as z:
+        assert {"manifest.json", "fit.R", "expression.tsv"} <= set(z.namelist())
+
+
+@pytest.mark.parametrize("mode",["focus","portrait","compare"])
+@pytest.mark.parametrize("count",range(1,5))
+def test_summary_sheet_geometry_and_roundtrip(tmp_path,mode,count):
+    request = project()
+    request["items"].append(request["items"][1])
+    request["brief"] = dict(panels=[0,3,1,2][:count], notes=["a", "b", "c", "d"],
+                            scope="Real text · β · A < B", result="Only a demonstration", layout=mode)
+    book = books.Book.model_validate(request)
+    over = books.brief_svg(book, preview=True)
+    assert over["width"] == (1240 if mode=="portrait" else 1680)
+    assert len(over["slots"]) == count and not over["shortened"]
+    for i, a in enumerate(over["slots"]):
+        assert a["x"]>0 and a["y"]>0 and a["w"]>0 and a["h"]>0
+        assert a["x"]+a["w"]<over["width"] and a["y"]+a["h"]<over["height"]
+        for b in over["slots"][i+1:]:
+            assert (a["x"]+a["w"]<b["x"] or b["x"]+b["w"]<a["x"] or
+                    a["y"]+a["h"]<b["y"] or b["y"]+b["h"]<a["y"])
+    raw = books.brief_svg(book)
+    assert b"A &lt; B" in raw and b"Synthetic" in raw and b"Only a demonstration" in raw
+    assert b"panel_A_frame" in raw and (b"panel_D_frame" in raw)==(count>=2)
+    data = books.write_book(book, tmp_path, "zip").read_bytes()
+    with ZipFile(io.BytesIO(data)) as z:
+        assert z.read("Brief.svg")==raw
+    assert books.brief_svg(books.reopen(data))==raw
+
+
+def test_brief_api_keeps_panels_bound(api):
+    doc=project()
+    brief=dict(notes=["", "", "end"],panels=[1,2],title="X"*180)
+    doc["brief"]=brief
+    assert api.post(API+"layout",json=doc).json()["shortened"]
+    raw = api.get(api.post(API+"brief",json=doc).json()["file"]).content
+    assert b"panel_C_frame" in raw and b"panel_A_frame" not in raw
+    for fault in ({"notes":[]},{"panels":[1,1]},{"panels":[-1]},{"panels":[3]}, {"palette":"other"}):
+        assert api.post(API+"brief",json={**doc,"brief":{**brief,**fault}}).status_code==422
+    assert api.post(API+"image",content=b"unrecognized").status_code==422
+
+
+@pytest.mark.parametrize("cap", ["MAX_ZIP", "MAX_EXPANDED", "MAX_SVG"])
+def test_oversized_export_never_returns_unreadable_book(tmp_path, monkeypatch, cap):
+    monkeypatch.setattr(books, cap, 1)
+    with pytest.raises(ValueError):
+        books.write_book(books.Book.model_validate(project()), tmp_path, "zip")

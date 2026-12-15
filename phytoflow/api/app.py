@@ -41,6 +41,7 @@ from phytoflow.core.remote_ssh import probe_server
 from phytoflow.api.evidence import install_evidence
 from phytoflow.api.evolution import install_evolution
 from phytoflow.api.chart_restore import install_restore
+from phytoflow.api.figures import install_figures
 from phytoflow.api.research import install_research
 
 
@@ -139,6 +140,7 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
     app.state.job_manager = job_manager
     app.state.chart_manager = chart_manager
     app.state.file_token = file_token
+    install_figures(app, chart_manager)
 
     @app.get("/api/health")
     def health() -> Dict[str, str]:

@@ -6,21 +6,25 @@ import threading
 from pathlib import Path
 
 from fastapi import HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from phytoflow.api.coexpression import install_fit
+from phytoflow.api.figures import register
 from phytoflow.api.evidence import binary_input
+from phytoflow.core.archive_data import DataArchive, json_object
 from phytoflow.research.expression import comparisons, network
-from phytoflow.research.genomes import assembly, families, pan
+from phytoflow.research.genomes import assembly, families, pan, panfamily
 from phytoflow.research.tables import Inputs, Report, label, table
 from phytoflow.research.resources import snapshot
+from phytoflow.research.placement import server_capacity
 
-ANALYSES = {"assembly": assembly, "pan": pan, "family": families, "rna": comparisons, "network": network}
+ANALYSES = {"assembly": assembly, "pan": pan, "panfamily": panfamily, "family": families,
+            "rna": comparisons, "network": network}
 LIMIT = 24 * 1024**2
 
 
-def analyse(kind, payload, export):
+def analyse(kind, payload, export, native_charts=None):
     try:
         inputs = Inputs.model_validate_json(payload)
     except ValidationError as exc:
@@ -34,6 +38,9 @@ def analyse(kind, payload, export):
         preview = ANALYSES[kind](inputs, report)
         result = report.finish(kind, inputs, preview)
         if export:
+            if native_charts is not None:
+                label = '_demo' if inputs.synthetic else ''
+                return register(native_charts, f"PhytoFlow_{kind}{label}.zip", result)
             return Response(result, media_type="application/zip", headers={
                 "Content-Disposition": f'attachment; filename="PhytoFlow_{kind}.zip"', "Cache-Control": "no-store"
             })
@@ -45,9 +52,52 @@ def analyse(kind, payload, export):
             report.archive.close()
 
 
+def restore_inputs(raw):
+    """Open data only. ZIP tables, scripts and metadata cannot replace computed results."""
+    selected = None
+    if raw[:2] == b"PK":
+        with DataArchive(raw, max_bytes=160 * 1024**2, max_entries=40) as archive:
+            meta = json_object(archive.read("manifest.json", 1024**2))
+            selected = meta.get("analysis")
+            checksum = meta.get("sha256")
+            if not isinstance(selected, str) or not isinstance(checksum, str):
+                raise ValueError("Invalid analysis manifest / 分析清单无效")
+            raw = archive.read("inputs.json", LIMIT, checksum)
+    if len(raw) > LIMIT:
+        raise ValueError("Maximum 24 MiB for inputs / 输入过大")
+    try:
+        data = Inputs.model_validate(json_object(raw))
+    except ValidationError as exc:
+        raise ValueError("Invalid inputs.json / 输入结构无效") from exc
+    if data.analysis not in ANALYSES or (selected is not None and (
+            data.analysis != selected or meta.get("synthetic") is not data.synthetic)):
+        raise ValueError("Analysis mismatch / 分析类型或示例标记不一致")
+    return data.model_dump()
+
+
+class CapacityCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    profile_id: str = Field(min_length=1, max_length=150)
+
+
 def install_research(app, manager, safe_file, data_dir):
+    probing = threading.BoundedSemaphore(1)
     slot = threading.BoundedSemaphore(1)
     install_fit(app, data_dir, slot, LIMIT)
+
+    @app.post("/api/research-transfer/restore")
+    async def restore(request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        if not slot.acquire(False):
+            raise HTTPException(429, "Workspace busy / 工作台正在计算，请稍后再试")
+        try:
+            raw = await binary_input(request, 64 * 1024**2)
+            return await run_in_threadpool(restore_inputs, raw)
+        except (ValueError, KeyError, OSError, TypeError) as exc:
+            raise HTTPException(422, str(exc)[:240] if isinstance(exc, ValueError)
+                                else "Invalid inputs / 输入无效") from exc
+        finally:
+            slot.release()
 
     @app.post("/api/research-transfer/evidence")
     async def evidence(request: Request):
@@ -86,13 +136,29 @@ def install_research(app, manager, safe_file, data_dir):
         except (ValueError, TypeError, csv.Error, OSError) as exc:
             raise HTTPException(422, "Invalid count matrix or sample groups / 计数与样本表不匹配") from exc
 
+    @app.post("/api/research-transfer/capacity")
+    async def capacity(request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        if not probing.acquire(False):
+            raise HTTPException(429, "正在检查服务器 / Check in progress")
+        try:
+            probe = CapacityCheck.model_validate_json(await binary_input(request, 2048))
+            return await run_in_threadpool(server_capacity, getattr(app.state, "profile_store", None), probe.profile_id)
+        except ValidationError as exc:
+            raise HTTPException(422, "请选择已保存的服务器 / Select a saved profile") from exc
+        except (ValueError, KeyError, TypeError, OSError) as exc:
+            raise HTTPException(422, str(exc)[:250] if isinstance(exc, ValueError)
+                                else "检查失败，请核对服务器配置 / Check server settings") from exc
+        finally:
+            probing.release()
+
     @app.get("/api/research/resources")
     def resources(response: Response):
         response.headers["Cache-Control"] = "no-store"
         return snapshot(data_dir)
 
     @app.post("/api/research/{kind}")
-    async def compare(kind: str, request: Request, export: bool = False):
+    async def compare(kind: str, request: Request, export: bool = False, native: bool = False):
         if kind not in ANALYSES:
             raise HTTPException(404, "Unknown analysis")
         if not slot.acquire(False):
@@ -103,7 +169,8 @@ def install_research(app, manager, safe_file, data_dir):
                 if len(body) + len(chunk) > LIMIT:
                     raise HTTPException(413, "Maximum 24 MiB / 请按项目拆分大表")
                 body.extend(chunk)
-            return await run_in_threadpool(analyse, kind, body, export)
+            charts = app.state.chart_manager if native and export else None
+            return await run_in_threadpool(analyse, kind, body, export, charts)
         finally:
             slot.release()
 

@@ -281,6 +281,8 @@
       </section>
       <div class="card ev-deliver">
         <div><b>${lang("保存完整分析","Save this comparison")}</b><p>${lang("项目保留所有输入的 ID、表达量、检验结果、筛选和人工备注。分享前请核对权限和备注。","Projects include all IDs, expression values, test results, filters and personal notes. Review notes and permissions before sharing.")}</p></div>
+        <button class="btn secondary" data-export="story">${t("add_story")}</button>
+        <button class="btn secondary" data-export="svg">SVG</button>
         <button class="btn secondary" data-export="pdf">${lang("汇总图 PDF","Summary PDF")}</button>
         <button class="btn primary" data-export="zip">${lang("保存项目 ZIP","Save project ZIP")}</button>
       </div>`;
@@ -656,8 +658,16 @@
   }
 
   async function download(format){
-    const req={fmt:format,filters:{...e.filters},scope:e.scope,page:e.page?.page||1,notes:Object.fromEntries(e.notes)};
+    const req={fmt:format==="story"?"svg":format,filters:{...e.filters},scope:e.scope,page:e.page?.page||1,notes:Object.fromEntries(e.notes)};
     const res=await post(e.result.id+"/export",req);
+    if(format==="story"){
+      const svg=await Story.svgFile(res.file);
+      await Story.add({name:lang("基因证据汇总","Gene evidence summary"),source:t("nav_evidence"),svg,
+        method:"BH · "+e.config.alpha+"   |log₂FC| · "+e.config.lfc,
+        caption:lang("按比较核对可检验范围，缺测和未检验不作为阴性。","Check test eligibility for each contrast. Do not count missing or untested genes as negatives."),
+        demo:e.demo||e.result.summary.warnings.includes("demo")});
+      return;
+    }
     const bridge=window.pywebview?.api;
     if(bridge?.save_chart){
       if(await bridge.save_chart(res.render_id,res.format)) toast(t("bc_saved"));
@@ -797,11 +807,16 @@
     else toast(lang("请将文件拖到对应的输入行。","Drop the file onto a matching input row."));
   });
 
-  function show(){
-    if(!e.initialized) {
+  function show(projectFile){
+    const fresh=!e.initialized;
+    if(fresh) {
       e.initialized=true;
       shell();
-      useDemo();
+      if(!projectFile)useDemo();
+    }
+    if(projectFile){
+      if(e.busy)return toast(lang("请等待当前操作完成。","Wait for the current operation."));
+      if(fresh||confirm(lang("打开项目并替换当前基因证据？","Replace this evidence workspace?")))project(projectFile);
     }
     refreshJobs().catch(err=>toast(err.message));
   }

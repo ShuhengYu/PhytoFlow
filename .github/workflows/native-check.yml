@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, macos-latest, macos-15-intel]
+        os: [windows-latest, ubuntu-24.04, xcode-27, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -65,7 +65,7 @@ jobs:
           else
             ./dist/PhytoFlow/PhytoFlow.exe
           fi
-          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files'] and r['native_evidence_project'] and r['native_evidence_chart'] and r['native_branch_contrast'] and r['native_evolution_project'] and r['save_callbacks']==5"
+          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files'] and r['native_evidence_project'] and r['native_evidence_chart'] and r['native_branch_contrast'] and r['native_evolution_project'] and r['native_capacity'] and r['native_panfamily'] and r['native_fit_example'] and r['native_book'] and r['save_callbacks']==7"
           python -I -S scripts/audit_evidence.py demo-evidence.zip
           test -s demo-chart.zip
       - name: Reproduce the packaged demo outside the checkout

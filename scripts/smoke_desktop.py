@@ -71,7 +71,11 @@ def main():
     print("Verified evolution replay sources:", len(RUNTIME), flush=True)
     for path in ("LICENSE", "THIRD_PARTY_LICENSES.md", "phytoflow/core/worker_contract.py","frontend/index.html",
                  "frontend/styles.css", "frontend/app.js", "frontend/biocharts.js", "frontend/botanical.svg",
-                 "phytoflow/research/fit.R",
+                 "phytoflow/research/fit.R", "phytoflow/research/compute_node.py", "frontend/wgcna-example.zip",
+                 "frontend/compute.js", "frontend/compute.css", "frontend/fit_explorer.js", "frontend/fit_plots.js",
+                 "frontend/capacity.js", "frontend/capacity.css", "frontend/guide.js", "frontend/intake.js",
+                 "frontend/workspace.js", "frontend/workspace.css", "frontend/story.js", "frontend/story.css",
+                 "frontend/brief.js", "frontend/movie.js",
                  "frontend/coexpression.js", "frontend/research.js", "frontend/research.css", "frontend/research_fasta.js", "frontend/research_plots.js",
                  "frontend/evidence.css", "frontend/evidence.js", *RUNTIME_ASSETS,
                  "frontend/evolution_order.js", "frontend/evolution_copytree.js", "frontend/evolution_volumes.js",
@@ -113,7 +117,10 @@ def check_session(exe, *, ui=False, research=False):
                     raise ValueError("Unexpected build or data directory")
                 print("Local service ready", data["app"], data["version"], data["os"], flush=True)
                 if research:
-                    subprocess.run(["node", str(ROOT / "scripts" / "smoke_research.cjs"), str(port)], check=True, timeout=360)
+                    for script, limit in (("smoke_workspace.cjs", 160), ("smoke_book.cjs", 215),
+                                          ("smoke_research.cjs", 465)):
+                        subprocess.run(["node", str(ROOT / "scripts" / script), str(port)],
+                                       check=True, timeout=limit)
                 if ui:
                     subprocess.run(["node", str(ROOT / "scripts" / "smoke_workbench.cjs"), str(port)],
                                    check=True, timeout=480)

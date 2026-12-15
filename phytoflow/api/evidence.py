@@ -48,7 +48,7 @@ class FromJob(BaseModel):
 
 
 class Export(View):
-    fmt: Literal["zip", "pdf", "table"]
+    fmt: Literal["zip", "pdf", "table", "svg"]
 
 
 class Chart(BaseModel):
@@ -255,9 +255,9 @@ def install_evidence(app, jobs, charts, active_table, resolve_file):
                 dest = folder / "Evidence_selection.tsv"
                 dest.write_bytes(table_bytes(req.table(study)))
                 return dest
-            if req.fmt == "pdf":
+            if req.fmt in ("pdf", "svg"):
                 figure(study, folder)
-                return folder / "Membership.pdf"
+                return folder / ("Membership." + req.fmt)
             return export_project(study, folder, View.model_validate(req.model_dump(exclude={"fmt"})))
 
         with cache.work, user_errors():

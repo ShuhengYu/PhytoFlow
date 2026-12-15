@@ -5,7 +5,6 @@ import csv
 import hashlib
 import io
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -21,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from phytoflow import __version__
 from phytoflow.config import get_bundle_root
 from .tables import check, label, number, table
+from .compute_node import OPTIONAL, REQUIRED as OUTPUTS, run_env
 
 
 class Fit(BaseModel):
@@ -141,8 +141,6 @@ def prepare(fit: Fit, root: Path):
 
 
 INPUTS = ("expression.tsv", "traits.tsv", "design.txt", "settings.tsv", "fit.R", "manifest.json", "README.txt")
-OUTPUTS = ("filter.tsv", "samples.tsv", "power.tsv", "membership.tsv", "eigengenes.tsv", "associations.tsv",
-           "nodes.tsv", "edges.tsv", "summary.tsv", "sessionInfo.txt")
 
 
 def package(root, complete):
@@ -151,30 +149,29 @@ def package(root, complete):
         for name in INPUTS:
             z.write(root / name, name)
         if complete:
-            for name in OUTPUTS + ("sample_tree.png", "modules.png"):
+            checksums = {name: digest(root / name) for name in INPUTS}
+            for name in OUTPUTS + OPTIONAL:
                 path = root / "fit" / name
                 if path.is_file():
                     z.write(path, "fit/" + name)
+                    checksums["fit/" + name] = digest(path)
+            z.writestr("checksums.json", json.dumps(checksums, sort_keys=True))
     return stream.getvalue()
 
 
 def command(engine, root):
+    check(engine in ("native", "wsl"), "Unsupported local engine")
     binary = shutil.which("Rscript" if engine == "native" else "wsl.exe")
     check(binary and (engine == "native" or sys.platform == "win32"),
           "Rscript unavailable / 未找到可用 R 环境，请安装 R 与 WGCNA 或导出计算包")
     prefix = [binary] if engine == "native" else [binary, "--cd", str(root.resolve()), "--exec", "/usr/bin/Rscript"]
+    if engine == "wsl":
+        prefix[-1:] = ["/usr/bin/env", "OMP_NUM_THREADS=1", "OPENBLAS_NUM_THREADS=1", "MKL_NUM_THREADS=1", "/usr/bin/Rscript"]
     return [*prefix, "--vanilla", "fit.R"]
 
 
 def invoke(engine, root, poll):
-    env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
-    # Avoid exposing a frozen desktop's shared libraries to the R executable.
-    if getattr(sys, "frozen", False):
-        for k in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
-            if k + "_ORIG" in env:
-                env[k] = env[k + "_ORIG"]
-            else:
-                env.pop(k, None)
+    env = run_env()
     path = root / "progress.txt"
     start = time.monotonic()
     with (root / "engine.log").open("wb") as log:

@@ -16,6 +16,10 @@ window.ResearchPlots = (() => {
   <title>${esc(title)}</title><desc>${esc(note)}</desc>${rect(0,0,width,height,"#fff",0)}
   ${label(26,34,title,"start",ink,18,700)}${label(26,56,note,"start",muted)}${body}</svg>`;
 
+  function shortName(name,n){
+    const ch=Array.from(name);
+    return ch.length<=n?name:ch.slice(0,Math.ceil((n-1)*.44)).join("")+"…"+ch.slice(-Math.floor((n-1)*.56)).join("");
+  }
   function lines(rows, assembly) {
     const count=rows[0][1].length, max=Math.max(1,...rows.flatMap(r=>r[1]));
     const x=i=>94+(i/(count-1))*578, y=v=>273-v/max*177;
@@ -33,15 +37,16 @@ window.ResearchPlots = (() => {
       values.forEach((v,i)=>{
         body+=tip(name+" · "+(i+1)+"  /  "+fmt(v),dot(x(i),y(v),i===49&&assembly?4:count>30?1.5:4,col));
       });
-      const lx=42+(k%4)*170,ly=338+Math.floor(k/4)*23;
-      body+=tip(name,dot(lx,ly-4,5,col)+label(lx+11,ly,clip(name,14)));
+      const lx=42+(k%2)*340,ly=340+Math.floor(k/2)*23;
+      const txt=assembly?shortName(name,/[^\x00-\x7f]/.test(name)?21:35):name;
+      body+=tip(name,dot(lx,ly-4,5,col)+label(lx+11,ly,txt));
     });
     if(assembly) body+=`<path d="M${x(49)} 88 V273" stroke="#596e68" stroke-dasharray="4 4"/>`+label(x(49),82,"N50","middle",muted);
     body+=label(382,317,assembly?L("累计长度占比 (%)","Cumulative span (%)"):L("抽取材料数","Materials sampled"),"middle",muted);
     return svg(assembly?L("组装连续性","Assembly continuity"):L("泛基因组与核心集","Pan and core sets"),
       assembly?L("Nx 长度 (bp)  ·  最多展示前 8 份组装","Nx in bp  ·  first 8 assemblies"):
         L("完整内群记录的同源群数期望值  ·  等概率无放回抽样","Expected group counts  ·  complete rows, sampling without replacement"),
-      340+Math.ceil(rows.length/4)*23,body);
+      340+Math.ceil(rows.length/2)*23,body);
   }
 
   function bars(rows,family) {
@@ -86,11 +91,11 @@ window.ResearchPlots = (() => {
     let body="";
     cols.forEach((s,i)=>{
       const a=x(i)+step/2;
-      body+=tip(s,`<g transform="translate(${a} 158) rotate(-48)">${label(0,0,clip(s,11),"start",!rna&&i>=p.n?orange:muted,12)}</g>`);
+      body+=tip(s,`<g transform="translate(${a} 158) rotate(-48)">${label(0,0,shortName(s,10),"start",!rna&&i>=p.n?orange:muted,12)}</g>`);
     });
     rows.forEach((r,j)=>{
       const by=170+j*23;
-      body+=tip(r[0],label(143,by+14,clip(r[0],17),"end",ink,12));
+      body+=tip(r[0],label(143,by+14,shortName(r[0],/[^\x00-\x7f]/.test(r[0])?10:17),"end",ink,12));
       (rna?r[1]:r[2]).forEach((v,i)=>{
         let fill=paint(v), mark=v===null?"?":mode.pav?Number(v>0):v;
         if(rna){
@@ -99,11 +104,15 @@ window.ResearchPlots = (() => {
           mark=r[2][i]?"●":"";
         }
         const txt=rna?Math.abs(v)>=2:((mode.pav&&v>0)||v>=2);
-        body+=tip([r[0],cols[i],v??"NA",rna?"log2FC":(en()?r[1]:groups[r[1]])].join(" · "),
+        const content=tip([r[0],cols[i],v??"NA",rna?"log2FC":(en()?r[1]:groups[r[1]])].join(" · "),
           rect(x(i),by,step-2,21,fill,2)+label(x(i)+step/2-1,by+14,String(mark).length>5?"…":mark,"middle",txt?"white":ink,11));
+        body+=p.family?`<g data-pf-cell="${j}:${i}">${content}</g>`:content;
       });
     });
     if(!rows.length) body+=label(26,202,L("没有符合条件的记录","No eligible records"));
+    if(p.family)return svg((p.name?shortName(p.name,14)+"   ·   ":"")+(mode.pav?L("家族存在与缺失","Family presence"):L("家族总拷贝数","Family copy number"))+(p.page?"   ·   "+p.page:""),
+      L("灰色问号为未知，橙色列名为外类群。家族分类仅用内群。","Grey ? = unknown. Orange labels = outgroups (excluded from classification)."),
+      205+Math.max(1,rows.length)*23,body,width);
     return svg(rna?L("表达响应","Expression response"):mode.pav?L("存在与缺失","Presence / absence"):L("拷贝数","Copy number"),
       rna?L("蓝色下调，橙色上调，圆点标记通过全局筛选的结果  ·  前 16 个已检验基因","Blue down, orange up, dots pass both cutoffs  ·  first 16 tested genes"):
         L("橙色列名为外类群，灰色问号为缺测  ·  预览最多 24 行 × 24 列","Orange labels denote outgroups, grey ? missing  ·  preview up to 24 × 24"),
@@ -155,6 +164,15 @@ window.ResearchPlots = (() => {
   }
 
   return (kind,p,mode)=>{
+    if(kind==="panfamily"){
+      const i=20*(mode.row||0),j=20*(mode.col||0);
+      const focus=p.loci[mode.focus], all=focus||p.heat;
+      const a=all.slice(i,i+20), headers=p.materials.slice(j,j+20);
+      const page=all.length<=20&&p.materials.length<=20?"":(i+1)+"–"+(i+a.length)+" / "+all.length+"   ×   "+(j+1)+"–"+(j+headers.length)+" / "+p.materials.length;
+      if(focus)a.unshift(p.heat[mode.focus]);
+      const heat=a.map((r,pos)=>[(focus&&!pos?"Σ  ":"")+r[0],r[1],r[mode.pav&&r[3]?3:2].slice(j,j+20)]);
+      return heatmap({heat,n:p.n-j,materials:headers,family:true,page,name:focus?p.heat[mode.focus][0]:""},mode,false);
+    }
     if(kind==="assembly")return lines(p.curves.slice(0,8),true);
     if(kind==="family")return bars(p.species,true);
     if(kind==="network")return graph(p);

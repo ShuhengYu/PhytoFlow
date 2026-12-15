@@ -426,13 +426,13 @@ class BioChartManager:
 
     def export_evidence(self, fmt, writer):
         """Use the same download and native Save As paths as chart exports."""
-        if fmt not in ("zip", "pdf", "table"):
+        if fmt not in ("zip", "pdf", "table", "svg"):
             raise ValueError("Unknown report format.")
         return self.export_report(fmt, writer)
 
     def export_report(self, fmt, writer):
         """Register one trusted writer's output for both download bridges."""
-        if fmt not in ("zip", "pdf", "table", "png", "svg", "html"):
+        if fmt not in ("zip", "pdf", "table", "png", "svg", "html", "webm", "mp4"):
             raise ValueError("Unknown report format.")
         key = "ev_" + secrets.token_hex(12)
         folder = self.root / key
@@ -448,7 +448,7 @@ class BioChartManager:
         return {"render_id":key, "format":fmt, "name":output.name, "file":f"/api/charts/file/{key}/{fmt}"}
 
     def resolve_render_file(self, render_id: str, fmt: str) -> Optional[Path]:
-        if fmt not in ("png", "svg", "pdf", "zip", "recipe", "table", "html"):
+        if fmt not in ("png", "svg", "pdf", "zip", "recipe", "table", "html", "webm", "mp4"):
             return None
         with self._lock:
             files = self._renders.get(render_id)

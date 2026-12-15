@@ -76,6 +76,15 @@ class _GtkBridgeClose:
         window.destroy()
 
 
+def _chosen_path(selection) -> str:
+    """Cocoa may provide a single path string. GTK/WebView2 usually return a list or tuple."""
+    if not selection:
+        return ""
+    if isinstance(selection, (tuple, list)):
+        selection = selection[0]
+    return str(selection) if selection else ""
+
+
 def _save_chart(window, save_dialog, manager, render_id: str, fmt: str) -> bool:
     """Copy only a registered chart, to the path returned by the native chooser."""
     src = manager.resolve_render_file(render_id, fmt)
@@ -85,10 +94,10 @@ def _save_chart(window, save_dialog, manager, render_id: str, fmt: str) -> bool:
     selection = window.create_file_dialog(
         save_dialog, directory=str(folder if folder.is_dir() else Path.home()), save_filename=src.name
     )
-    if not selection:
+    filename = _chosen_path(selection)
+    if not filename:
         return False
-    # Cocoa can return a single string. GTK and WebView2 normally return a tuple.
-    dest = Path(selection if isinstance(selection, str) else selection[0])
+    dest = Path(filename)
     if dest.exists() and dest.resolve() == src.resolve():
         return True
     # GTK does not consistently ask about overwrites in pywebview.
@@ -203,14 +212,14 @@ def cli() -> None:
                         return ""
                     win = webview.windows[0]
                     res = win.create_file_dialog(dialog.OPEN if dialog else webview.OPEN_DIALOG)
-                    return str(res[0]) if res else ""
+                    return _chosen_path(res)
 
                 def pick_directory(self) -> str:
                     if not begin_dialog():
                         return ""
                     win = webview.windows[0]
                     res = win.create_file_dialog(dialog.FOLDER if dialog else webview.FOLDER_DIALOG)
-                    return str(res[0]) if res else ""
+                    return _chosen_path(res)
 
                 def save_chart(self, render_id: str, fmt: str) -> bool:
                     if not begin_dialog():

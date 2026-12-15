@@ -69,6 +69,10 @@ def test_all_charts_demo_render_and_exports(tmp_path: Path, chart_id: str) -> No
 
     assert png_r.status_code == 200 and png_r.content.startswith(b"\x89PNG")
     assert svg_r.status_code == 200 and b"<svg" in svg_r.content
+    # Every built-in demo should be reusable in a portable plate.
+    from phytoflow.research.figure_svg import static_svg
+    figure = static_svg(svg_r.content.decode("utf-8"))
+    assert static_svg(figure.xml().decode()).xml() == figure.xml()
     assert pdf_r.status_code == 200 and pdf_r.content.startswith(b"%PDF-")
     assert zip_r.status_code == 200
     with zipfile.ZipFile(io.BytesIO(zip_r.content)) as zf:

@@ -29,6 +29,7 @@
   };
 
   function setExportsEnabled(enabled) {
+    $("bc-add-story").disabled=!enabled;
     ["bc-dl-png", "bc-dl-svg", "bc-dl-pdf", "bc-dl-zip", "bc-dl-table", "bc-btn-zoom"].forEach((id) => {
       const el = $(id);
       if (!el) return;
@@ -952,6 +953,21 @@
       $("bc-export-bar").style.display = "flex";
       $("bc-dl-png").href = pngDl;
       $("bc-dl-svg").href = svgDl;
+      $("bc-add-story").onclick=async()=>{
+        const current=()=>bcState.renderedRev===revSnap&&bcState.rev===revSnap&&bcState.lastRender===res;
+        if(!current())return;
+        $("bc-add-story").disabled=true;
+        try{
+          const svg=await Story.svgFile(res.files.svg);
+          if(!current())return;
+          const demo=dsSnap.source_kind==="demo"||dsSnap.source_meta?.demo===true?true:
+            ["paste","upload"].includes(dsSnap.source_kind)?false:null;
+          await Story.add({svg,source:"BioChart",name:chartName(chartSnap),demo,
+            method:chartSnap.id+" · SHA-256 "+res.input_sha256,
+            caption:""});
+        }catch(e){toast(e.message);}
+        finally{if(current())$("bc-add-story").disabled=false;}
+      };
       $("bc-dl-pdf").href = pdfDl;
       $("bc-dl-zip").href = zipDl;
       if (res.files.table) $("bc-dl-table").href = chartFileUrl(res.files.table, {download:1});
@@ -1421,6 +1437,9 @@
   }
 
   window.BioCharts = {
+    reopen,
+    canLeave: () => !bcState.dataset || $("bc-workbench-screen").style.display !== "block" ||
+      confirm(state.lang==="zh"?"用新图表示例替换绘图工坊中的当前草稿？":"Replace the open chart draft with a new demo?"),
     openResearch,
     ensureInitialized,
     openPrepared,

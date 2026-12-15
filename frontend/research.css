@@ -114,3 +114,15 @@
 .rs-flow select {max-width:100%;}
 .rs-flow .rs-actions {margin-top:10px;}
 @media(max-width:850px){.wc-fit,.wc-shell .rs-split{grid-template-columns:minmax(0,1fr);}}
+
+.rs-chart [data-pf-cell]{cursor:pointer}
+.rs-chart [data-pf-cell]:is(:focus-visible,:hover,[aria-pressed=true]) rect{stroke:#132b49;stroke-width:2.5}
+.rs-chart [data-pf-cell]:focus-visible{outline:2px solid #e49635;outline-offset:2px}
+.pf-call{border-radius:9px;background:var(--surface-alt);padding:10px 13px;margin-top:9px;line-height:1.6;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.pf-call header,.pf-call-stats{display:flex;gap:6px 15px;align-items:baseline;flex-wrap:wrap}
+.pf-call header{justify-content:space-between;font-size:14px}
+.pf-call-stats{margin-block:5px}
+.pf-call strong,.pf-call b{color:var(--text)}
+.pf-call-stats strong{color:var(--primary)}
+.pf-call p{margin:6px 0 0;padding-top:6px;border-top:1px solid var(--border)}
+.pf-call button{display:block;margin-top:7px}

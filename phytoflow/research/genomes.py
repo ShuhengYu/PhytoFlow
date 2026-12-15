@@ -68,18 +68,17 @@ def curves_flat(curves):
         yield [name, *values]
 
 
-def pan(inp, report):
+def _copy_table(inp, requested):
+    """Validate all rows even when only a subset will be analysed."""
     fields, source = table(inp.primary, max_width=202, max_rows=150_000)
     total = fields[-1] == "Total"
     samples = fields[1:-1] if total else fields[1:]
-    excluded, requested = identifiers(inp.exclude), identifiers(inp.subset)
+    excluded = identifiers(inp.exclude)
     require_known(excluded, samples)
     inner = [i for i, s in enumerate(samples) if s not in excluded]
     n = len(inner)
     check(2 <= n <= 200, "Select 2–200 ingroup materials / 需保留 2–200 份内群材料")
-    seen, histogram, counts = set(), Counter(), Counter()
-    classes = ["core", "soft", "shared", "private", "absent", "uncertain"]
-    status, copies = [], []
+    seen, rows = set(), []
     for raw in source:
         gid = label(raw[0])
         check(gid not in seen, f"Duplicate group / 同源群重复 {gid}")
@@ -91,21 +90,39 @@ def pan(inp, report):
                   f"{gid} · Total mismatch or missing values / 合计不符或存在缺失")
         if requested and gid not in requested:
             continue
+        rows.append((gid, values))
+    require_known(requested, seen)
+    return samples, inner, excluded, rows
+
+
+def _occupancy(k, missing, n, threshold):
+    if missing:
+        return "uncertain"
+    if k == 0:
+        return "absent"
+    if k == n:
+        return "core"
+    if k == 1:
+        return "private"
+    return "soft" if k / n >= threshold else "shared"
+
+
+def pan(inp, report):
+    samples, inner, excluded, matrix = _copy_table(inp, identifiers(inp.subset))
+    n = len(inner)
+    histogram, counts = Counter(), Counter()
+    classes = ["core", "soft", "shared", "private", "absent", "uncertain"]
+    status, copies = [], []
+    for gid, values in matrix:
         chosen = [values[i] for i in inner]
         k = sum(bool(v) for v in chosen)
         missing = chosen.count(None)
-        if missing:
-            group = "uncertain"
-        elif k == 0:
-            group = "absent"
-        else:
-            group = ("core" if k == n else "private" if k == 1 else
-                     "soft" if k / n >= inp.soft else "shared")
+        group = _occupancy(k, missing, n, inp.soft)
+        if k and not missing:
             histogram[k] += 1
         counts[group] += 1
         status.append([gid, group, k, n, missing, None if missing else sum(chosen)])
         copies.append(values)
-    require_known(requested, seen)
 
     # Exact expectation over all m-subsets, conditional on complete, present ingroup rows.
     curve = []
@@ -181,3 +198,83 @@ def families(inp, report):
                    "outgroup": len(excluded)}, keys, summary, {"species": summary},
                   "One target family. IDs are unique within species; cross-species reuse is allowed. "
                   "Counts are observed members, not inferred gains, losses or orthology.")
+
+
+
+def panfamily(inp, report):
+    """Summarize pre-defined sets of non-overlapping homolog groups across materials.
+
+    PAV is identifiable from a single positive call even when the exact copy
+    total is not. A variable subset of loci need not imply family-level PAV.
+    """
+    membership = {}
+    check(not inp.subset.strip(), "Use family + group_id mapping / 请使用家族映射表选择同源群")
+    for record in records(inp.secondary, ["family", "group_id"], max_width=12):
+        family, gid = label(record["family"]), label(record["group_id"])
+        check(gid not in membership, f"Group assigned twice / 同一同源群不可重复计入 {gid}")
+        membership[gid] = family
+    check(len(set(membership.values())) <= 300, "At most 300 families / 每次最多比较 300 个家族")
+    samples, inner, excluded, matrix = _copy_table(inp, set(membership))
+    by_family = defaultdict(list)
+    for gid, values in matrix:
+        by_family[membership[gid]].append((gid, values))
+
+    order = inner + [i for i, s in enumerate(samples) if s in excluded]
+    n = len(inner)
+    rows, details, heat, groups, preview, evidence = [], [], [], [], [], []
+    # Bound the locus drill-down independently from both full exports.
+    per_family = min(80, 2000 // len(by_family))
+    summary_keys = ["family", "groups", "class", "present", "ingroup", "unknown_pav",
+                    "unknown_copies", "complete_min", "complete_max", "core_groups", "uncertain_groups"]
+    detail_keys = ["family", "material", "role", "groups_present", "groups_unknown",
+                   "observed_minimum", "presence", "copies"]
+    # Keep a separate group-level table so aggregation never hides a locus-specific loss.
+    for family, subset in by_family.items():
+        loci, sample = Counter(), []
+        for gid, values in subset:
+            calls = [values[i] for i in inner]
+            k, m = sum(bool(v) for v in calls), calls.count(None)
+            relation = _occupancy(k, m, n, inp.soft)
+            groups.append([family, gid, relation, k, n, m])
+            loci[relation] += 1
+            if len(sample) < per_family:
+                sample.append([gid, relation, [values[i] for i in order]])
+        preview.append(sample)
+        copies, present, counts = [], [], []
+        for i in order:
+            calls = [values[i] for _, values in subset]
+            lower = sum(v or 0 for v in calls)
+            missing = calls.count(None)
+            called = 1 if lower else None if missing else 0
+            total = None if missing else lower
+            copies.append(total)
+            present.append(called)
+            counts.append([sum(bool(v) for v in calls), missing, lower])
+            details.append([family, samples[i], "outgroup" if samples[i] in excluded else "ingroup",
+                            *counts[-1],
+                            "NA" if called is None else called, "NA" if total is None else total])
+        k, unknown = present[:n].count(1), present[:n].count(None)
+        observed = [v for v in copies[:n] if v is not None]
+        category = _occupancy(k, unknown, n, inp.soft)
+        rows.append([family, len(subset), category, k, n, unknown, n - len(observed),
+                     min(observed, default="NA"), max(observed, default="NA"), loci["core"], loci["uncertain"]])
+        heat.append([family, category, copies, present])
+        evidence.append(counts)
+    report.write("locus_copies.tsv", ["family", "group_id", *(samples[i] for i in order)],
+                 ([family, gid, *("NA" if values[i] is None else values[i] for i in order)]
+                  for family, subset in by_family.items() for gid, values in subset))
+    report.write("family_summary.tsv", summary_keys, rows)
+    report.write("family_material.tsv", detail_keys, details)
+    report.write("group_status.tsv", ["family", "group_id", "class", "present", "ingroup", "unknown"], groups)
+    columns = [samples[i] for i in order]
+    for key, index in [("copies", 2), ("presence", 3)]:
+        report.write("family_" + key + ".tsv", ["family", *columns],
+                     ([h[0], *("NA" if v is None else v for v in h[index])] for h in heat))
+    return result({"families": len(rows), "groups_used": len(groups), "ingroup": n, "outgroup": len(excluded),
+                   "incomplete": sum(r[6] for r in rows)}, summary_keys, rows,
+                  dict(materials=columns, heat=heat, n=n, stats=rows, loci=preview, evidence=evidence),
+                  "Each group may map to one family only. Any positive call confirms presence. "
+                  "A zero is asserted only with complete observations. Missing groups preclude a copy total. "
+                  "Classes use ingroup PAV only. Copy minima and maxima use complete ingroup materials only. "
+                  "Use consistent annotations, ploidy and counting units. No evolutionary event is inferred.",
+                  selection=dict(ingroup=columns[:n], outgroup=columns[n:], threshold=inp.soft))

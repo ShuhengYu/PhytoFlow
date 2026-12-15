@@ -1,8 +1,8 @@
 # PhytoFlow · Plant genomics workbench
 
-**v0.7.0a3 试用版**　「基因组与联合分析」包含组装与注释质评、泛基因组与泛家族、多物种家族、多处理比较和共表达网络。可从 M1 读取计数，在基因证据中联查同参考的 M2 成员，或从表达矩阵拟合 WGCNA。五个专题均可把结果送入绘图工坊。见[输入格式](docs/RESEARCH_v0.7.0a2_zh.md)和[新版建网与联查指南](docs/RESEARCH_v0.7.0a3_zh.md)。
+**v0.7.0a4 试用版**　从研究首页选择数据，用 Ctrl / ⌘ + K 搜索分析或 31 种绘图模板。打开「转录组分析 → WGCNA 共表达网络」，无需 R 即可查看 24 样本合成示例。切换性状、核对基因和样本，将图加入研究报告，导出可编辑图册、一页图解或离线演示。另有泛基因家族的位点核查、本机与 SSH 运行规划及远程建网恢复。[五分钟体验与计算边界](docs/RESEARCH_v0.7.0a4_zh.md) · [WGCNA 统计说明](docs/RESEARCH_v0.7.0a3_zh.md)
 
-This preview connects assembly statistics, ingroup gene content, family members, shared-control screens and co-expression to the plot studio. Fitting uses a separately installed Rscript with WGCNA, dynamicTreeCut and matrixStats, locally or via Windows WSL. You can export an R kit or inspect existing network tables without R. Use Back or Alt + Left to return to the previous analysis.
+This preview groups analyses by research question. Search tools, check compute capacity, inspect presence and copy number by locus, or explore a bundled synthetic WGCNA fit offline. Fit with optional local R, Windows WSL or a trusted SSH host. Collect figures in an editable book and export SVG plates, a visual summary, printable reports or slides. [Quick start](docs/RESEARCH_v0.7.0a4_zh.md)
 
 **v0.7.0a1 引入的进化工作区**　打开「基因组进化」，先用八物种模拟项目体验。选择 H1 的「对照」，点「树、Ks 与核型合图」。点物种旁的 Ks 小图可核查区间，点参考投影色带可沿区块编号追到点图。详见[基因组进化与 WGDI 使用指南](docs/EVOLUTION_v0.7.0a1_zh.md)。该预览默认使用独立的 0.7 工作区，旧的自定义 `PHYTOFLOW_DATA_DIR` 仍优先。
 

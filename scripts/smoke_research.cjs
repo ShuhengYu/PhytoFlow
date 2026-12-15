@@ -16,8 +16,17 @@ async function test(p){
     if(await p.locator("#rs-status.rs-error").count())throw Error(await read("#rs-status"));
     await p.waitForFunction(()=>!document.querySelector("#rs-run").disabled);
   };
-  const demo=(kind)=>click('[data-tab="'+kind+'"]').then(ready);
+  const demo=async kind=>{
+    const route=({assembly:"research",network:"rnaseq",rna:"rnaseq",family:"genefamily"})[kind]||kind;
+    await click(".nav-btn[data-view="+route+"]");
+    if(["rna","family","network"].includes(kind))await click('[data-study="'+kind+'"]');
+    if(kind==="network")await click("[data-network=filter]");
+    assert.equal(await p.locator(".nav-btn.active").getAttribute("data-view"),route);
+    await ready();
+  };
   await p.goto(base,{waitUntil:"networkidle"});
+  await p.waitForSelector("#view-home.active");
+  await click("[data-view=rnaseq]");
   await p.fill("#inp-job-name","Keep this draft");
   await click('[data-study="rna"]');await ready();
   assert.match(await read(".rs-kpi"),/216/);
@@ -27,7 +36,7 @@ async function test(p){
   await click("#rs-run");await ready();
   await click("#pf-back");
   assert.equal(await p.inputValue("#inp-job-name"),"Keep this draft");
-  await click("[data-view=research]");await ready();
+  await demo("rna");
   assert.equal(await p.inputValue("#rs-effect"),"1.25");
   await demo("assembly");
   await p.waitForFunction(()=>document.getElementById("rs-snapshot").textContent.includes("CPU"));
@@ -41,18 +50,24 @@ async function test(p){
     else assert.equal(data.subarray(0,2).toString(),"PK");
     if(output)await evt.saveAs(path.join(output,k+(id==="svg"?".svg":".zip")));
   };
-  for(const kind of ["assembly","family","pan","network","rna"]){
+  for(const kind of ["assembly","family","pan","panfamily","network","rna"]){
     await demo(kind);
     if(kind==="pan"){
       await click("[data-mode=pav]");await click('[data-filter="uncertain"]');
       assert.equal(await p.locator(".rs-chart svg").getByText("?",{exact:true}).count(),1);
       for(const m of ["set","curve",""])await click('[data-mode="'+m+'"]');
     }
+    if(kind==="panfamily"){
+      await p.selectOption("#rs-focus","0");
+      assert.equal(await p.locator(".rs-chart text").filter({hasText:/OG00010/}).count(),1);
+      await click("[data-mode=pav]");
+    }
     if(output)await p.screenshot({path:path.join(output,kind+".png"),fullPage:true});
     await download("svg",kind);await download("zip",kind);await ready();
   }
   // Always verify the portable WGCNA kit in the frozen application, even without R.
-  await click("#rs-wgcna");await ready();
+  await click("#rs-wgcna");await p.waitForSelector("#wc-expression");
+  assert(!await p.isVisible("#rs-output"));
   assert((await p.inputValue("#wc-expression")).includes("Gene1"));
   p.once("dialog",d=>d.accept());await click("#wc-clear");
   const samples=Array.from({length:24},(_,i)=>"S"+i);
@@ -72,16 +87,22 @@ async function test(p){
   assert.equal((await fs.readFile(await kit.path())).subarray(0,2).toString(),"PK");
   if(process.env.PHYTOFLOW_FROZEN_R){
     await p.selectOption('[data-w="engine"]',process.env.PHYTOFLOW_FROZEN_R);
+    const proceed=d=>/规划估算|planning estimates/.test(d.message())?d.accept():d.dismiss();
+    p.on("dialog",proceed);
     await click("#wc-run");
-    await p.waitForSelector("#wc-use,#wc-track .rs-error",{timeout:110000});
+    await p.waitForSelector("#wc-use,#wc-track .rs-error",{timeout:180000});
+    p.off("dialog",proceed);
+    assert(await p.isVisible(".cp-plan"));
     if(await p.locator("#wc-track .rs-error").count())throw Error(await read("#wc-track"));
     assert.match(await read("#wc-results .rs-kpi"),/175/);
     await click("#wc-use");await ready();
     assert.match(await read("#rs-output .rs-kpi"),/175/);
+    await click("[data-network=fit]");
     const [response]=await Promise.all([p.waitForResponse(r=>r.url().endsWith("/api/charts/render"),{timeout:40000}),click("#wc-trait")]);
     assert(response.ok(),"Module-trait chart");
-    await p.waitForSelector("#bc-canvas-img:visible");await click("[data-view=research]");await ready();
+    await p.waitForSelector("#bc-canvas-img:visible");await demo("network");
     p.once("dialog",d=>d.accept());await click("#rs-reset");await ready();
+    await click("[data-network=fit]");
     p.once("dialog",d=>d.accept());await click("#wc-clear");
     console.log("R WGCNA fit, TOM transfer and BioChart render passed");
   }
@@ -91,7 +112,7 @@ async function test(p){
   for(const lang of ["en","zh"]){
     await click("[data-lang="+lang+"]");
     await click("#btn-toggle-theme");
-    for(const k of ["assembly","pan","family","rna","network"]){
+    for(const k of ["assembly","pan","panfamily","family","rna","network"]){
       await demo(k);
       for(const width of [1366,1024,900,768,390]){
         await p.setViewportSize({width,height:740});
@@ -128,7 +149,7 @@ async function test(p){
   await click("#rs-run");await ready();
   await click(".rs-data summary");
   assert.match(await read(".rs-data"),/1200004/);
-  await click("[data-tab=pan]");await ready();
+  await demo("pan");
   await upload("restore",[["inputs.json",JSON.stringify(restore)]]);
   await p.waitForSelector("#rs-status.rs-error");
   await upload("primary",[["Orthogroups.GeneCount.tsv","OG\tA\tB\tO\tTotal\nx\t0\t1\t3\t4\ny\t0\t1\t3\t6\n"]]);
@@ -180,7 +201,7 @@ async function test(p){
   await click("#rs-run");await ready();
   assert.match(await read(".rs-kpi"),/48/);
   assert.deepEqual(errors,[]);
-  console.log("Passed 5 analyses, 10 downloads, 50 layouts in both languages, back/drafts, missing-tool and simulated queue failure, 2 actual synthetic family jobs, large-line FASTA + FAI and stale output checks.");
+  console.log("Passed 6 analyses, 12 downloads, 60 layouts in both languages, back/drafts, missing-tool and simulated queue failure, 2 actual synthetic family jobs, large-line FASTA + FAI and stale output checks.");
 }
 (async()=>{
   const browser=await chromium.launch({channel:process.env.PHYTOFLOW_BROWSER||undefined});
