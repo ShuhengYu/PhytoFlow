@@ -1,14 +1,14 @@
 # PhytoFlow · Plant genomics workbench
 
-[**下载 v0.7.0a4 公开试用版 / Download**](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.7.0a4) · [四端校验值](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.7.0a4/SHA256SUMS.txt) · [验证摘要](docs/releases/v0.7.0a4.md)
+[**下载 v0.8.0 正式版 / Download**](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.8.0) · [四端校验值](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.8.0/SHA256SUMS.txt) · [更新日志](CHANGELOG.md)
 
-**v0.7.0a4 公开试用版**　从研究首页选择数据，用 Ctrl / ⌘ + K 搜索分析或 31 种绘图模板。打开「转录组分析 → WGCNA 共表达网络」，无需 R 即可查看 24 样本合成示例。切换性状、试算候选门槛、追溯到基因和样本，将图加入研究报告，导出可编辑图册、一页图解或离线演示。另有泛基因家族的位点核查、本机与 SSH 运行规划及远程建网恢复。[五分钟体验与计算边界](docs/RESEARCH_v0.7.0a4_zh.md) · [WGCNA 统计说明](docs/RESEARCH_v0.7.0a3_zh.md)
+**v0.8.0 桌面工作台**　在 v0.7.0a4 五大模块（基因组/泛基因组、比较进化、基因家族、转录组/WGCNA、BioChart 31 种图表与研究报告）基础上，新增 **BioChart 5 套出版期刊主题与图例/倾角/自定义 HEX 实时精调**、**基因家族纯矢量 SVG/PDF 报告导出**、**WGCNA 当前可见子网与 Top-N TOM 边双入口送入绘图工坊 + FitExplorer 一键绘制模块共表达网络（锁定无向语义）**，以及组装 Nx 阶梯线与 Evolution Atlas CAFE5 显式标注。支持本机、WSL 或受控 SSH 运行，全部图表可导出带输入数据、配方与重放脚本的离线可复现 ZIP。[五分钟体验与计算边界](docs/RESEARCH_v0.7.0a4_zh.md) · [WGCNA 统计说明](docs/RESEARCH_v0.7.0a3_zh.md)
 
-This preview groups analyses by research question. Search tools, check compute capacity, inspect presence and copy number by locus, or explore a bundled synthetic WGCNA fit offline. Test candidate cutoffs with the network held fixed and share a script-free, aggregate HTML page. Fit with optional local R, Windows WSL or a trusted SSH host. Collect figures in an editable book and export SVG plates, a visual summary, printable reports or slides. [Quick start](docs/RESEARCH_v0.7.0a4_zh.md)
+PhytoFlow v0.8.0 links genome and pan-genome analysis, comparative genome evolution, gene-family characterization, transcriptomics and WGCNA co-expression networks, and offline publication visualization (31 templates with journal presets, custom HEX strips, legend/rotation controls, and byte-reproducible plot ZIPs). Gene-family reports export pure-vector SVG and PDF graphics, and WGCNA module exploration transfers either the exact visible subgraph or Top-N TOM edges directly into BioChart's undirected interaction network renderer.
 
 ## 下载与首次启动
 
-从 [Releases](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.7.0a4) 选择 **Windows x64、Linux x64、Apple 芯片 Mac arm64 或 Intel Mac x86_64**。核对同页 SHA256SUMS.txt 后完整解压。Windows 需 WebView2，Linux 以 Ubuntu 24.04、GTK 3 及 WebKitGTK 4.1 为验证基线。原生窗口不可用时可用 `--web`。真实分析需要各自的外部工具。
+从 [Releases](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.8.0) 选择 **Windows x64、Linux x64、Apple 芯片 Mac arm64 或 Intel Mac x86_64**。核对同页 SHA256SUMS.txt 后完整解压。Windows 需 WebView2，Linux 以 Ubuntu 24.04、GTK 3 及 WebKitGTK 4.1 为验证基线。原生窗口不可用时可用 `--web`。真实分析需要各自的外部工具。
 
 ### First launch on macOS · Mac 首次打开
 

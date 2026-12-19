@@ -109,16 +109,12 @@ def _detect_delimiter(text: str, delimiter: str = "auto") -> str:
 
 
 def _dedupe_columns(cols: List[str]) -> List[str]:
-    seen: Dict[str, int] = {}
-    out: List[str] = []
-    for i, c in enumerate(cols):
-        base = str(c).strip() if c is not None and str(c).strip() else f"Col_{i + 1}"
-        if base not in seen:
-            seen[base] = 1
-            out.append(base)
-        else:
-            seen[base] += 1
-            out.append(f"{base}_{seen[base]}")
+    # An unnamed index field in a pasted matrix is valid. Two samples with
+    # the same ID are ambiguous and must not be silently renamed by pandas.
+    out = [str(c).strip() if c is not None and str(c).strip() else f"Col_{i + 1}"
+           for i, c in enumerate(cols)]
+    if len(out) != len(set(out)):
+        raise ValueError("Duplicate column names / 表头有重名，请先区分样本或列名。")
     return out
 
 
@@ -138,6 +134,13 @@ def parse_delimited_text(
         raise ValueError("Input table is empty.")
 
     sep = _detect_delimiter(stripped, delimiter)
+    if len(sep) != 1:
+        raise ValueError("A single delimiter is required.")
+    try:
+        header = next(csv.reader(io.StringIO(stripped.lstrip("\ufeff")), delimiter=sep, strict=True))
+    except (StopIteration, csv.Error) as exc:
+        raise ValueError("Invalid table header.") from exc
+    columns = _dedupe_columns(header[:MAX_COLS])
     # Read strictly as str so gene IDs (e.g., MARCH1, 00123, AT1G01010) are NEVER mangled
     df = pd.read_csv(
         io.StringIO(stripped),
@@ -160,7 +163,9 @@ def parse_delimited_text(
         df = df.iloc[:cap_rows].copy()
         warnings.append(f"Table exceeded {MAX_CELLS:,} cells; capped to {cap_rows:,} rows.")
 
-    df.columns = _dedupe_columns([str(c) for c in df.columns])
+    if not isinstance(df.index, pd.RangeIndex) or len(columns) != len(df.columns):
+        raise ValueError("Row wider than header / 数据列比表头多，请补齐列名。")
+    df.columns = columns
     for col in df.columns:
         df[col] = df[col].astype(str).str.strip()
     if df.empty or df.shape[1] == 0:
@@ -208,7 +213,9 @@ def parse_xlsx_bytes(
         sheets = list(wb.sheetnames)
         if not sheets:
             raise ValueError("Excel workbook contains no worksheets.")
-        chosen = sheet_name if (sheet_name and sheet_name in sheets) else sheets[0]
+        if sheet_name and sheet_name not in sheets:
+            raise ValueError("Unknown worksheet / 找不到所选工作表，请重新选择。")
+        chosen = sheet_name or sheets[0]
         ws = wb[chosen]
         rows: List[List[str]] = []
         warnings: List[str] = []

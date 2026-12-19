@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 from matplotlib.collections import LineCollection
+from matplotlib.lines import Line2D
 from matplotlib.patches import FancyArrowPatch
 
 from .studio_common import (
@@ -19,6 +20,7 @@ from .studio_common import (
     register,
     unique_colors,
 )
+from .style import chart_legend
 
 
 def memberships(c, fmt):
@@ -239,6 +241,16 @@ def layout(n, edges, mode):
     return xy / max(1e-8, np.abs(xy).max())
 
 
+def _spaced(values, gap, limit):
+    """Separate sorted ordinates without changing their order or exceeding the rail."""
+    result = values.copy()
+    for i in range(len(result)):
+        result[i] = max(result[i], result[i - 1] + gap if i else -limit)
+    for i in reversed(range(len(result))):
+        result[i] = min(result[i], result[i + 1] - gap if i + 1 < len(result) else limit)
+    return result
+
+
 @register("interaction_network", 12000)
 def interaction_network(c, o):
     weights = numeric(c["weight"], "weight") if "weight" in c else np.ones(len(c["source"]))
@@ -257,9 +269,12 @@ def interaction_network(c, o):
         edges[a, b] = (w, kind)
         deg.update([a, b])
     n = len(deg)
-    if n < 2 or n > 260 or len(edges) > 1500:
+    # Up to 200 TOM edges can have 400 distinct endpoints. Keep the normal
+    # bound for dense graphs and directed regulatory networks.
+    limit = 400 if not directed and len(edges) <= 200 else 260
+    if n < 2 or n > limit or len(edges) > 1500:
         raise ValueError(
-            "Use 2–260 nodes and 1–1,500 edges after filtering. Adjust |weight| or subset the table."
+            f"Use 2–{limit} nodes and 1–1,500 edges after filtering. Adjust |weight| or subset the table."
         )
     focus = o["focus"]
     if focus and focus not in deg:
@@ -283,6 +298,8 @@ def interaction_network(c, o):
     neighbors = {x for pair in edges if focus in pair for x in pair}
     peak = max(abs(w) for w, _ in edges.values()) or 1
     caption = f"{n} nodes   /   {len(edges)} edges   /   Size by degree"
+    if not directed:
+        caption = "Undirected   /   " + caption
     if any(w < 0 for w, _ in edges.values()):
         caption += "   /   Dashed = negative"
     if not directed and o["view"] == "layers":
@@ -291,11 +308,32 @@ def interaction_network(c, o):
         caption += "   /   " + label(focus)
     fig = canvas(o, "Directed network" if directed else "Interaction network", caption)
     rails = n >= 30 or any(len(k) > 12 for k in ids)
-    ax = fig.add_axes([0.19, 0.135, 0.62, 0.65] if rails else [0.06, 0.117, 0.88, 0.69])
+    tags = [a for a in ranked if not focus or a in neighbors][: o["labels"]]
+    if rails and tags:
+        fig.set_figheight(max(fig.get_figheight(), 3.5 + len(tags) * 0.08))
+    top = 0.785 if rails else 0.807
+    if not directed:
+        # Long provenance titles must leave room for the caption at every DPI.
+        title, sub = fig.texts
+        width = title.get_window_extent().width
+        if width > fig.bbox.width * .95:
+            title.set_fontsize(max(8, title.get_fontsize() * fig.bbox.width * .95 / width))
+        sub.set_y(.96 - (title.get_fontsize() + 6) / (fig.get_figheight() * 72))
+        top = min(.82, sub.get_position()[1] - (sub.get_fontsize() + 10) / (fig.get_figheight() * 72))
+    ax = fig.add_axes([0.19, 0.135, 0.62, top - 0.135] if rails else [0.06, 0.117, 0.88, top - 0.117])
     ax.axis("off")
     if o["view"] == "ring":
         ax.set_aspect("equal")
     ax.set(xlim=(-1.22, 1.22), ylim=(-1.13, 1.19))
+    if rails and not directed and o["view"] == "force":
+        # Use the available height. Keep same-side leaders clear of other
+        # markers in small subnetworks, independently of focus and label count.
+        xy[:, 1] /= max(1e-8, np.abs(xy[:, 1]).max())
+        for right in (False, True):
+            group = np.flatnonzero((xy[:, 0] >= 0) == right)
+            group = group[np.argsort(xy[group, 1])]
+            gap = min(2 / max(1, len(group) - 1), 12 * 2.32 / (o["height"] * 72 * .65))
+            xy[group, 1] = _spaced(xy[group, 1], gap, 1)
     if not directed and len(edges) > 160:
         # Draw dense undirected networks as grouped vector strokes.
         lines = defaultdict(list)
@@ -338,10 +376,8 @@ def interaction_network(c, o):
         edgecolors="white",
         zorder=3,
     )
-    tags = [a for a in ranked if not focus or a in neighbors][: o["labels"]]
     if rails and tags:
         # Keep labels outside the network. Sort and space the two columns independently.
-        fig.set_figheight(max(fig.get_figheight(), 3.5 + len(tags) * 0.08))
         cap = max(3, int(fig.get_figheight() * 72 * 0.63 / 11))
         for side in (-1, 1):
             group = [name for name in tags if (1 if xy[index[name], 0] >= 0 else -1) == side][:cap]
@@ -349,11 +385,7 @@ def interaction_network(c, o):
             if not group:
                 continue
             ys = np.array([xy[index[name], 1] for name in group])
-            gap = 2.12 / cap
-            for i in range(len(ys)):
-                ys[i] = max(ys[i], ys[i - 1] + gap if i else -1.05)
-            for i in reversed(range(len(ys))):
-                ys[i] = min(ys[i], ys[i + 1] - gap if i + 1 < len(ys) else 1.05)
+            ys = _spaced(ys, 2.12 / cap, 1.05)
             for a, y in zip(group, ys):
                 x0, y0 = xy[index[a]]
                 ax.plot(
@@ -390,7 +422,14 @@ def interaction_network(c, o):
                 zorder=4,
                 bbox={"facecolor": "white", "alpha": 0.82, "pad": 0.25, "edgecolor": "none"},
             )
-    compact_legend(fig, colors)
+    if not directed and "weight" in c and "relation" not in c:
+        weights_shown = [w for w, _ in edges.values()]
+        key = Line2D([], [], lw=1.7, color=colors["Link"],
+                     label=f"Edge width by |weight|   ·   Range {min(weights_shown):.4g} to {max(weights_shown):.4g}")
+        chart_legend(fig, o, handles=[key], loc="lower center", bbox_to_anchor=(.5, .032),
+                     borderaxespad=0, frameon=False, labelcolor=INK, fontsize="small")
+    else:
+        compact_legend(fig, colors, o)
     rows = [[a, b, k, f"{w:.4g}"] for (a, b), (w, k) in edges.items() if not focus or focus in (a, b)]
     return fig, {
         "_data": (

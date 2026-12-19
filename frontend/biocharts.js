@@ -50,6 +50,7 @@
   }
 
   function markPreviewStale() {
+    clearTimeout(bcState.styleTimer);
     bcState.opening++;
     if (bcState.restored) {
       bcState.restored.edited = true;
@@ -222,6 +223,7 @@
   /* ---------------- WORKBENCH SCREEN ---------------- */
 
   function showGalleryScreen() {
+    clearTimeout(bcState.styleTimer);
     bcState.opening++;
     $("bc-zip-message").hidden = true;
     listRecent();
@@ -233,6 +235,7 @@
   }
 
   async function openChartWorkbench(chartId, autoLoadDemo = true) {
+    clearTimeout(bcState.styleTimer);
     const opening = ++bcState.opening;
     await ensureInitialized();
     if (opening !== bcState.opening) return;
@@ -277,7 +280,7 @@
     $("bc-opt-ylabel").value = "";
     $("bc-opt-dpi").querySelectorAll("[data-custom]").forEach(node => node.remove());
     $("bc-opt-dpi").value = "300";
-    $("bc-opt-palette").value = "nature";
+    setPublicationStyle();
     $("bc-opt-width").value = "7.6";
     $("bc-opt-height").value = "5.2";
     $("bc-opt-fontsize").value = "10";
@@ -333,9 +336,14 @@
 
   // A pending input must never be rendered or exported with the previous table.
   function replaceDataset() {
+    const wasWgcna = bcState.dataset?.source_meta?.wgcna;
     bcState.restored = null;
     $("bc-reopen-note").hidden = true;
     bcState.dataset = null;
+    if (wasWgcna) {
+      buildChartOptionsForm(bcState.activeChart);
+      $("bc-opt-title").value = "";
+    }
     bcState.lastRender = null;
     bcState.pendingRender = false;
     markPreviewStale();
@@ -354,7 +362,7 @@
   }
 
   function applyDataset(ds) {
-    $("bc-btn-render").disabled = bcState.rendering;
+    $("bc-btn-render").disabled = bcState.rendering || !!ds.warnings?.length;
     bcState.dataset = ds;
     bcState.lastRender = null;
     $("bc-stats-bar").textContent = "";
@@ -388,12 +396,18 @@
     // Warnings
     const warnBox = $("bc-warnings");
     const warnings = [...(ds.warnings || [])];
+    if (warnings.length) warnings.unshift(isEn()
+      ? "Preview only. Your table was truncated. Select a complete subset before plotting."
+      : "仅供预览。导入表格超出限制，绘图已暂停。请明确选取所需行列后重新导入。");
     if (bcState.activeChart?.id === "synteny_atlas" && useAnchorRanks(ds)) warnings.push(isEn()
       ? "Missing chromosome lengths. Axes show ranks of anchored positions."
       : "缺少完整染色体长度，坐标轴按锚点顺序排列，间距不代表物理距离。");
     if (ds.source_meta?.self_comparison) warnings.push(isEn()
       ? "Self-comparison. [A] and [B] denote the two axes."
       : "同一基因组自比较，[A] 和 [B] 仅用于区分两轴。");
+    if (ds.source_meta?.wgcna) warnings.push(isEn()
+      ? "WGCNA · Undirected TOM edges. Co-expression does not imply regulatory direction."
+      : "WGCNA · TOM 边为无向边。共表达不代表调控方向。");
     if (warnings.length) {
       warnBox.style.display = "block";
       warnBox.textContent = warnings.join(" | ");
@@ -559,6 +573,10 @@
         return `<div class="form-row"><label>${esc(lbl)}</label><input type="text" data-chart-opt="${esc(o.key)}" value="${esc(curVal)}" /></div>`;
       })
       .join("");
+    if (spec.id === "interaction_network" && bcState.dataset?.source_meta?.wgcna) {
+      chartOption("directed").checked = false;
+      chartOption("directed").disabled = true;
+    }
     box.querySelectorAll("select, input, textarea").forEach((el) => {
       // A deferred change on blur can otherwise invalidate a newer file-drop preview.
       const editEvent = el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input";
@@ -849,9 +867,66 @@
     return mapping;
   }
 
+  const styleDefaults = {
+    theme: "default", legend_pos: "auto", legend_ncol: 0, x_label_angle: "auto",
+    custom_colors: "", palette: "nature",
+  };
+  const styleField = key => $("bc-opt-" + key.replaceAll("_", "-"));
+
+  function setPublicationStyle(options = {}) {
+    for (const [key, value] of Object.entries(styleDefaults)) {
+      styleField(key).value = options[key] ?? value;
+    }
+    refreshStyleFields();
+  }
+
+  function refreshStyleFields() {
+    $("bc-publication").querySelectorAll("[data-bc-en]").forEach(el => {
+      el.dataset.bcZh ??= el.textContent;
+      el.textContent = isEn() ? el.dataset.bcEn : el.dataset.bcZh;
+    });
+    const theme = styleField("theme").value;
+    const palette = styleField("palette");
+    palette.options[0].textContent = theme === "default" ? "Nature (NPG)" : (isEn() ? "Preset colors" : "预设配色");
+    styleField("legend_ncol").disabled = styleField("legend_pos").value === "none";
+    const input = styleField("custom_colors");
+    const raw = input.value.trim();
+    const colors = raw ? raw.split(",").map(c => c.trim()) : [];
+    const valid = colors.every(c => /^#(?:[0-9a-f]{3}){1,2}$/i.test(c));
+    const error = isEn() ? "Use comma-separated #RGB or #RRGGBB." : "请用英文逗号分隔 #RGB 或 #RRGGBB。";
+    input.setCustomValidity(valid ? "" : error);
+    input.setAttribute("aria-invalid", String(!valid));
+    $("bc-clear-colors").disabled = !raw;
+    $("bc-color-hint").textContent = !valid ? error : (isEn()
+      ? "Colors follow group order. Leave blank to use the palette."
+      : "按分组顺序配色，用英文逗号分隔。留空使用下方配色方案。");
+    const base = palette.value === "nature" ? bcState.catalog.theme_colors?.[theme]
+      : bcState.catalog.palette_colors?.[palette.value];
+    const strip = valid && colors.length ? colors : (base || []);
+    $("bc-color-strip").replaceChildren(...strip.slice(0, 64).map(color => {
+      const swatch = document.createElement("span");
+      swatch.style.backgroundColor = color;
+      swatch.title = color;
+      return swatch;
+    }));
+    return valid;
+  }
+
+  function styleChanged() {
+    if (!bcState.dataset) return void refreshStyleFields();
+    markPreviewStale();
+    const rev = bcState.rev;
+    if (!refreshStyleFields() || bcState.dataset.warnings?.length) return;
+    $("bc-canvas-status").textContent = isEn() ? "Updating style…" : "正在更新样式…";
+    bcState.styleTimer = setTimeout(() => {
+      if (bcState.rev === rev) renderCurrentChart();
+    }, 320);
+  }
+
   function collectOptions() {
     const opts = {
-      palette: $("bc-opt-palette").value,
+      ...Object.fromEntries(Object.keys(styleDefaults).map(key => [key, styleField(key).value.trim()])),
+      legend_ncol: Number(styleField("legend_ncol").value),
       dpi: parseInt($("bc-opt-dpi").value || "300", 10) || 300,
       title: $("bc-opt-title").value.trim(),
       xlabel: $("bc-opt-xlabel").value.trim(),
@@ -890,7 +965,7 @@
       missing:"缺失组合",with_padj:"有校正值",significant:"达阈值",
       rows:"行数",cols:"列数",n_vars:"变量数",n_obs:"有效行",n_omitted:"不完整行",n_pairs:"有效变量对",p_adjust:"多重校正",
       n_genes:"有效检验",n_up:"上调",n_down:"下调",n_na_excluded:"缺失排除",n_underflow_p0:"P 值为零",
-      n_pinned:"已突出",n_pin_missing:"指定 ID 未绘制",n_clipped:"纵轴截顶",p_scale:"P 值口径"
+      n_pinned:"已突出",n_pin_missing:"指定 ID 未绘制",n_missing:"缺失 P 值",label_mode:"标记方式",n_omitted:"超出展示范围",n_clipped:"纵轴截顶",p_scale:"P 值口径"
     };
     const values = {z:"行标准化",raw:"原值",log:"log₂(x+1)",heat:"热图",bar:"柱形"};
     const entries = Object.entries(res.stats || {})
@@ -907,7 +982,13 @@
   }
 
   async function renderCurrentChart() {
+    clearTimeout(bcState.styleTimer);
+    if (bcState.dataset?.warnings?.length) return;
     if (!bcState.activeChart || !bcState.dataset) return;
+    if (!styleField("custom_colors").checkValidity()) {
+      $("bc-canvas-status").textContent = $("bc-color-hint").textContent;
+      return;
+    }
     if (bcState.rendering) {
       bcState.pendingRender = true;
       return;
@@ -996,7 +1077,7 @@
       }
     } finally {
       bcState.rendering = false;
-      btn.disabled = !bcState.dataset;
+      btn.disabled = !bcState.dataset || !!bcState.dataset.warnings?.length;
       if (bcState.pendingRender) {
         bcState.pendingRender = false;
         renderCurrentChart();
@@ -1266,7 +1347,7 @@
     const body = rows.map(r => r.map(field).join("\t")).join("\n");
     const ds = await api("/api/charts/parse", {method:"POST",body:JSON.stringify({
       chart_id:id,filename:(demo?"Synthetic_":"Research_")+id+".tsv",
-      content_text:body,encoding:"utf-8",source_kind:demo?"demo":"upload"
+      content_text:body,encoding:"utf-8",source_kind:demo?"demo":"upload",wgcna:options.wgcna===true
     })});
     switchStudioTab("gallery");
     switchView("studio");
@@ -1277,6 +1358,7 @@
       : Object.fromEntries(rows[0].map(k=>[k,k]));
     buildColumnMapper(bcState.activeChart, ds, mapping);
     buildChartOptionsForm(bcState.activeChart, options);
+    setPublicationStyle(options);
     if(id==="cluster_heatmap"){
       $("bc-opt-width").value=String(Math.min(16,Math.max(8.4,Math.ceil((rows[0].length-1)*.2+4))));
       $("bc-opt-height").value=String(Math.min(12,Math.max(5.2,Math.ceil((rows.length-1)*.24+3))));
@@ -1292,7 +1374,8 @@
     applyDataset(spec.dataset);
     buildColumnMapper(bcState.activeChart, spec.dataset, spec.mapping);
     buildChartOptionsForm(bcState.activeChart, spec.options);
-    for (const [key,id] of Object.entries({palette:"palette",dpi:"dpi",title:"title",xlabel:"xlabel",ylabel:"ylabel",width:"width",height:"height",font_size:"fontsize"})) {
+    setPublicationStyle(spec.options);
+    for (const [key,id] of Object.entries({dpi:"dpi",title:"title",xlabel:"xlabel",ylabel:"ylabel",width:"width",height:"height",font_size:"fontsize"})) {
       const el = $("bc-opt-"+id);
       if (spec.options[key] == null) continue;
       if (key === "dpi" && ![...el.options].some(o => o.value === String(spec.options.dpi))) {
@@ -1420,7 +1503,18 @@
     $("bc-sheet-select").onchange = () => {
       if (bcState.lastUploadPayload) parseStoredUpload($("bc-sheet-select").value);
     };
-    ["bc-opt-palette", "bc-opt-dpi", "bc-opt-title", "bc-opt-xlabel", "bc-opt-ylabel", "bc-opt-width", "bc-opt-height", "bc-opt-fontsize"].forEach((id) => {
+    Object.keys(styleDefaults).forEach(key => {
+      styleField(key).addEventListener(key === "custom_colors" ? "input" : "change", styleChanged);
+    });
+    $("bc-reset-style").onclick = () => {
+      setPublicationStyle();
+      styleChanged();
+    };
+    $("bc-clear-colors").onclick = () => {
+      styleField("custom_colors").value = "";
+      styleChanged();
+    };
+    ["bc-opt-dpi", "bc-opt-title", "bc-opt-xlabel", "bc-opt-ylabel", "bc-opt-width", "bc-opt-height", "bc-opt-fontsize"].forEach((id) => {
       const el = $(id);
       if (!el) return;
       el.addEventListener(el.tagName === "INPUT" ? "input" : "change", markPreviewStale);
@@ -1434,6 +1528,7 @@
     renderGalleryControls();
     renderGalleryGrid();
     if (bcState.activeChart) {
+      refreshStyleFields();
       if (bcState.renderedRev === bcState.rev) $("bc-canvas-status").textContent = t("bc_canvas_ready");
       const prevMap = bcState.dataset ? collectMapping() : null;
       const prevOpts = collectOptions();

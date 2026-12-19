@@ -838,6 +838,60 @@
                   <h3 data-i18n="bc_sec_style">统计与样式</h3>
                   <div id="bc-options-form"></div>
                   <hr class="bc-divider" />
+                  <div id="bc-publication">
+                    <div class="bc-style-head">
+                      <strong data-bc-en="Publication style">出版样式</strong>
+                      <button class="btn ghost xs" id="bc-reset-style" type="button" data-bc-en="Reset style">重置样式</button>
+                    </div>
+                    <div class="bc-style-grid">
+                      <div class="form-row">
+                        <label for="bc-opt-theme" data-bc-en="Journal preset">期刊风格预设</label>
+                        <select id="bc-opt-theme">
+                          <option value="default" data-bc-en="Default">默认出版风</option>
+                          <option value="molecular_plant">Molecular Plant</option>
+                          <option value="plant_physiology">Plant Physiology</option>
+                          <option value="nar">NAR</option>
+                          <option value="nature_minimal">Nature Minimal</option>
+                        </select>
+                      </div>
+                      <div class="form-row">
+                        <label for="bc-opt-x-label-angle" data-bc-en="X tick angle">X 轴标签角度</label>
+                        <select id="bc-opt-x-label-angle">
+                          <option value="auto" data-bc-en="Auto">自动防碰撞</option>
+                          <option value="0">0°</option><option value="30">30°</option>
+                          <option value="45">45°</option><option value="60">60°</option><option value="90">90°</option>
+                        </select>
+                      </div>
+                      <div class="form-row">
+                        <label for="bc-opt-legend-pos" data-bc-en="Legend position">图例位置</label>
+                        <select id="bc-opt-legend-pos">
+                          <option value="auto" data-bc-en="Auto">自动</option>
+                          <option value="top" data-bc-en="Top">上方</option>
+                          <option value="bottom" data-bc-en="Bottom">下方</option>
+                          <option value="right" data-bc-en="Right">右侧</option>
+                          <option value="none" data-bc-en="Hidden">隐藏</option>
+                        </select>
+                      </div>
+                      <div class="form-row">
+                        <label for="bc-opt-legend-ncol" data-bc-en="Legend columns">图例列数</label>
+                        <select id="bc-opt-legend-ncol">
+                          <option value="0" data-bc-en="Auto">自动</option>
+                          <option>1</option><option>2</option><option>3</option>
+                          <option>4</option><option>5</option><option>6</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="bc-style-head">
+                        <label for="bc-opt-custom-colors" data-bc-en="Custom colors · HEX">自定义配色 · HEX</label>
+                        <button class="btn ghost xs" type="button" id="bc-clear-colors" data-bc-en="Clear">清空</button>
+                      </div>
+                      <input id="bc-opt-custom-colors" type="text" autocomplete="off" spellcheck="false"
+                             placeholder="#0F766E,#D97706,#2563EB" aria-describedby="bc-color-hint" />
+                      <div id="bc-color-strip" aria-hidden="true"></div>
+                      <small id="bc-color-hint" aria-live="polite"></small>
+                    </div>
+                  </div>
                   <div class="form-grid-2">
                     <div class="form-row">
                       <label data-i18n="lbl_palette">配色方案</label>

@@ -68,7 +68,7 @@ ID、行序、原始效应值、P 值、检验判定、标记和其余字段必�
 若有差异，新 recipe.json 的 derived_comparison 记录两份摘要与最大差异。请保留原包。
 为保留前导零，请用文本模式导入表格。结果表中疑似公式的文本会加单引号，输入表保留原值。
 共线性双文件导入复现从合并后的表格开始。样品地图含原始经纬度，分享前请核实权限。
-复现无需安装 PhytoFlow。请先安装与原环境兼容的 Python，并在解压目录打开终端。
+复现无需安装 PhytoFlow。原环境使用 Python {python}。请选用兼容版本，并在解压目录打开终端。
 推荐在新虚拟环境中执行下列命令。首次安装依赖需要联网或本地软件包。
 已有所需依赖后可完全离线重绘。结果位于 reproduced 目录，原图不变。
 在 Windows 上可用 py -m venv .venv 创建环境，后续把 python 换成 .venv\\Scripts\\python.exe。
@@ -77,6 +77,8 @@ ID、行序、原始效应值、P 值、检验判定、标记和其余字段必�
 可在 recipe.json 查看 table_shape 和 import_warnings。脚本校验输入表 SHA-256。
 请勿用 Excel 另存、修改换行符或改写输入表。换数据请在应用中重新导入和导出。
 字体、系统和库版本可能影响外观。PDF 和 SVG 的文件摘要也可能因元数据而异。
+火山图的 volcano_log10 标明显示纵坐标算法。decimal24-v1 对原值取 24 位有效数字的十进制对数。
+旧图包沿用 numpy-v1。新旧算法都直接用原始效应与所选 P 值列判定，不用显示坐标判定。
 
 Extract all files. Review the full plotting table and recipe before sharing.
 Research views and volcano plots include a checked *_plot_data.tsv. Import IDs as text. The derived table
@@ -100,6 +102,10 @@ After installation, regeneration is offline. Look in reproduced/ for new PNG, PD
 Check table_shape and import_warnings in recipe.json. The script checks the exact SHA-256
 of the normalized table. Keep it unchanged, including line endings. Reimport new data in the app.
 Fonts, dependencies and metadata can affect appearance and file hashes.
+
+For volcano plots, volcano_log10 records the display algorithm. decimal24-v1 uses a 24-digit
+decimal logarithm on the parsed value. Older recipes retain numpy-v1. Both use the original
+effect and selected probability column for calls. Display coordinates never set the calls.
 
 The default replay stops on a plot table digest mismatch. If the diagnostic names only
 small display differences, a separate run is possible with

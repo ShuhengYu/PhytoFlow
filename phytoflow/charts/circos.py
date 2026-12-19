@@ -10,6 +10,8 @@ from matplotlib.colors import Normalize
 from matplotlib.patches import PathPatch, Wedge
 from matplotlib.path import Path
 
+from .style import chart_colorbar, get_cmap
+
 from .studio_common import (
     INK,
     MUTED,
@@ -118,7 +120,8 @@ def genome_circos(c, o):
     ax.axis("off")
     radii = {k: 0.84 - 0.18 * i for i, k in enumerate(active)}
     inner = 0.845 - 0.18 * len(active)
-    cmap = plt.get_cmap("RdBu_r" if "heat" in active and norms["heat"].vmin < 0 else "viridis")
+    signed = "heat" in active and norms["heat"].vmin < 0
+    cmap = plt.get_cmap(get_cmap(o, diverging=signed, fallback="RdBu_r" if signed else "viridis"))
     if "heat" in active and norms["heat"].vmin < 0 < norms["heat"].vmax:
         extreme = max(abs(norms["heat"].vmin), norms["heat"].vmax)
         norms["heat"] = Normalize(-extreme, extreme)
@@ -207,10 +210,10 @@ def genome_circos(c, o):
         if any(abs((a - h + 180) % 360 - 180) < 14 for h in placed):
             continue
         placed.append(a)
-        x, y = polar(a, 1.2)
+        x, y = polar(a, 1.23)
         ax.annotate(
             label(txt, 15),
-            polar(a, 0.91),
+            polar(a, 1.01),
             xytext=(x, y),
             ha="left" if x > 0 else "right",
             va="center",
@@ -221,24 +224,22 @@ def genome_circos(c, o):
     for k, i in zip(active, range(2)):
         norm = norms[k]
         y = 0.68 - i * 0.18
-        fig.text(
-            0.765,
-            y + 0.075,
-            f"{i + 1}   {label(o['_mapping'][k], 17)}",
-            weight="bold",
-            fontsize="small",
-            color=INK,
-        )
+        heading = f"{i + 1}   {label(o['_mapping'][k], 17)}"
+        if o["legend_pos"] == "auto" or k != "heat" and o["legend_pos"] != "none":
+            fig.text(0.765, y + 0.075, heading, weight="bold", fontsize="small", color=INK)
         if k == "heat":
             box = fig.add_axes([0.765, y, 0.16, 0.022])
-            cb = fig.colorbar(
+            cb = chart_colorbar(
+                fig, o,
                 ScalarMappable(norm=norm, cmap=cmap),
                 cax=box,
                 orientation="horizontal",
                 ticks=[norm.vmin, norm.vmax],
             )
             cb.ax.tick_params(labelsize="x-small", length=2)
-        else:
+            if o["legend_pos"] != "auto":
+                cb.set_label(heading, fontsize="small")
+        elif o["legend_pos"] != "none":
             fig.text(0.765, y, f"Bars   {norm.vmin:.3g} … {norm.vmax:.3g}", fontsize="small", color=MUTED)
     if small:
         x = 0.765 if active else 0.94

@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import textwrap
 from typing import Dict, List, Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.colors import CSS4_COLORS
 from scipy import stats
 from scipy.spatial.distance import pdist, squareform
 
 from phytoflow.charts.io_parser import numeric_series
 from phytoflow.charts.style import (
+    chart_legend,
+    contrast_ink,
     draw_confidence_ellipse,
+    finish_figure,
     draw_sig_bracket,
     get_palette,
     place_non_overlapping_labels,
@@ -27,6 +32,13 @@ def _as_list(val: object) -> List[str]:
     if isinstance(val, str) and val.strip():
         return [v.strip() for v in val.split(",") if v.strip()]
     return []
+
+
+def _levels(values, limit):
+    levels = list(dict.fromkeys(values))
+    if len(levels) > limit:
+        raise ValueError(f"Found {len(levels)} categories. Please select at most {limit} / 请先明确选取不超过 {limit} 组。")
+    return levels
 
 
 def _pair_pvalue(a: np.ndarray, b: np.ndarray, test: str) -> float:
@@ -49,7 +61,6 @@ def render_grouped_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
     err_type = str(opts.get("err_type", "sd"))
     show_points = bool(opts.get("show_points", True))
     show_sig = bool(opts.get("show_sig", True))
-    palette_name = str(opts.get("palette", "nature"))
 
     work = pd.DataFrame({"x": df[x_col].astype(str), "y": numeric_series(df, y_col)})
     work["g"] = df[g_col].astype(str) if (g_col and g_col in df.columns) else "All"
@@ -57,10 +68,10 @@ def render_grouped_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
     if work.empty:
         raise ValueError("No valid numeric values found for Y column.")
 
-    cats = list(dict.fromkeys(work["x"].tolist()))[:25]
-    grps = list(dict.fromkeys(work["g"].tolist()))[:10]
+    cats = _levels(work["x"], 25)
+    grps = _levels(work["g"], 10)
     work = work[work["x"].isin(cats) & work["g"].isin(grps)]
-    colors = get_palette(palette_name, len(grps) if len(grps) > 1 else len(cats))
+    colors = get_palette(opts, len(grps) if len(grps) > 1 else len(cats))
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.6)), float(opts.get("height", 4.8))))
     n_g = len(grps)
@@ -111,8 +122,11 @@ def render_grouped_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         )
 
     # Significance brackets: compare first vs last group within each category (or consecutive categories if 1 group)
-    y_max = float(np.max(bar_tops)) if bar_tops.size else 1.0
-    step_h = max(y_max * 0.045, 0.05)
+    # Leave space above the zero baseline even if every mean is negative.
+    # An unobserved group is a gap and must contribute neither a bar nor a test.
+    y_max = max(0.0, float(np.nanmax(bar_tops)))
+    span = y_max - min(0.0, float(work["y"].min()))
+    step_h = max(span * 0.045, 0.05)
     if show_sig and n_g >= 2:
         for ci, cat in enumerate(cats):
             a = work[(work["x"] == cat) & (work["g"] == grps[0])]["y"].to_numpy(dtype=float)
@@ -121,7 +135,7 @@ def render_grouped_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
             if np.isfinite(p):
                 x1 = x_base[ci] + (0 - (n_g - 1) / 2.0) * width
                 x2 = x_base[ci] + ((n_g - 1) - (n_g - 1) / 2.0) * width
-                draw_sig_bracket(ax, x1, x2, float(np.max(bar_tops[ci])) + step_h * 0.5, step_h * 0.55, pval_to_stars(p))
+                draw_sig_bracket(ax, x1, x2, float(np.nanmax(bar_tops[ci])) + step_h * 0.5, step_h * 0.55, pval_to_stars(p))
         ax.set_ylim(top=y_max + step_h * 3.2)
     elif show_sig and n_g == 1 and 2 <= len(cats) <= 6:
         cur_y = y_max + step_h * 0.5
@@ -135,14 +149,14 @@ def render_grouped_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         ax.set_ylim(top=cur_y + step_h)
 
     ax.set_xticks(x_base)
-    ax.set_xticklabels(cats, rotation=22 if len(cats) > 5 else 0, ha="right" if len(cats) > 5 else "center")
+    ax.set_xticklabels(cats)
     ax.set_xlabel(str(opts.get("xlabel") or x_col))
     ax.set_ylabel(str(opts.get("ylabel") or y_col))
     ax.set_title(str(opts.get("title") or f"{y_col} by {x_col}"), pad=12)
     if n_g > 1:
-        ax.legend(title=g_col, loc="upper left", bbox_to_anchor=(1.01, 1.0))
+        chart_legend(ax, opts, title=g_col, side="right")
     style_axes(ax, "y")
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_rows": len(work), "n_categories": len(cats), "n_groups": n_g}
 
 
@@ -159,7 +173,7 @@ def render_stacked_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         raise ValueError("100% normalized stacked bar requires non-negative values.")
     piv = work.pivot_table(index="x", columns="s", values="y", aggfunc="sum", fill_value=0.0)
     # Preserve input order of categories; collapse subgroups beyond 12 into 'Other' BEFORE 100% normalization!
-    x_order = [c for c in dict.fromkeys(work["x"].tolist()) if c in piv.index][:25]
+    x_order = _levels((c for c in work["x"] if c in piv.index), 25)
     all_subs = [c for c in dict.fromkeys(work["s"].tolist()) if c in piv.columns]
     piv = piv.loc[x_order, all_subs]
     if len(all_subs) > 12:
@@ -176,7 +190,7 @@ def render_stacked_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         row_sums = piv.sum(axis=1).replace(0, np.nan)
         piv = piv.div(row_sums, axis=0).fillna(0.0) * 100.0
 
-    colors = get_palette(str(opts.get("palette", "nature")), len(s_order))
+    colors = get_palette(opts, len(s_order))
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.6)), float(opts.get("height", 4.8))))
     pos = np.arange(len(x_order), dtype=float)
     bottom = np.zeros(len(x_order), dtype=float)
@@ -193,7 +207,7 @@ def render_stacked_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
                 if v >= thresh:
                     txt = f"{v:.0f}%" if normalize else (f"{int(round(v))}" if abs(v - round(v)) < 1e-3 else f"{v:.1f}")
                     cx, cy = (bottom[i] + v / 2.0, pos[i]) if horizontal else (pos[i], bottom[i] + v / 2.0)
-                    ax.text(cx, cy, txt, ha="center", va="center", fontsize=7.6, fontweight="bold", color="white")
+                    ax.text(cx, cy, txt, ha="center", va="center", fontsize=7.6, fontweight="bold", color=contrast_ink(colors[si]))
         bottom += vals
 
     if horizontal:
@@ -205,15 +219,40 @@ def render_stacked_bar(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         style_axes(ax, "x")
     else:
         ax.set_xticks(pos)
-        ax.set_xticklabels(x_order, rotation=22 if len(x_order) > 4 else 0, ha="right" if len(x_order) > 4 else "center")
+        ax.set_xticklabels(x_order)
         ax.set_xlabel(str(opts.get("xlabel") or x_col))
         ax.set_ylabel(str(opts.get("ylabel") or ("Percentage (%)" if normalize else y_col)))
         style_axes(ax, "y")
 
     ax.set_title(str(opts.get("title") or f"{s_col} Composition Across {x_col}"), pad=12)
-    ax.legend(title=s_col, loc="upper left", bbox_to_anchor=(1.01, 1.0))
-    fig.tight_layout()
+    chart_legend(ax, opts, title=s_col, side="right")
+    finish_figure(fig, opts)
     return fig, {"n_categories": len(x_order), "n_subgroups": len(s_order)}
+
+
+def _category_colors(opts, labels):
+    """Preserve WGCNA color names when explicitly requested. Never guess missing colors."""
+    if opts.get("custom_colors") or not opts.get("module_colors", False):
+        return get_palette(opts, len(labels))
+    colors = []
+    for label in labels:
+        name = str(label).strip().lower()
+        if name.startswith("me") and name[2:] in CSS4_COLORS:
+            name = name[2:]
+        if name in ("grey60", "gray60"):
+            color = "#999999"
+        elif name in CSS4_COLORS:
+            color = CSS4_COLORS[name]
+        else:
+            raise ValueError(f"Unknown module color {str(label)[:48]!r}. Turn off module colors / 无法识别色名，请关闭模块色名配色。")
+        if color in colors:
+            raise ValueError("Duplicate module colors / 同色模块请使用常规配色。")
+        colors.append(color)
+    return colors
+
+
+def _part_label(v):
+    return f"{int(v):,}" if float(v).is_integer() else f"{v:,.5g}"
 
 
 def render_pie_donut(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
@@ -222,17 +261,26 @@ def render_pie_donut(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     show_count = bool(opts.get("show_count", True))
 
     work = pd.DataFrame({"l": df[l_col].astype(str), "v": numeric_series(df, v_col)}).dropna(subset=["v"])
+    if (work["v"] < 0).any():
+        raise ValueError("Pie charts require nonnegative parts / 饼图不能包含负数。")
     work = work[work["v"] > 0].groupby("l", as_index=False, sort=False)["v"].sum()
     if work.empty:
         raise ValueError("Pie/Donut chart requires positive numeric values.")
     if len(work) > 10:
-        work = work.sort_values("v", ascending=False)
+        if opts.get("module_colors"):
+            raise ValueError("Select at most 10 modules for named colors / 模块色名模式下请选择至多 10 个模块。")
+        work = work.sort_values("v", ascending=False, kind="stable")
         top = work.head(9)
         other_sum = float(work.iloc[9:]["v"].sum())
-        work = pd.concat([top, pd.DataFrame([{"l": "Other", "v": other_sum}])], ignore_index=True)
+        remainder = "Other"
+        while remainder in set(top["l"]):
+            remainder += " (pooled)"
+        work = pd.concat([top, pd.DataFrame([{"l": remainder, "v": other_sum}])], ignore_index=True)
 
-    colors = get_palette(str(opts.get("palette", "nature")), len(work))
+    colors = _category_colors(opts, work["l"])
     total = float(work["v"].sum())
+    if not np.isfinite(total):
+        raise ValueError("Pie total is not finite / 合计超出数值范围。")
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 6.8)), float(opts.get("height", 5.0))))
     wedges, _, autotexts = ax.pie(
         work["v"].to_numpy(dtype=float),
@@ -243,19 +291,21 @@ def render_pie_donut(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
         wedgeprops=dict(width=0.44 if donut else 1.0, edgecolor="white", linewidth=1.8),
         textprops=dict(color="white", fontweight="bold", fontsize=8.5),
     )
+    for txt, col in zip(autotexts, colors):
+        txt.set_color(contrast_ink(col))
     if donut:
-        tot_str = f"{int(round(total)):,}" if abs(total - round(total)) < 1e-3 else f"{total:.1f}"
+        tot_str = _part_label(total)
         ax.text(0, 0.04, tot_str, ha="center", va="center", fontsize=15, fontweight="bold", color="#0F172A")
         ax.text(0, -0.14, "Total", ha="center", va="center", fontsize=9, color="#64748B")
 
     leg_labels = []
     for lbl, val in zip(work["l"], work["v"]):
         pct = 100.0 * val / total
-        vtxt = f"{int(round(val)):,}" if abs(val - round(val)) < 1e-3 else f"{val:.1f}"
+        vtxt = _part_label(val)
         leg_labels.append(f"{lbl} ({vtxt}, {pct:.1f}%)" if show_count else f"{lbl} ({pct:.1f}%)")
-    ax.legend(wedges, leg_labels, title=l_col, loc="center left", bbox_to_anchor=(1.0, 0.5))
+    chart_legend(ax, opts, wedges, leg_labels, title=l_col, side="right")
     ax.set_title(str(opts.get("title") or f"{l_col} Distribution"), pad=10)
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"total": total, "n_slices": len(work)}
 
 
@@ -267,26 +317,46 @@ def render_radar_chart(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
     if len(series_cols) < 1:
         raise ValueError("Radar chart requires at least 1 numeric series column.")
 
-    labels = df[axis_col].astype(str).tolist()[:14]
+    labels = df[axis_col].astype(str).tolist()
+    if len(labels) > 14 or len(set(labels)) != len(labels):
+        raise ValueError("Radar axes must be unique. Please select at most 14 rows / 请选择至多 14 个不重名的维度。")
     if len(labels) < 3:
         raise ValueError("Radar chart requires at least 3 axes/rows.")
-    mat = pd.DataFrame({c: numeric_series(df.iloc[: len(labels)], c).fillna(0.0) for c in series_cols})
+    mat = pd.DataFrame({c: numeric_series(df, c) for c in series_cols})
+    if not np.isfinite(mat.to_numpy(dtype=float)).all():
+        raise ValueError("Radar chart has missing or invalid measurements / 请先处理缺失值，缺失不会按零计。")
     if bool(opts.get("normalize_max", False)):
+        if (mat < 0).any().any():
+            raise ValueError("Maximum scaling requires nonnegative values / 按最大值归一化时请使用非负值。")
         row_max = mat.max(axis=1).replace(0, 1.0)
         mat = mat.div(row_max, axis=0)
 
     n_vars = len(labels)
     angles = np.linspace(0, 2 * np.pi, n_vars, endpoint=False).tolist()
     angles += angles[:1]
-    colors = get_palette(str(opts.get("palette", "nature")), len(series_cols))
+    colors = get_palette(opts, len(series_cols))
     alpha = float(opts.get("fill_alpha", 0.22))
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 6.6)), float(opts.get("height", 5.6))), subplot_kw=dict(polar=True))
     ax.set_theta_offset(np.pi / 2)
     ax.set_theta_direction(-1)
     ax.set_xticks(angles[:-1])
-    ax.set_xticklabels(labels, fontsize=8.8, fontweight="bold")
-    ax.tick_params(axis="x", pad=10)
+    # Polar tick labels are centred on their anchors, placing half of a
+    # long lateral name inside the polygon. Anchor at the outer text edge.
+    ax.set_xticklabels([])
+    max_lines = 1
+    for theta, name in zip(angles, labels):
+        dx, dy = np.sin(theta), np.cos(theta)
+        lines = textwrap.wrap(name, width=21, break_on_hyphens=False) or [name]
+        max_lines = max(max_lines, len(lines))
+        ax.annotate("\n".join(lines), xy=(.5 + .5 * dx, .5 + .5 * dy), xycoords="axes fraction",
+                    xytext=(8 * dx, 8 * dy), textcoords="offset points",
+                    ha="center" if abs(dx) < .15 else ("left" if dx > 0 else "right"),
+                    va="bottom" if dy > .7 else ("top" if dy < -.7 else "center"),
+                    fontsize=.88 * plt.rcParams["font.size"], weight="bold",
+                    color=plt.rcParams["axes.labelcolor"], annotation_clip=False)
+    ax.tick_params(axis="y", labelsize="x-small", colors="#526579")
+    ax.set_rlabel_position(180 / n_vars)
     ax.spines["polar"].set_color("#CBD5E1")
     ax.grid(color="#CBD5E1", linestyle="--", linewidth=0.7)
 
@@ -296,9 +366,11 @@ def render_radar_chart(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         ax.plot(angles, vals, color=colors[si], lw=2.0, marker="o", ms=4.5, label=col)
         ax.fill(angles, vals, color=colors[si], alpha=alpha)
 
-    ax.legend(loc="upper left", bbox_to_anchor=(1.12, 1.05))
-    ax.set_title(str(opts.get("title") or f"Multi-Trait Comparison ({axis_col})"), pad=28)
-    fig.tight_layout()
+    ax.set_ylim(top=ax.get_ylim()[1] + np.ptp(ax.get_ylim()) * .05)
+    chart_legend(ax, opts, side="right")
+    ax.set_title(str(opts.get("title") or f"Multi-Trait Comparison ({axis_col})"),
+                 pad=19 + 1.2 * max_lines * plt.rcParams["font.size"])
+    finish_figure(fig, opts)
     return fig, {"n_axes": n_vars, "n_series": len(series_cols)}
 
 
@@ -316,7 +388,7 @@ def render_hist_kde(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str
         raise ValueError("No valid numeric observations for histogram.")
 
     grps = list(dict.fromkeys(work["g"].tolist()))
-    colors = get_palette(str(opts.get("palette", "nature")), len(grps))
+    colors = get_palette(opts, len(grps))
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.2)), float(opts.get("height", 4.6))))
     lo, hi = float(work["v"].min()), float(work["v"].max())
     xs = np.linspace(lo, hi, 260) if hi > lo else np.array([lo])
@@ -338,9 +410,9 @@ def render_hist_kde(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str
     ax.set_ylabel(str(opts.get("ylabel") or ("Density" if show_kde else "Frequency")))
     ax.set_title(str(opts.get("title") or f"Distribution of {v_col}"), pad=12)
     if len(grps) > 1 or show_median:
-        ax.legend(loc="upper right")
+        chart_legend(ax, opts, loc="upper right")
     style_axes(ax, "y")
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_values": len(work), "n_groups": len(grps)}
 
 
@@ -348,7 +420,7 @@ def _prep_grouped_numeric(df: pd.DataFrame, x_col: str, y_col: str) -> Tuple[Lis
     work = pd.DataFrame({"x": df[x_col].astype(str), "y": numeric_series(df, y_col)}).dropna(subset=["y"])
     if work.empty:
         raise ValueError("No valid numeric observations found.")
-    grps = list(dict.fromkeys(work["x"].tolist()))[:14]
+    grps = _levels(work["x"], 14)
     arrays = [work[work["x"] == g]["y"].to_numpy(dtype=float) for g in grps]
     return grps, arrays
 
@@ -356,7 +428,7 @@ def _prep_grouped_numeric(df: pd.DataFrame, x_col: str, y_col: str) -> Tuple[Lis
 def render_box_jitter(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
     x_col, y_col = str(mapping["x"]), str(mapping["y"])
     grps, arrays = _prep_grouped_numeric(df, x_col, y_col)
-    colors = get_palette(str(opts.get("palette", "nature")), len(grps))
+    colors = get_palette(opts, len(grps))
     stat_test = str(opts.get("stat_test", "mannwhitney"))
     show_points = bool(opts.get("show_points", True))
 
@@ -397,19 +469,19 @@ def render_box_jitter(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
         ax.set_ylim(top=cur_y + y_span * 0.06)
 
     ax.set_xticks(pos)
-    ax.set_xticklabels(grps, rotation=18 if len(grps) > 5 else 0, ha="right" if len(grps) > 5 else "center")
+    ax.set_xticklabels(grps)
     ax.set_xlabel(str(opts.get("xlabel") or x_col))
     ax.set_ylabel(str(opts.get("ylabel") or y_col))
     ax.set_title(str(opts.get("title") or f"{y_col} Across {x_col}"), pad=12)
     style_axes(ax, "y")
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_groups": len(grps), "n_obs": int(len(y_all))}
 
 
 def render_violin_box(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
     x_col, y_col = str(mapping["x"]), str(mapping["y"])
     grps, arrays = _prep_grouped_numeric(df, x_col, y_col)
-    colors = get_palette(str(opts.get("palette", "nature")), len(grps))
+    colors = _category_colors(opts, grps)
     stat_test = str(opts.get("stat_test", "mannwhitney"))
     show_box = bool(opts.get("show_inner_box", True))
 
@@ -442,19 +514,19 @@ def render_violin_box(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
         ax.set_ylim(top=cur_y + y_span * 0.06)
 
     ax.set_xticks(pos)
-    ax.set_xticklabels(grps, rotation=18 if len(grps) > 5 else 0, ha="right" if len(grps) > 5 else "center")
+    ax.set_xticklabels(grps)
     ax.set_xlabel(str(opts.get("xlabel") or x_col))
     ax.set_ylabel(str(opts.get("ylabel") or y_col))
     ax.set_title(str(opts.get("title") or f"{y_col} Density by {x_col}"), pad=12)
     style_axes(ax, "y")
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_groups": len(grps), "n_obs": int(len(y_all))}
 
 
 def render_raincloud(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
     x_col, y_col = str(mapping["x"]), str(mapping["y"])
     grps, arrays = _prep_grouped_numeric(df, x_col, y_col)
-    colors = get_palette(str(opts.get("palette", "nature")), len(grps))
+    colors = get_palette(opts, len(grps))
     horiz = str(opts.get("orientation", "horizontal")) == "horizontal"
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.6)), float(opts.get("height", 5.0))))
@@ -497,12 +569,12 @@ def render_raincloud(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
         style_axes(ax, "x")
     else:
         ax.set_xticks(ticks)
-        ax.set_xticklabels(grps, rotation=16 if len(grps) > 5 else 0)
+        ax.set_xticklabels(grps)
         ax.set_xlabel(str(opts.get("xlabel") or x_col))
         ax.set_ylabel(str(opts.get("ylabel") or y_col))
         style_axes(ax, "y")
     ax.set_title(str(opts.get("title") or f"Raincloud Distribution of {y_col}"), pad=12)
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_groups": len(grps)}
 
 
@@ -519,7 +591,7 @@ def render_scatter_reg(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         raise ValueError("Scatter plot requires at least 2 valid numeric (X, Y) pairs.")
 
     grps = list(dict.fromkeys(work["g"].tolist()))
-    colors = get_palette(str(opts.get("palette", "nature")), len(grps))
+    colors = get_palette(opts, len(grps))
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.0)), float(opts.get("height", 5.0))))
 
     for gi, grp in enumerate(grps):
@@ -571,17 +643,16 @@ def render_scatter_reg(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[
         bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#CBD5E1", alpha=0.92),
     )
 
-    if l_col and len(work) <= 25:
-        pts = [(float(r.x), float(r.y), str(r.lbl), "#0F172A") for r in work.itertuples() if r.lbl]
-        place_non_overlapping_labels(ax, pts, max_labels=14)
-
     ax.set_xlabel(str(opts.get("xlabel") or x_col))
     ax.set_ylabel(str(opts.get("ylabel") or y_col))
     ax.set_title(str(opts.get("title") or f"{y_col} vs. {x_col}"), pad=12)
     if len(grps) > 1:
-        ax.legend(title=g_col, loc="lower right")
+        chart_legend(ax, opts, title=g_col, loc="lower right")
     style_axes(ax, "both")
-    fig.tight_layout()
+    finish_figure(fig, opts)
+    if l_col and len(work) <= 25:
+        pts = [(float(r.x), float(r.y), str(r.lbl), "#0F172A") for r in work.itertuples() if r.lbl]
+        place_non_overlapping_labels(ax, pts, max_labels=14)
     return fig, {
         "n": len(work),
         "pearson_r": round(float(r_val), 5) if np.isfinite(r_val) else None,
@@ -597,51 +668,59 @@ def render_line_area(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     g_col = str(mapping.get("group") or "")
     area_fill = bool(opts.get("area_fill", True))
     markers = bool(opts.get("markers", True))
+    step = bool(opts.get("step", False))
+    n50 = bool(opts.get("n50", False))
 
-    x_raw = df[x_col]
+    x_raw = df[x_col].astype("string").str.strip()
+    x_raw = x_raw.mask(x_raw == "")
     x_num = pd.to_numeric(x_raw, errors="coerce")
-    is_num_x = float(x_num.notna().mean()) >= 0.85
-
-    work = pd.DataFrame({"x": x_num if is_num_x else x_raw.astype(str), "y": numeric_series(df, y_col)})
+    is_num_x = bool(x_num.notna().any() and (x_raw.isna() | x_num.notna()).all())
+    work = pd.DataFrame({"x": x_num if is_num_x else x_raw, "y": numeric_series(df, y_col)})
     work["g"] = df[g_col].astype(str) if (g_col and g_col in df.columns) else y_col
     work = work.dropna(subset=["x", "y"])
     if work.empty:
         raise ValueError("No valid rows for line/area plot.")
+    if is_num_x and not np.isfinite(work["x"].to_numpy(dtype=float)).all():
+        raise ValueError("Non-finite time points / 横坐标必须为有限数值。")
 
-    grps = list(dict.fromkeys(work["g"].tolist()))[:10]
-    x_order = sorted(work["x"].unique().tolist()) if is_num_x else list(dict.fromkeys(work["x"].tolist()))
-    colors = get_palette(str(opts.get("palette", "nature")), len(grps))
-
-    fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.4)), float(opts.get("height", 4.6))))
+    grps = _levels(work["g"], 10)
+    x_order = sorted(work["x"].unique().tolist()) if is_num_x else _levels(work["x"], 60)
+    if n50 and not (is_num_x and x_order[0] <= 50 <= x_order[-1]):
+        raise ValueError("N50 requires a numeric X range covering 50 / N50 需要覆盖 50 的数值横轴。")
+    if not is_num_x:
+        work["x"] = work["x"].map({value: i for i, value in enumerate(x_order)})
+    colors = get_palette(opts, len(grps))
+    # One reduction over the observed cells. A scan per x was quadratic for dense real data.
+    reduced = work.groupby(["g", "x"], sort=False)["y"].agg(["mean", "sem", "count"])
+    fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.6)), float(opts.get("height", 4.6))))
     for gi, grp in enumerate(grps):
-        sub = work[work["g"] == grp]
-        xs_plot, ys_mean, ys_err = [], [], []
-        for xi, xv in enumerate(x_order):
-            vals = sub[sub["x"] == xv]["y"].to_numpy(dtype=float)
-            if len(vals) == 0:
-                continue
-            xs_plot.append(float(xv) if is_num_x else float(xi))
-            ys_mean.append(float(np.mean(vals)))
-            ys_err.append(float(np.std(vals, ddof=1) / np.sqrt(len(vals))) if len(vals) > 1 else 0.0)
-        xs_arr, ym_arr, ye_arr = np.array(xs_plot), np.array(ys_mean), np.array(ys_err)
-        ax.plot(xs_arr, ym_arr, color=colors[gi], lw=2.1, marker="o" if markers else None, ms=5.0, label=grp)
+        summary = reduced.loc[grp].sort_index()
+        xs_arr = summary.index.to_numpy(dtype=float)
+        ym_arr = summary["mean"].to_numpy(dtype=float)
+        ye_arr = summary["sem"].fillna(0).to_numpy(dtype=float)
+        ax.plot(xs_arr, ym_arr, color=colors[gi], lw=2.1, marker="o" if markers else None, ms=5.0, label=grp,
+                drawstyle="steps-post" if step else "default")
         if area_fill:
+            fill_step = "post" if step else None
             if np.any(ye_arr > 0):
-                ax.fill_between(xs_arr, ym_arr - ye_arr, ym_arr + ye_arr, color=colors[gi], alpha=0.18)
+                ax.fill_between(xs_arr, ym_arr - ye_arr, ym_arr + ye_arr, color=colors[gi], alpha=0.18, step=fill_step)
             else:
-                ax.fill_between(xs_arr, 0, ym_arr, color=colors[gi], alpha=0.14)
+                ax.fill_between(xs_arr, 0, ym_arr, color=colors[gi], alpha=0.14, step=fill_step)
 
+    if n50:
+        ax.axvline(50, color="#617483", lw=1.1, ls="--", zorder=1, label="N50")
     if not is_num_x:
         ax.set_xticks(np.arange(len(x_order)))
-        ax.set_xticklabels(x_order, rotation=20 if len(x_order) > 6 else 0)
+        ax.set_xticklabels(x_order)
     ax.set_xlabel(str(opts.get("xlabel") or x_col))
     ax.set_ylabel(str(opts.get("ylabel") or y_col))
     ax.set_title(str(opts.get("title") or f"{y_col} Trend Across {x_col}"), pad=12)
-    if len(grps) > 1:
-        ax.legend(title=g_col, loc="upper left", bbox_to_anchor=(1.01, 1.0))
+    if len(grps) > 1 or n50:
+        chart_legend(ax, opts, title=g_col, side="right")
     style_axes(ax, "both")
-    fig.tight_layout()
-    return fig, {"n_series": len(grps), "n_points": len(x_order)}
+    finish_figure(fig, opts)
+    return fig, {"n_series": len(grps), "n_points": len(reduced), "n_x": len(x_order),
+                 "n_rows": len(work), "n_omitted": len(df)-len(work)}
 
 
 def _extract_ordination_matrix(
@@ -666,7 +745,11 @@ def _extract_ordination_matrix(
         raise ValueError("Ordination requires at least 3 complete numeric samples (rows without missing values).")
     sub_df = df.loc[valid_mask]
     X = num_df.loc[valid_mask].to_numpy(dtype=float)
+    if not np.isfinite(X).all():
+        raise ValueError("Ordination requires finite features / 特征值必须是有限数。")
     samples = sub_df[s_col].astype(str).tolist()
+    if len(set(samples)) != len(samples) or any(not s.strip() for s in samples):
+        raise ValueError("Each sample needs a unique ID / 请核对样本标识是否缺失或重复。")
     groups = sub_df[g_col].astype(str).tolist() if (g_col and g_col in sub_df.columns) else ["All"] * len(samples)
     return samples, groups, X, n_input
 
@@ -685,7 +768,7 @@ def render_pca_score(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
 
     # Render ALL groups so plotted point count ALWAYS equals fitted sample count
     grps = list(dict.fromkeys(groups))
-    colors = get_palette(str(opts.get("palette", "nature")), len(grps))
+    colors = get_palette(opts, len(grps))
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.0)), float(opts.get("height", 5.2))))
     ax.axhline(0, color="#CBD5E1", ls="--", lw=0.9)
     ax.axvline(0, color="#CBD5E1", ls="--", lw=0.9)
@@ -703,16 +786,17 @@ def render_pca_score(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
         for s_name, x1, y1 in zip([samples[i] for i in np.where(mask)[0]], px, py):
             label_pts.append((float(x1), float(y1), s_name, colors[gi]))
 
-    if bool(opts.get("show_labels", True)) and len(samples) <= 36:
-        place_non_overlapping_labels(ax, label_pts, fontsize=7.6, max_labels=24)
+    ax.margins(x=.15, y=.14)
 
     ax.set_xlabel(str(opts.get("xlabel") or f"PC1 ({pc1_v:.1f}%)"))
     ax.set_ylabel(str(opts.get("ylabel") or f"PC2 ({pc2_v:.1f}%)"))
     ax.set_title(str(opts.get("title") or "Principal Component Analysis (PCA)"), pad=12)
     if len(grps) > 1:
-        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=7.8 if len(grps) > 10 else 8.5)
+        chart_legend(ax, opts, side="right", fontsize=7.8 if len(grps) > 10 else 8.5)
     style_axes(ax, "both")
-    fig.tight_layout()
+    finish_figure(fig, opts)
+    if bool(opts.get("show_labels", True)) and len(samples) <= 36:
+        place_non_overlapping_labels(ax, label_pts, fontsize=7.6, max_labels=36)
     return fig, {
         "n_input": n_input,
         "n_samples": len(samples),
@@ -753,11 +837,13 @@ def render_pcoa_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     pos_sum = float(np.sum(pos_vals))
     neg_eig_fraction = round(neg_sum / max(1e-12, pos_sum + neg_sum), 4)
     tot = max(1e-12, pos_sum)
-    coords = eigvecs[:, :2] * np.sqrt(np.maximum(eigvals[:2], 1e-12))
+    if not pos_sum:
+        raise ValueError("All pairwise distances are zero / 样本间距离全为零。")
+    coords = eigvecs[:, :2] * np.sqrt(pos_vals[:2])
     v1, v2 = float(pos_vals[0] / tot * 100.0), float(pos_vals[1] / tot * 100.0)
 
     grps = list(dict.fromkeys(groups))
-    colors = get_palette(str(opts.get("palette", "nature")), len(grps))
+    colors = get_palette(opts, len(grps))
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.0)), float(opts.get("height", 5.2))))
     ax.axhline(0, color="#CBD5E1", ls="--", lw=0.9)
     ax.axvline(0, color="#CBD5E1", ls="--", lw=0.9)
@@ -774,16 +860,17 @@ def render_pcoa_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
         for s_name, x1, y1 in zip([samples[i] for i in np.where(mask)[0]], px, py):
             label_pts.append((float(x1), float(y1), s_name, colors[gi]))
 
-    if bool(opts.get("show_labels", True)) and len(samples) <= 36:
-        place_non_overlapping_labels(ax, label_pts, fontsize=7.6, max_labels=24)
+    ax.margins(x=.15, y=.14)
 
     ax.set_xlabel(str(opts.get("xlabel") or f"PCoA1 ({v1:.1f}%)"))
     ax.set_ylabel(str(opts.get("ylabel") or f"PCoA2 ({v2:.1f}%)"))
     ax.set_title(str(opts.get("title") or f"PCoA Ordination ({metric})"), pad=12)
     if len(grps) > 1:
-        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=7.8 if len(grps) > 10 else 8.5)
+        chart_legend(ax, opts, side="right", fontsize=7.8 if len(grps) > 10 else 8.5)
     style_axes(ax, "both")
-    fig.tight_layout()
+    finish_figure(fig, opts)
+    if bool(opts.get("show_labels", True)) and len(samples) <= 36:
+        place_non_overlapping_labels(ax, label_pts, fontsize=7.6, max_labels=36)
     return fig, {
         "n_input": n_input,
         "n_samples": len(samples),

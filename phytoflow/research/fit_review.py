@@ -192,7 +192,7 @@ def result(root, meta, origin, verify=True):
 def inputs(archive, folder, hashes=None):
     """Validate plain input tables and rebuild ancillary files with this installation."""
     info = json_object(archive.read("manifest.json", node.MIB))
-    check(info.get("version") in ("0.7.0a3", __version__) and isinstance(info.get("settings"), dict)
+    check(info.get("version") in ("0.7.0a3", "0.7.0a4", __version__) and isinstance(info.get("settings"), dict)
           and info.get("engine") in ("wsl", "native", "ssh") and type(info.get("synthetic")) is bool, BAD)
     checks = info.get("sha256")
     check(isinstance(checks, dict) and set(checks) == set(wgcna.INPUTS) - {"README.txt", "manifest.json"}
@@ -210,7 +210,7 @@ def inputs(archive, folder, hashes=None):
     for k in ("settings", "samples", "genes", "traits", "groups"):
         check(meta[k] == info.get(k), BAD)
     prior = info.get("source_version", info["version"])
-    check(prior in ("0.7.0a3", __version__), BAD)
+    check(prior in ("0.7.0a3", "0.7.0a4", __version__), BAD)
     for name, content in raw.items():
         if name == "fit.R" and prior == "0.7.0a3" and digest(content.replace(b"\r\n", b"\n")) == SCRIPT_A3:
             continue

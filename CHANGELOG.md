@@ -2,6 +2,14 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v0.8.0] · Publication styling, vector family reports & WGCNA network handoff · 2026-12-19
+
+- **BioChart publication style studio**: add five journal-oriented presets (`default`, `molecular_plant`, `plant_physiology`, `nar`, `nature_minimal`), legend position & column-count controls, automatic/manual x-axis label rotation, custom HEX color strips, one-click style reset, and full offline ZIP replay round-trip support across all 31 chart templates.
+- **Pure-vector gene-family reports**: upgrade gene-family report figures (four-in-one tree/domain/motif/exon-intron structure, chromosome map, 5-category promoter *cis*-element heatmap, integer-tick *Ka*/*Ks* selection plot, and linked expression heatmap) to 300 dpi PNG + pure-vector SVG + PDF with zero embedded rasters.
+- **WGCNA → BioChart co-expression network handoff**: add explicit **Visible subgraph → Studio** and configurable **Top N TOM edges → Studio** (30–200 edges) transfers in Research, plus a direct **Plot module co-expression network** shortcut in `FitExplorer` with undirected semantics locked for WGCNA sources and full non-causal provenance notes.
+- **Assembly & Evolution native exports**: add opt-in right-extended step curve (`step`) and `N50` vertical reference guide options to `line_area` for assembly continuity handoffs (preserving backwards-compatible defaults), and label CAFE5 branch gain/loss annotations explicitly in Evolution Atlas exports.
+- **Integrity & regression hardening**: add comprehensive unit and offline replay regression suites covering BioChart styling, WGCNA network handoff consistency, local expression/paired-profile/resource integrity, and gene-family vector export verification.
+
 ## [v0.7.0a4] · From data to research reports · 2026-12-15
 
 - Group tools by question, suggest local file routes, search analysis and chart names, and compare local and SSH capacity.

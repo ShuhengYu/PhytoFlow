@@ -115,12 +115,14 @@ def network(inp, report):
     report.write("nodes.csv", keys, rows, ",")
     report.write("edges.csv", ["Source", "Target", "Weight", "Type"], edges, ",")
     hubs = sum(r[7] for r in rows)
+    # The visible graph and weight ranking are independent projections of
+    # the same filtered export. Neither truncates the Gephi tables or degrees.
     shortlist = rows[:44]
     ids = {r[0] for r in shortlist}
     links = sorted((e for e in edges if e[0] in ids and e[1] in ids), key=lambda e: -e[2])[:180]
     return result({"nodes": len(rows), "edges": len(edges), "candidates": hubs, "isolates": len(rows) - len(degree)},
                   keys, rows, {"nodes": shortlist, "edges": links, "sizes": sizes,
-                               "strongest": sorted(edges, key=lambda e: -e[2])[:60],
+                               "strongest": sorted(edges, key=lambda e: -e[2])[:200],
                                "exploratory": not sizes or sum(sizes) < 15 or min(sizes) < 8},
                   "WGCNA node and edge tables.  Candidate requires both |GS| and |MM| strictly above threshold, "
                   "excluding grey/unassigned. Degree includes all retained positive undirected edges. Isolates kept. "

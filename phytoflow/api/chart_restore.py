@@ -13,8 +13,9 @@ from starlette.concurrency import run_in_threadpool
 
 from phytoflow.api.evidence import binary_input, user_errors
 from phytoflow.charts.io_parser import MAX_CELLS, MAX_COLS, MAX_ROWS, ParsedTable
+from phytoflow.charts.renderers_omics import volcano_log_method
 from phytoflow.charts.specs import CHART_SPEC_MAP
-from phytoflow.charts.style import JOURNAL_PALETTES
+from phytoflow.charts.style import JOURNAL_PALETTES, STYLE_DEFAULTS, style_options
 from phytoflow.core.archive_data import DataArchive, json_object
 from phytoflow.evidence.inputs import safe_name
 
@@ -94,10 +95,11 @@ def _options(spec, raw):
         "font_size": (7, 18, 10),
     }
     choices = {o.key: o for o in spec.options}
-    base = {"palette", "title", "xlabel", "ylabel"}
+    base = {"palette", "title", "xlabel", "ylabel", *STYLE_DEFAULTS}
     unknown = set(raw) - set(ranges) - set(choices) - base - {"order", "focus", "_job_chrom_lengths"}
     if unknown:
         raise ValueError("参数版本不兼容 / Unsupported options: " + ", ".join(sorted(unknown))[:140])
+    result.update(style_options(raw))
     for key, (lo, hi, default) in ranges.items():
         v = raw.get(key, default)
         if type(v) not in (int, float) or not lo <= v <= hi or (key == "dpi" and int(v) != v):
@@ -166,6 +168,12 @@ def restore_chart(raw, manager):
     if not isinstance(meta, dict) or len(meta) > 256:
         raise ValueError("Invalid source details.")
     restored = {"restored_version": version, "restored_input": recipe["input_sha256"]}
+    if chart == "interaction_network" and meta.get("wgcna") is True:
+        if opts["directed"]:
+            raise ValueError("WGCNA co-expression edges must be undirected.")
+        restored["wgcna"] = True
+    if chart == "volcano_plot":
+        restored["volcano_log10"] = volcano_log_method(recipe)
     for field in ("rank_only", "self_comparison", "demo"):
         if meta.get(field) is True:
             restored[field] = True

@@ -6,10 +6,12 @@ import contextlib
 import hashlib
 import json
 import re
+import textwrap
 import warnings
 import zipfile
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Sequence, Tuple
+from dataclasses import dataclass
+from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 import matplotlib
 
@@ -17,7 +19,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import font_manager
+from matplotlib.colors import LinearSegmentedColormap, to_rgb
 from matplotlib.patches import Ellipse
+from matplotlib.ticker import FixedLocator
+from matplotlib.transforms import Bbox
 from phytoflow.charts.replay_files import DRIVER, add_runtime
 
 JOURNAL_PALETTES: Dict[str, List[str]] = {
@@ -39,17 +44,98 @@ CONTINUOUS_CMAPS: Dict[str, str] = {
 }
 
 
-def get_palette(name: str, n: int = 8) -> List[str]:
-    base = JOURNAL_PALETTES.get(name, JOURNAL_PALETTES["nature"])
-    if n <= len(base):
-        return base[:n]
-    out: List[str] = []
-    for i in range(n):
-        out.append(base[i % len(base)])
-    return out
+@dataclass(frozen=True)
+class Theme:
+    ink: str
+    spine: float
+    grid: float
+    title_extra: float
+    tick_pad: float
+    legend_frame: bool
+    colors: tuple[str, ...]
 
 
-def get_cmap(name: str, diverging: bool = False) -> str:
+# The first palette slot follows the selected preset. Other named palettes
+# stay independent, so e.g. the colour-blind palette works with every theme.
+THEMES = {
+    "default": Theme("#17293B", .9, .32, 1.8, 3.5, True, tuple(JOURNAL_PALETTES["nature"])),
+    "molecular_plant": Theme("#07594F", .82, .14, 1.2, 2.8, False,
+                             ("#09695B", "#E39332", "#3969A1", "#AF495D", "#58A696", "#765582", "#899F3B", "#526477")),
+    "plant_physiology": Theme("#243D2A", 1.05, .34, 2.2, 4.2, True,
+                              ("#386A3E", "#486AA1", "#BF6045", "#9E8232", "#76568C", "#14868A", "#8DA749", "#8D5254")),
+    "nar": Theme("#183962", .72, .23, .9, 2.3, False,
+                 ("#205DAC", "#C74953", "#208478", "#794E92", "#DD8A30", "#3089B2", "#976030", "#535F72")),
+    "nature_minimal": Theme("#202226", .70, 0, 1.1, 3.5, False,
+                            ("#39739D", "#CE6341", "#40988A", "#785C9B", "#B5882C", "#AF596E", "#62A6C4", "#4B5563")),
+}
+STYLE_DEFAULTS = dict(theme="default", legend_pos="auto", legend_ncol=0, x_label_angle="auto", custom_colors="")
+
+
+def style_options(raw: Mapping) -> dict:
+    """One validation path for live renders, data-only ZIP import and offline replay."""
+    result = {key: raw.get(key, default) for key, default in STYLE_DEFAULTS.items()}
+    if not isinstance(result["theme"], str) or result["theme"] not in THEMES:
+        raise ValueError("Unsupported theme.")
+    if result["legend_pos"] not in ("auto", "top", "bottom", "right", "none"):
+        raise ValueError("Unsupported legend_pos.")
+    ncol = result["legend_ncol"]
+    if type(ncol) is not int or not 0 <= ncol <= 6:
+        raise ValueError("legend_ncol must be an integer from 0 to 6.")
+    angle = result["x_label_angle"]
+    if type(angle) not in (str, int) or str(angle) not in ("auto", "0", "30", "45", "60", "90"):
+        raise ValueError("Unsupported x_label_angle.")
+    colors = result["custom_colors"]
+    if not isinstance(colors, str):
+        raise ValueError("Expected a comma-separated custom_colors string.")
+    parts = [c.strip() for c in colors.split(",")] if colors.strip() else []
+    if any(not re.fullmatch(r"#(?:[a-fA-F0-9]{3}){1,2}", c) for c in parts):
+        raise ValueError("custom_colors 请用英文逗号分隔十六进制颜色 / Use #RGB or #RRGGBB, e.g. #0F766E,#D97706.")
+    result["custom_colors"] = ",".join(parts)
+    return result
+
+
+def contrast_ink(color):
+    rgb = np.asarray(to_rgb(color))
+    linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
+    return "white" if float(linear @ [.2126, .7152, .0722]) < .18 else "#07101D"
+
+
+def correlation_label(value: float) -> str:
+    """Do not print a rounded non-perfect association as exactly ±1."""
+    magnitude = abs(value)
+    if 0 < magnitude < .005:
+        return f"{value:.2g}"
+    if .995 <= magnitude < 1 and abs(float(f"{value:.2f}")) == 1:
+        if abs(float(f"{value:.3f}")) == 1:
+            return "<−.999" if value < 0 else ">.999"
+        return f"{value:.3f}"
+    return f"{value:.2f}" if value else "0.00"
+
+
+def get_palette(name: str | Mapping, n: int = 8, *, default="nature") -> List[str]:
+    opts = name if isinstance(name, Mapping) else {"palette": name}
+    palette = opts.get("palette", default)
+    if opts.get("custom_colors"):
+        base = style_options(opts)["custom_colors"].split(",")
+    elif palette == "nature":
+        base = THEMES[opts.get("theme", "default")].colors
+    else:
+        base = JOURNAL_PALETTES.get(palette, JOURNAL_PALETTES["nature"])
+    return [base[i % len(base)] for i in range(n)]
+
+
+def get_cmap(name: str | Mapping, diverging: bool = False, *, fallback=None):
+    if isinstance(name, Mapping):
+        if name.get("custom_colors"):
+            stops = style_options(name)["custom_colors"].split(",")
+            if len(stops) == 1:
+                stops.insert(0, "#F7FAFC")
+            elif diverging and len(stops) == 2:
+                stops.insert(1, "#FAFAFA")
+            return LinearSegmentedColormap.from_list("biochart_custom", stops)
+        if fallback is not None:
+            return fallback
+        name = name.get("palette", "nature")
     if diverging:
         return {"plant_green": "BrBG", "viridis": "PuOr_r", "okabe_ito": "RdBu_r"}.get(name, "RdBu_r")
     return CONTINUOUS_CMAPS.get(name, "viridis")
@@ -65,25 +151,35 @@ def publication_fonts():
 
 
 @contextlib.contextmanager
-def publication_rc(font_size: float = 10.0) -> Iterator[None]:
+def publication_rc(font_size: float = 10.0, theme: str = "default") -> Iterator[None]:
     """Configure crisp, Illustrator-editable SVG & TrueType-embedded PDF publication styling."""
+    preset = THEMES[theme]
     rc = {
+        "font.size": font_size,
         "figure.facecolor": "white",
         "axes.facecolor": "white",
         "savefig.facecolor": "white",
-        "axes.edgecolor": "#334155",
-        "axes.linewidth": 0.9,
-        "axes.labelcolor": "#0F172A",
-        "axes.titlesize": font_size + 1.8,
+        "axes.edgecolor": preset.ink,
+        "axes.linewidth": preset.spine,
+        "axes.labelcolor": preset.ink,
+        "axes.titlecolor": preset.ink,
+        "axes.titlesize": font_size + preset.title_extra,
         "axes.titleweight": "bold",
         "axes.labelsize": font_size,
-        "axes.labelweight": "bold",
+        "axes.labelweight": "normal" if theme in ("nature_minimal", "nar") else "bold",
+        "xtick.major.pad": preset.tick_pad,
+        "ytick.major.pad": preset.tick_pad,
         "xtick.labelsize": max(7.5, font_size - 1.0),
         "ytick.labelsize": max(7.5, font_size - 1.0),
         "xtick.color": "#334155",
         "ytick.color": "#334155",
         "legend.fontsize": max(7.5, font_size - 1.0),
-        "legend.frameon": True,
+        "legend.frameon": preset.legend_frame,
+        "legend.fancybox": False,
+        "legend.labelspacing": .32 if theme in ("molecular_plant", "nar") else .5,
+        "legend.columnspacing": 1.3,
+        "legend.handlelength": 1.55,
+        "savefig.pad_inches": .16,
         "legend.facecolor": "white",
         "legend.edgecolor": "#E2E8F0",
         "font.family": publication_fonts(),
@@ -102,6 +198,145 @@ def style_axes(ax: plt.Axes, grid_axis: Optional[str] = "y") -> None:
     if grid_axis:
         ax.grid(axis=grid_axis, linestyle="--", linewidth=0.55, alpha=0.35, color="#94A3B8")
         ax.set_axisbelow(True)
+
+
+def chart_legend(owner, opts, *args, side=None, **kwargs):
+    """Keep native handles (including bubble sizes) and the original in-plot defaults."""
+    pos = opts.get("legend_pos", "auto")
+    if pos == "none":
+        return
+    if pos == "auto":
+        pos = side
+    if not THEMES[opts.get("theme", "default")].legend_frame:
+        kwargs["frameon"] = False
+    manual = opts.get("legend_ncol", 0)
+    if manual:
+        kwargs["ncol"] = manual
+    if not pos:
+        return owner.legend(*args, **kwargs)
+    kwargs.pop("bbox_to_anchor", None)
+    kwargs.update(loc={"top": "lower center", "bottom": "upper center", "right": "center left"}[pos],
+                  borderaxespad=0)
+    if not manual:
+        kwargs["ncol"] = 1 if pos == "right" else kwargs.get("ncol", 4)
+    legend = owner.legend(*args, **kwargs)
+    fig = legend.get_figure()
+    if not manual and pos != "right":
+        # Fit full labels, including the longest strings in each column.
+        while kwargs["ncol"] > 1 and legend.get_window_extent(fig.canvas.get_renderer()).width > fig.bbox.width:
+            legend.remove()
+            kwargs["ncol"] -= 1
+            legend = owner.legend(*args, **kwargs)
+    legend.set_gid("biochart-legend-" + pos)
+    legend.set_in_layout(False)  # Dock after measuring tick labels, titles and scales.
+    return legend
+
+
+def chart_colorbar(fig, opts, artist, **kwargs):
+    """Manual placement also works on panels with a preallocated colour scale."""
+    pos = opts.get("legend_pos", "auto")
+    if pos == "auto":
+        return fig.colorbar(artist, **kwargs)
+    cax = kwargs.get("cax")
+    if cax is None:
+        cax = fig.add_subplot(111)
+    cb = fig.colorbar(artist, cax=cax, orientation="vertical" if pos == "right" else "horizontal",
+                      ticks=kwargs.get("ticks"))
+    cax.set_gid("biochart-scale-" + pos)
+    cax.set_visible(False)
+    return cb
+
+
+def _format_xlabels(ax, angle, renderer):
+    if not ax.axison or ax.name != "rectilinear" or not ax.xaxis.get_visible():
+        return
+    labels = ax.get_xticklabels()
+    if not labels:
+        return
+    if angle == "auto":
+        if not isinstance(ax.xaxis.get_major_locator(), FixedLocator):
+            return
+        # Physical glyph widths account for CJK, font size, DPI and narrow axes.
+        pixels = [ax.transData.transform((t.get_position()[0], 0))[0] for t in labels]
+        pitch = min(np.abs(np.diff(pixels)), default=ax.bbox.width)
+        widths = [renderer.get_text_width_height_descent(t.get_text(), t.get_fontproperties(), False)[0]
+                  for t in labels]
+        ratio = max(widths) / max(pitch, 1)
+        long = max(len(t.get_text()) for t in labels) >= 12
+        if ratio > 1.4 and long:
+            # Wrap at word boundaries without truncating identifiers or changing the input.
+            wrapped = ["\n".join(textwrap.wrap(t.get_text(), width=28, break_long_words=False,
+                                             break_on_hyphens=False)) for t in labels]
+            if any("\n" in value for value in wrapped):
+                labels = ax.set_xticklabels(wrapped)
+        angle = 45 if ratio > 1.15 else 30 if long or ratio > .84 else 0
+        if pitch < 1.65 * renderer.points_to_pixels(labels[0].get_fontsize()):
+            angle = 90  # densely sampled matrices
+    angle = int(angle)
+    ax.tick_params(axis="x", labelrotation=angle)
+    for tick in labels:
+        tick.set(rotation=angle, rotation_mode="anchor", ha="right" if angle else "center",
+                 va="center" if angle == 90 else "top")
+
+
+def finish_figure(fig, opts, *, tight=True):
+    """Finalize geometry before export and before computing Studio's clickable points."""
+    style = style_options(opts)
+    preset = THEMES[style["theme"]]
+    renderer = fig.canvas.get_renderer()
+    scales, legends = [], list(fig.legends)
+    for ax in fig.axes:
+        if (ax.get_gid() or "").startswith("biochart-scale-"):
+            scales.append(ax)
+            continue
+        if ax.get_label() == "<colorbar>":
+            continue
+        if ax.get_legend() is not None:
+            legends.append(ax.get_legend())
+        ax.title.set_color(preset.ink)
+        _format_xlabels(ax, style["x_label_angle"], renderer)
+        if ax.name == "rectilinear" and ax.axison:
+            for axis in (ax.xaxis, ax.yaxis):
+                for line in axis.get_gridlines():
+                    if line.get_visible():
+                        line.set_alpha(preset.grid)
+                        line.set_linestyle(":" if style["theme"] == "nar" else "-")
+    if tight:
+        fig.tight_layout()
+
+    for scale in scales:
+        pos = style["legend_pos"]
+        if pos == "none":
+            continue
+        bounds = fig.get_tightbbox(renderer)
+        w, h = fig.get_size_inches()
+        if pos == "right":
+            scale.set_position([(bounds.x1 + .18) / w, .23, .14 / w, .55])
+        else:
+            y = bounds.y1 + .48 if pos == "top" else bounds.y0 - .27
+            scale.set_position([.24, y / h, .52, .12 / h])
+        scale.set_visible(True)
+
+    for legend in legends:
+        if legend.get_in_layout():
+            continue
+        side = legend.get_gid().removeprefix("biochart-legend-")
+        bounds = fig.get_tightbbox(renderer)
+        w, h = fig.get_size_inches()
+        x, y = bounds.x0 + bounds.width / 2, bounds.y0 + bounds.height / 2
+        if side == "right":
+            x = bounds.x1 + .19
+        elif side == "bottom":
+            y = bounds.y0 - .16
+        else:
+            y = bounds.y1 + .15
+            ax = legend.axes
+            if ax is not None and ax.get_title() and not scales and ax.name == "rectilinear":
+                # Keep the title above a horizontal key on single-panel charts.
+                y = ax.bbox.y1 / fig.dpi + .09
+                ax.set_title(ax.get_title(), pad=16 + 72 * legend.get_window_extent(renderer).height / fig.dpi)
+        legend.set_bbox_to_anchor((x / w, y / h), transform=fig.transFigure)
+        legend.set_in_layout(True)
 
 
 def pval_to_stars(p: float) -> str:
@@ -197,57 +432,39 @@ def place_non_overlapping_labels(
     fontsize: float = 7.8,
     max_labels: int = 16,
 ) -> None:
-    """Place scatter/volcano/manhattan text labels with simple greedy collision avoidance."""
+    """Fit the text box, not just its centre, to the final axes in display units."""
     if not points:
         return
-    xlim = ax.get_xlim()
-    ylim = ax.get_ylim()
-    xr = max(1e-9, xlim[1] - xlim[0])
-    yr = max(1e-9, ylim[1] - ylim[0])
-    placed: List[Tuple[float, float]] = []
-    offsets = [
-        (0.025, 0.035),
-        (-0.025, 0.035),
-        (0.04, 0.06),
-        (-0.04, 0.06),
-        (0.03, -0.045),
-        (-0.03, -0.045),
-        (0.06, 0.09),
-        (-0.06, 0.09),
-    ]
-    shown = 0
-    for px, py, txt, col in points:
-        if shown >= max_labels:
+    renderer = ax.figure.canvas.get_renderer()
+    unit = renderer.points_to_pixels(1)
+    font = font_manager.FontProperties(size=fontsize, weight="bold")
+    bounds = ax.bbox.padded(-3 * unit)
+    occupied = [t.get_window_extent(renderer).padded(3 * unit) for t in ax.texts]
+    if ax.get_legend() is not None:
+        occupied.append(ax.get_legend().get_window_extent(renderer).padded(3 * unit))
+    markers = ax.transData.transform([(x, y) for x, y, *_ in points])
+    for (px, py, txt, col), (x, y) in zip(points[:max_labels], markers):
+        if not np.isfinite([x, y]).all():
+            continue
+        width, height, _ = renderer.get_text_width_height_descent(str(txt), font, False)
+        half_w, half_h = width / 2 + 3 * unit, max(height, fontsize * unit) / 2 + 3 * unit
+        side = 1 if x < bounds.x0 + bounds.width / 2 else -1
+        candidates = [(sign * (half_w + gap * unit), dy * half_h)
+                      for gap in (8, 21) for dy in (0, 1.6, -1.6, 3.2, -3.2, 5, -5)
+                      for sign in (side, -side)]
+        for dx, dy in candidates:
+            cx, cy = x + dx, y + dy
+            box = Bbox.from_extents(cx-half_w, cy-half_h, cx+half_w, cy+half_h)
+            if not (bounds.contains(*box.min) and bounds.contains(*box.max)) or any(box.overlaps(b) for b in occupied):
+                continue
+            if box.padded(3 * unit).count_contains(markers):
+                continue
+            occupied.append(box)
+            ax.annotate(str(txt), xy=(px, py), xytext=(dx / unit, dy / unit), textcoords="offset points",
+                        fontproperties=font, color=np.asarray(to_rgb(col)) * .73, ha="center", va="center",
+                        bbox=dict(boxstyle="round,pad=0.16", fc="white", ec="#E2E8F0", alpha=.93),
+                        arrowprops=dict(arrowstyle="-", color="#64748B", lw=.65, shrinkA=0, shrinkB=3))
             break
-        if not (np.isfinite(px) and np.isfinite(py)):
-            continue
-        nx = (px - xlim[0]) / xr
-        ny = (py - ylim[0]) / yr
-        chosen = None
-        for dx, dy in offsets:
-            cx = min(0.95, max(0.05, nx + dx))
-            cy = min(0.96, max(0.05, ny + dy))
-            if all(abs(cx - ox) > 0.11 or abs(cy - oy) > 0.055 for ox, oy in placed):
-                chosen = (cx, cy)
-                break
-        if chosen is None:
-            continue
-        placed.append(chosen)
-        tx = xlim[0] + chosen[0] * xr
-        ty = ylim[0] + chosen[1] * yr
-        ax.annotate(
-            str(txt),
-            xy=(px, py),
-            xytext=(tx, ty),
-            fontsize=fontsize,
-            fontweight="bold",
-            color=col,
-            ha="left" if chosen[0] >= nx else "right",
-            va="center",
-            bbox=dict(boxstyle="round,pad=0.16", facecolor="white", edgecolor="#E2E8F0", alpha=0.88),
-            arrowprops=dict(arrowstyle="-", color="#64748B", lw=0.7, shrinkA=0, shrinkB=2),
-        )
-        shown += 1
 
 
 def save_figure_bundle(
@@ -300,7 +517,7 @@ def save_figure_bundle(
         recipe["plot_data_sha256"] = checksum
         table.write_bytes(content)
         extra["table"] = table
-    recipe_path.write_text(json.dumps(recipe, indent=2, ensure_ascii=False), encoding="utf-8")
+    recipe_path.write_text(json.dumps(recipe, indent=2, ensure_ascii=False), encoding="utf-8", newline="")
     data_path.write_text(data_tsv, encoding="utf-8", newline="")
     script_path.write_text(DRIVER, encoding="utf-8")
 

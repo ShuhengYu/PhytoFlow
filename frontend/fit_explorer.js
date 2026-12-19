@@ -37,6 +37,8 @@ window.FitExplorer=(()=>{
         <div class="wf-figure" id="wf-figure"></div><div class="rs-actions">
           ${control("svg",L("保存本图 SVG","Save SVG"))}
           ${control("add",L("加入报告","Add to report"))}
+          ${control("network",L("绘制当前模块共表达网络","Plot module co-expression network"))}
+          <small>${L("取本模块已导出 TOM 边中权重最高的 60 条，少于 60 条时全部绘制。无向共表达不代表调控方向。","Plot up to 60 highest-weight exported TOM edges within this module. Undirected co-expression does not imply regulatory direction.")}</small>
           <small id="wf-caption"></small></div>
       </div><aside class="wf-side">
         <div id="wf-choice"></div>
@@ -242,6 +244,18 @@ window.FitExplorer=(()=>{
       resize.observe($("wf-figure"));
     }
     const snapshot=()=>strip(figure());
+    $("wf-network").onclick=async e=>{
+      if(!rows()){
+        s.audit=L("请先按所选性状重算 GS。","First recalculate GS for this trait.");auditPanel();
+        $("wf-check")?.focus();return;
+      }
+      const button=e.currentTarget,a=active();
+      button.disabled=true;
+      try{
+        await transfer(fit,a.module,original()?null:s.review,()=>valid()&&active()===a);
+      }catch(err){if(valid())toast(err.message);}
+      finally{button.disabled=false;}
+    };
     $("wf-svg").onclick=()=>{
       const name="PhytoFlow_WGCNA_"+s.chart+(fit.meta.synthetic?"_demo":"");
       save(new Blob([snapshot()],{type:"image/svg+xml"}),name+".svg");

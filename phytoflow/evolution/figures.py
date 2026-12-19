@@ -200,10 +200,11 @@ def draw_tree(s, chart):
         time += "   /   95% " + " & ".join(sorted({n.interval for n in nodes if n.interval}))
     sub = f"{scope}   /   {len(s.root.tips)} taxa   /   {time}"
     if show_counts:
+        source = "CAFE5" if data.project.changes else "CAFE"
         sub += (
             "   /   CAFE5   ·   " + fit(v.family, 270, 15) + "   /   copy change"
             if single
-            else "   /   CAFE  increased & decreased families"
+            else f"   /   {source}  increased & decreased families"
         )
     if expanded:
         sub += "   /   R = displayed root"

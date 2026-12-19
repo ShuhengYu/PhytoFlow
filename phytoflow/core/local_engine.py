@@ -329,7 +329,7 @@ def _kmer_quantify_small_fastq(
         counts_df[s_name] = col_counts
         rpk = np.array([counts[g] / max(gene_lengths[g] / 1000.0, 0.1) for g in genes], dtype=float)
         scale = rpk.sum() / 1e6 if rpk.sum() > 0 else 1.0
-        tpm_df[s_name] = np.round(rpk / scale, 4)
+        tpm_df[s_name] = rpk / scale
         qc_summary[s_name] = {
             "total_reads": total_reads,
             "mapped_reads": mapped_reads,
@@ -344,13 +344,23 @@ def compute_tpm_from_counts(counts_df: pd.DataFrame, gene_lengths: Optional[Dict
     """Compute TPM (or CPM when gene lengths are absent) from a count matrix."""
     genes = counts_df["gene_id"].astype(str).tolist()
     sample_cols = [c for c in counts_df.columns if c != "gene_id"]
-    lengths_kb = np.array([max((gene_lengths or {}).get(g, 1000) / 1000.0, 0.1) for g in genes], dtype=float)
+    lengths_kb = np.ones(len(genes), dtype=float)
+    if gene_lengths is not None:
+        # A missing gene length must not be silently imputed as 1 kb.
+        try:
+            lengths_kb = np.array([float(gene_lengths[g]) / 1000 for g in genes], dtype=float)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("TPM requires a positive length in bp for every gene") from exc
+        if not np.isfinite(lengths_kb).all() or (lengths_kb <= 0).any():
+            raise ValueError("TPM requires a positive length in bp for every gene")
     out = pd.DataFrame({"gene_id": genes})
     for col in sample_cols:
         arr = counts_df[col].astype(float).to_numpy()
+        if not np.isfinite(arr).all() or (arr < 0).any() or not (arr > 0).any():
+            raise ValueError(f"Expected nonnegative counts and a positive library size for {col}")
         rpk = arr / lengths_kb
         denom = rpk.sum() / 1e6
-        out[col] = np.round(rpk / denom, 4) if denom > 0 else 0.0
+        out[col] = rpk / denom
     return out
 
 
@@ -360,7 +370,7 @@ def run_differential_expression_python(
     control_group: str,
     treatment_group: str,
 ) -> pd.DataFrame:
-    """DESeq2-inspired median-of-ratios normalization + log-CPM moderated t-test & BH FDR in pure Python.
+    """Positive-ratio normalization, moderated t test on log2(normalized counts + 1), and BH.
 
     Strict statistical guardrails:
     - Never silently switches misspelled control/treatment group names to arbitrary other groups.
@@ -383,10 +393,14 @@ def run_differential_expression_python(
     mat = counts_df[used_cols].astype(float).to_numpy()
     genes = counts_df["gene_id"].astype(str).tolist()
 
-    # DESeq2 median-of-ratios size factors (with pseudocount guard for sparse matrices)
+    if not np.isfinite(mat).all() or (mat < 0).any() or not (mat > 0).any(axis=0).all():
+        raise ValueError("Expected finite nonnegative counts and positive library totals")
+    # Use only positive observations in the geometric mean of a sparse row.
     with np.errstate(divide="ignore"):
         log_mat = np.log(np.where(mat > 0, mat, np.nan))
-    geo_means = np.exp(np.nanmean(log_mat, axis=1))
+    observed = (mat > 0).sum(axis=1)
+    avg_log = np.divide(np.nansum(log_mat, axis=1), observed, out=np.full(len(mat), np.nan), where=observed > 0)
+    geo_means = np.exp(avg_log)
     valid_mask = np.isfinite(geo_means) & (geo_means > 0)
     size_factors = np.ones(len(used_cols), dtype=float)
     if valid_mask.sum() >= 5:
@@ -410,7 +424,12 @@ def run_differential_expression_python(
     mean_c = c_mat.mean(axis=1)
     mean_t = t_mat.mean(axis=1)
     base_mean = norm_mat.mean(axis=1)
-    log2fc = np.log2((mean_t + 0.5) / (mean_c + 0.5))
+    # Preserve the historical descriptive ratio without using it to sign a test of
+    # mean log counts. Unequal dispersion can reverse these two estimands.
+    ratio_of_means = np.log2((mean_t + 0.5) / (mean_c + 0.5))
+    log_c = np.log2(c_mat + 1.0)
+    log_t = np.log2(t_mat + 1.0)
+    log2fc = log_t.mean(axis=1) - log_c.mean(axis=1)
 
     # Without >= 2 biological replicates in BOTH groups, within-group variance is unidentifiable:
     # report descriptive fold-change only and leave stat/pvalue/padj strictly NaN!
@@ -423,6 +442,7 @@ def run_differential_expression_python(
                 "control_mean": mean_c,
                 "treatment_mean": mean_t,
                 "log2FoldChange": log2fc,
+                "log2RatioOfMeans": ratio_of_means,
                 "stat": np.full(len(genes), np.nan),
                 "pvalue": np.full(len(genes), np.nan),
                 "padj": np.full(len(genes), np.nan),
@@ -432,8 +452,6 @@ def run_differential_expression_python(
         return res.sort_values("log2FoldChange", key=lambda s: s.abs(), ascending=False).reset_index(drop=True)
 
     # Empirical-Bayes moderated variance on log2(norm + 1)
-    log_c = np.log2(c_mat + 1.0)
-    log_t = np.log2(t_mat + 1.0)
     df_resid = n_c + n_t - 2
     var_c = log_c.var(axis=1, ddof=1)
     var_t = log_t.var(axis=1, ddof=1)
@@ -444,7 +462,7 @@ def run_differential_expression_python(
     s0_sq = float(np.median(pooled_var[pooled_var > 0])) if np.any(pooled_var > 0) else 0.1
     mod_var = (d0 * s0_sq + df_resid * pooled_var) / (d0 + df_resid)
     se = np.sqrt(np.maximum(mod_var, 1e-8) * (1.0 / n_c + 1.0 / n_t))
-    t_stat = (log_t.mean(axis=1) - log_c.mean(axis=1)) / se
+    t_stat = log2fc / se
     raw_pvals = 2.0 * stats.t.sf(np.abs(t_stat), df=df_resid + d0)
 
     tested = base_mean >= 1.0
@@ -462,6 +480,7 @@ def run_differential_expression_python(
             "control_mean": mean_c,
             "treatment_mean": mean_t,
             "log2FoldChange": log2fc,
+            "log2RatioOfMeans": ratio_of_means,
             "stat": stat_out,
             "pvalue": pvals,
             "padj": padj,
@@ -695,7 +714,7 @@ def run_local_rnaseq_job(
                 ab["gene_id"] = ab["target_id"].map(lambda x: tx2gene.get(x, x))
                 g_sum = ab.groupby("gene_id")[["est_counts", "tpm"]].sum()
                 counts_acc[s_name] = g_sum["est_counts"].round().astype(int).to_dict()
-                tpm_acc[s_name] = g_sum["tpm"].round(4).to_dict()
+                tpm_acc[s_name] = g_sum["tpm"].to_dict()
             counts_df = pd.DataFrame(counts_acc).fillna(0).astype(int).reset_index().rename(columns={"index": "gene_id"})
             tpm_df = pd.DataFrame(tpm_acc).fillna(0.0).reset_index().rename(columns={"index": "gene_id"})
             tool_versions["quantifier"] = "kallisto (native)"
@@ -725,6 +744,9 @@ def run_local_rnaseq_job(
     # Step 4: Differential Expression
     on_step("de", "running", 70, "Running Python Empirical-Bayes moderated t-test differential expression")
     tool_versions["de_engine_executed"] = "python_eb_moderated_t"
+    tool_versions["local_effect_definition"] = "mean_log2_norm_plus_one_v2"
+    log("[de] Local effect = treatment minus control mean log2(normalized count + 1). "
+        "log2RatioOfMeans retains the former descriptive ratio with 0.5 added to each mean.")
     deg_df = run_differential_expression_python(
         counts_df,
         sample_groups=sample_groups,
@@ -738,8 +760,10 @@ def run_local_rnaseq_job(
     sig_down = deg_df[valid_de & (deg_df["log2FoldChange"] != 0) & (deg_df["padj"] < config.padj_threshold) & (deg_df["log2FoldChange"] <= -config.log2fc_threshold)]
     sig_genes = pd.concat([sig_up, sig_down])["gene_id"].astype(str).tolist()
     if deg_df["padj"].isna().all():
-        log("[de] Insufficient biological replicates (<2 per group): computed descriptive log2FoldChange only; significance testing disabled.")
-        on_step("de", "completed", 80, "Descriptive log2FC only (no biological replicates; significance disabled)")
+        reason = ("fewer than two replicates in at least one group" if (deg_df.de_status == "no_replicates").any()
+                  else "no gene passed the minimum mean count")
+        log(f"[de] Descriptive effects only ({reason}).")
+        on_step("de", "completed", 80, f"No statistical tests ({reason})")
     else:
         log(f"[de] Identified {len(sig_up)} upregulated and {len(sig_down)} downregulated genes.")
         on_step("de", "completed", 80, f"DEGs: {len(sig_up)} Up / {len(sig_down)} Down")
@@ -751,7 +775,7 @@ def run_local_rnaseq_job(
     if deg_df["padj"].isna().all():
         enrich_df = run_hypergeometric_enrichment([], [], None)
         enrich_df.to_csv(enrich_out, sep="\t", index=False)
-        on_step("enrich", "skipped", 92, "Skipped GO/KEGG enrichment (no statistical significance without replicates)")
+        on_step("enrich", "skipped", 92, "Skipped GO/KEGG enrichment (no tested genes)")
     else:
         on_step("enrich", "running", 86, "Running non-model plant GO/KEGG hypergeometric enrichment (full-universe BH)")
         enrich_df = run_hypergeometric_enrichment(

@@ -16,7 +16,9 @@ from scipy import stats
 from scipy.cluster.hierarchy import dendrogram, leaves_list, linkage
 
 from phytoflow.charts.io_parser import numeric_series
-from phytoflow.charts.style import get_cmap, get_palette, pval_to_stars, style_axes
+from phytoflow.charts.style import (
+    chart_colorbar, contrast_ink, correlation_label, finish_figure, get_cmap, get_palette, pval_to_stars, style_axes,
+)
 
 MAX_CLUSTER_ROWS = 200
 MAX_CLUSTER_COLS = 80
@@ -97,7 +99,7 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     plot_mat[mask] = np.nan
 
     # Undefined (constant-variance) cells show neutral light gray; masked triangle cells are painted white
-    cmap = plt.get_cmap(get_cmap(str(opts.get("palette", "nature")), diverging=True)).with_extremes(bad="#E2E8F0")
+    cmap = plt.get_cmap(get_cmap(opts, diverging=True)).with_extremes(bad="#E2E8F0")
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.2)), float(opts.get("height", 6.2))))
     im = _matrix_artist(ax, plot_mat, cmap, -1.0, 1.0, "equal")
@@ -107,7 +109,7 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
                 ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1.0, 1.0, facecolor="white", edgecolor="none", zorder=2))
     ax.set_xticks(np.arange(k))
     ax.set_yticks(np.arange(k))
-    ax.set_xticklabels(cols, rotation=38, ha="right", fontsize=max(7.0, 9.2 - k * 0.08))
+    ax.set_xticklabels(cols, fontsize=max(7.0, 9.2 - k * 0.08))
     ax.set_yticklabels(cols, fontsize=max(7.0, 9.2 - k * 0.08))
 
     # Crisp white cell borders
@@ -126,22 +128,18 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
                 if not np.isfinite(rv):
                     ax.text(j, i, "NA", ha="center", va="center", fontsize=fs, color="#64748B")
                     continue
-                txt_col = "white" if abs(rv) > 0.58 else "#0F172A"
+                txt_col = contrast_ink(cmap((rv + 1) / 2))
                 if i == j:
                     lbl = "1.00" if show_values else ""
                 else:
                     st = pval_to_stars(p_mat[i, j]) if (show_stars and np.isfinite(p_mat[i, j])) else ""
                     st = "" if st == "ns" else st
-                    num = f"{rv:.2f}"
-                    if abs(rv) < 1 and abs(float(num)) == 1:
-                        num = f"{rv:.3f}" if abs(rv) < .9995 else ("<−.999" if rv < 0 else ">.999")
-                    elif num == "-0.00":
-                        num = "0.00"
+                    num = correlation_label(rv)
                     lbl = f"{num}\n{st}".strip() if show_values else st
                 if lbl:
                     ax.text(j, i, lbl, ha="center", va="center", fontsize=fs, color=txt_col, fontweight="bold" if "*" in lbl else "normal")
 
-    cbar = fig.colorbar(im, ax=ax, fraction=0.042, pad=0.03)
+    cbar = chart_colorbar(fig, opts, im, ax=ax, fraction=0.042, pad=0.03)
     if cbar.solids is not None:
         cbar.solids.set_rasterized(False)
     cbar.set_label("Spearman ρ" if method == "spearman" else "Pearson r", fontweight="bold")
@@ -150,7 +148,7 @@ def render_corr_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     if show_stars and k <= 16:
         note += f"  ·  {'BH-adjusted' if adjustment == 'bh' else 'Raw'} P ({len(i0)} pairs)  ·  * < .05, ** < .01, *** < .001, **** < .0001"
     ax.set_xlabel(note, fontsize=7.2, labelpad=10)
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_vars": k, "n_obs": len(mat_df), "n_omitted": len(df)-len(mat_df),
                  "n_pairs": len(i0), "p_adjust": adjustment}
 
@@ -176,16 +174,20 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
     if opts.get("preset") == "log2_zscore" and (raw_mat < 0).any():
         raise ValueError("log2(x+1) needs nonnegative input / 数据有负值。已变换的表达量可用行 Z 分数")
     row_labels = df[id_col].astype(str).tolist()
+    if any(not s.strip() for s in row_labels) or len(set(row_labels)) != len(row_labels):
+        raise ValueError("Matrix rows need distinct, non-empty labels / 矩阵行名不能为空或重复。")
 
     note = ""
     if raw_mat.shape[0] > MAX_CLUSTER_ROWS:
         variances = np.var(raw_mat, axis=1)
-        top_idx = np.argsort(variances)[::-1][:MAX_CLUSTER_ROWS]
+        top_idx = np.argsort(-variances, kind="stable")[:MAX_CLUSTER_ROWS]
         raw_mat = raw_mat[top_idx]
         row_labels = [row_labels[i] for i in top_idx]
         note = f"Top {MAX_CLUSTER_ROWS} high-variance rows displayed"
 
     preset = str(opts.get("preset", "row_zscore"))
+    if preset not in {"raw_counts", "log2_zscore", "row_zscore"}:
+        raise ValueError("Unknown scaling preset / 未识别的标准化选项，请明确选择变换方法。")
     # Keep unclipped `cluster_mat` for dendrogram linkage so visual color-scale clipping NEVER alters clustering!
     if preset == "log2_zscore":
         base = np.log2(raw_mat + 1.0)
@@ -199,7 +201,10 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
         display_mat = raw_mat.copy()
         cbar_lbl, diverging = "Value / Count", False
         vmin, vmax = float(np.min(display_mat)), float(np.max(display_mat))
-        if vmax <= vmin:
+        if vmin < 0:
+            vmax = max(-vmin, vmax)
+            vmin, diverging, cbar_lbl = -vmax, True, "Value (unscaled)"
+        elif vmax <= vmin:
             vmax = vmin + 1.0
     else:
         sd = np.std(raw_mat, axis=1, keepdims=True)
@@ -217,6 +222,7 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
     col_order = leaves_list(col_Z) if col_Z is not None else np.arange(cluster_mat.shape[1])
 
     mat_ord = display_mat[np.ix_(row_order, col_order)]
+    actual = cluster_mat[np.ix_(row_order, col_order)]
     row_labels_ord = [row_labels[i] for i in row_order]
     col_labels_ord = [val_cols[i] for i in col_order]
 
@@ -242,11 +248,10 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
         ax_row_d.axis("off")
 
     ax_hm = fig.add_subplot(gs[1, 1])
-    cmap = get_cmap(str(opts.get("palette", "nature")), diverging=diverging)
+    cmap = get_cmap(opts, diverging=diverging)
     im = _matrix_artist(ax_hm, mat_ord, cmap, vmin, vmax, "auto")
     ax_hm.set_xticks(np.arange(len(col_labels_ord)))
-    vertical = len(col_labels_ord) >= 18 or max(map(len, col_labels_ord)) > 20
-    ax_hm.set_xticklabels(col_labels_ord, rotation=90 if vertical else 38, ha="center" if vertical else "right",
+    ax_hm.set_xticklabels(col_labels_ord,
                           fontsize=max(7.0, 9.0 - len(col_labels_ord) * 0.08))
     if has_row_labels:
         ax_hm.set_yticks(np.arange(len(row_labels_ord)))
@@ -256,17 +261,17 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
         ax_hm.set_yticks([])
 
     if bool(opts.get("show_numbers", False)) and mat_ord.shape[0] <= 25 and mat_ord.shape[1] <= 18:
-        mid = 0.5 * (vmin + vmax)
-        span = max(1e-9, vmax - vmin)
+        color_map = plt.get_cmap(cmap)
         for i in range(mat_ord.shape[0]):
             for j in range(mat_ord.shape[1]):
-                v = mat_ord[i, j]
-                tc = "white" if abs(v - mid) > 0.34 * span else "#0F172A"
-                txt = f"{v:.1f}" if preset != "raw_counts" else (f"{int(round(v))}" if abs(v - round(v)) < 1e-3 else f"{v:.1f}")
+                # Display limits apply only to color. Preserve extreme and near-zero values in labels.
+                v = actual[i, j]
+                tc = contrast_ink(color_map((mat_ord[i, j]-vmin)/(vmax-vmin)))
+                txt = f"{v:.3g}" if preset == "raw_counts" or 0 < abs(v) < .05 else f"{v:.1f}"
                 ax_hm.text(j, i, txt, ha="center", va="center", fontsize=6.6, color=tc)
 
     ax_cb = fig.add_subplot(gs[1, 3])
-    cbar = fig.colorbar(im, cax=ax_cb)
+    cbar = chart_colorbar(fig, opts, im, cax=ax_cb)
     if cbar.solids is not None:
         cbar.solids.set_rasterized(False)
     cbar.set_label(cbar_lbl, fontweight="bold", fontsize=8.8)
@@ -285,12 +290,17 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
         pos = ax_cb.get_position()
         if pos.x0 < edge:
             ax_cb.set_position([edge, pos.y0, pos.width, pos.height])
-    return fig, {"rows": int(mat_ord.shape[0]), "cols": int(mat_ord.shape[1]), "note": note}
+    finish_figure(fig, opts, tight=False)
+    return fig, {"rows": int(mat_ord.shape[0]), "cols": int(mat_ord.shape[1]), "note": note,
+                 "preset": preset, "n_input": len(df), "n_omitted": len(df) - len(mat_ord),
+                 "clipped_colors": int(np.count_nonzero(actual != mat_ord))}
 
 
 def _extract_sets(df: pd.DataFrame, cols: List[str]) -> Dict[str, Set[str]]:
     if not cols:
-        cols = list(df.columns)[:8]
+        cols = list(df.columns)
+    if len(cols) > 8 or len(set(cols)) != len(cols):
+        raise ValueError("Select up to 8 distinct sets / 请明确选择至多 8 个不同集合。")
     sets: Dict[str, Set[str]] = {}
     for c in cols:
         if c not in df.columns:
@@ -308,7 +318,7 @@ def render_venn_petal(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
     names = list(sets.keys())
     n_sets = len(names)
     force_petal = bool(opts.get("force_petal", False))
-    colors = get_palette(str(opts.get("palette", "nature")), n_sets)
+    colors = get_palette(opts, n_sets)
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.0)), float(opts.get("height", 5.8))))
     ax.set_aspect("equal")
@@ -389,13 +399,13 @@ def render_venn_petal(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
         ax.set_ylim(-2.55, 2.55)
 
     ax.set_title(str(opts.get("title") or ("Petal Set Diagram" if (n_sets >= 5 or force_petal) else f"{n_sets}-Set Venn Diagram")), pad=10)
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_sets": n_sets, "core_shared": len(set.intersection(*sets.values()))}
 
 
 def render_upset_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
     sets = _extract_sets(df, _as_list(mapping.get("sets")))
-    names = list(sets.keys())[:8]
+    names = list(sets.keys())
     n_sets = len(names)
     max_inter = max(4, min(int(opts.get("max_intersections", 15)), 30))
     min_size = max(1, int(opts.get("min_size", 1)))
@@ -415,7 +425,7 @@ def render_upset_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
     if not ranked:
         raise ValueError("No intersections meet the minimum size threshold.")
 
-    colors = get_palette(str(opts.get("palette", "nature")), n_sets)
+    colors = get_palette(opts, n_sets)
     primary_col = colors[0]
 
     fig = plt.figure(figsize=(float(opts.get("width", 9.0)), float(opts.get("height", 5.8))))
@@ -472,6 +482,7 @@ def render_upset_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
 
     fig.suptitle(str(opts.get("title") or f"UpSet Multi-Set Intersection ({n_sets} Sets)"), fontsize=11.8, fontweight="bold", y=0.97)
     fig.subplots_adjust(left=0.06, right=0.86, top=0.90, bottom=0.10)
+    finish_figure(fig, opts, tight=False)
     return fig, {"n_sets": n_sets, "n_intersections": len(ranked)}
 
 
@@ -527,7 +538,7 @@ def render_sankey_alluvial(df: pd.DataFrame, mapping: Dict[str, object], opts: D
             node_rect[nd] = (float(x_positions[li]), y_top - h, h)
             y_top -= h + gap
 
-    colors = get_palette(str(opts.get("palette", "nature")), len(all_nodes))
+    colors = get_palette(opts, len(all_nodes))
     node_color = {nd: colors[i] for i, nd in enumerate(all_nodes)}
     flow_alpha = float(opts.get("flow_alpha", 0.42))
 
@@ -580,7 +591,7 @@ def render_sankey_alluvial(df: pd.DataFrame, mapping: Dict[str, object], opts: D
     ax.set_ylim(y_min, y_max)
     ax.axis("off")
     ax.set_title(str(opts.get("title") or f"Alluvial / Sankey Flow ({s_col} → {t_col})"), pad=10)
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_nodes": len(all_nodes), "n_flows": len(work), "n_layers": n_layers}
 
 

@@ -7,8 +7,11 @@ import hashlib
 import json
 import math
 import re
+import statistics
 import warnings
+import zlib
 from collections import defaultdict
+from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -98,8 +101,18 @@ def read_counts(path, sample_names):
 
 def paired_profile(fq1, fq2, max_reads=2000):
     """Validate paired FASTQ records in the sampled prefix, retaining the existing screen."""
+    if Path(fq1).samefile(fq2):
+        raise ValueError("R1 and R2 point to the same FASTQ file")
+
+    @contextmanager
     def open_reads(path):
-        return (gzip.open if str(path).endswith(".gz") else open)(path, "rt", encoding="ascii")
+        opener = gzip.open if str(path).lower().endswith(".gz") else open
+        try:
+            with opener(path, "rt", encoding="ascii") as stream:
+                yield stream
+        except zlib.error as exc:
+            # A damaged DEFLATE block can raise zlib.error instead of BadGzipFile.
+            raise ValueError(f"Invalid compressed FASTQ: {exc}") from exc
 
     lens = [[], []]
     poly = [0, 0]
@@ -116,9 +129,15 @@ def paired_profile(fq1, fq2, max_reads=2000):
                 qual = stream.readline().rstrip("\r\n")
                 if not head.startswith("@") or not head[1:].strip() or not seq or not plus.startswith("+") or len(seq) != len(qual):
                     raise ValueError(f"Malformed or unpaired FASTQ record {i+1}, mate {j+1}")
-                key = head[1:].split()[0]
+                fields = head[1:].split()
+                key = fields[0]
                 if key.endswith(("/1", "/2")) and not key.endswith(f"/{j+1}"):
                     raise ValueError(f"Unexpected mate number at pair {i+1}")
+                # Only interpret an explicit CASAVA read field, not arbitrary
+                # descriptions such as an SRA read length or run annotation.
+                if len(fields) > 1 and re.fullmatch(r"[12]:[YN]:[0-9]+:\S*", fields[1]):
+                    if fields[1][0] != str(j + 1):
+                        raise ValueError(f"Unexpected CASAVA mate number at pair {i+1}")
                 keys.append(re.sub(r"/[12]$", "", key))
                 lens[j].append(len(seq))
                 poly[j] += "TTTTTTTTTT" in seq.upper()
@@ -127,7 +146,7 @@ def paired_profile(fq1, fq2, max_reads=2000):
     n = len(lens[0])
     if not n:
         raise ValueError("Empty FASTQ mate")
-    return [(n, round(p*100/n, 2), float(sorted(lengths)[n//2])) for p, lengths in zip(poly, lens)]
+    return [(n, round(p*100/n, 2), float(statistics.median(lengths))) for p, lengths in zip(poly, lens)]
 
 
 def scaled_tpm(counts, tpm, samples):

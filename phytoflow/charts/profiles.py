@@ -16,10 +16,12 @@ from matplotlib.patches import PathPatch, Rectangle, Wedge
 from matplotlib.path import Path as MplPath
 
 from .circos import limits, polar
+from .style import chart_colorbar, contrast_ink, correlation_label, get_cmap
 from .studio_common import (
     INK,
     axis_labels,
     canvas,
+    compact_legend,
     label,
     note,
     numeric,
@@ -27,7 +29,6 @@ from .studio_common import (
     target_ids,
     unique_colors,
 )
-from .style import get_cmap
 
 
 @register("radial_heatmap", 200000)
@@ -70,7 +71,7 @@ def radial_heatmap(c, o):
     if diverging:
         extreme = max(abs(norm.vmin), abs(norm.vmax))
         norm = Normalize(-extreme, extreme)
-    cmap = plt.get_cmap(get_cmap(o["palette"], diverging=True) if diverging else "viridis")
+    cmap = plt.get_cmap(get_cmap(o, diverging=diverging, fallback=None if diverging else "viridis"))
     transform = {"z": "Row z score", "raw": "Raw value", "log": "log₂(x+1)"}[kind]
     crowded = rows > 50 or max(map(len, c["gene"])) > 10
     if crowded:
@@ -139,16 +140,14 @@ def radial_heatmap(c, o):
             fontsize=7.5,
             color=INK,
         )
-    for i, (name, color) in enumerate(colors.items()):
-        fig.text(
-            0.77 + (i // 5) * 0.12,
-            0.25 - (i % 5) * 0.036,
-            "●  " + label(name, 11),
-            color=color,
-            weight="bold",
-            fontsize=8,
-        )
-    cb = fig.colorbar(
+    if o["legend_pos"] == "auto" and not o["legend_ncol"]:
+        for i, (name, color) in enumerate(colors.items()):
+            fig.text(0.77 + (i // 5) * 0.12, 0.25 - (i % 5) * 0.036, "●  " + label(name, 11),
+                     color=color, weight="bold", fontsize=8)
+    else:
+        compact_legend(fig, colors, o)
+    cb = chart_colorbar(
+        fig, o,
         ScalarMappable(norm=norm, cmap=cmap),
         cax=fig.add_axes([0.17, 0.09 if crowded else 0.106, 0.41, 0.023]),
         orientation="horizontal",
@@ -200,7 +199,7 @@ def module_trait(c, o):
     tested = np.isfinite(sig)
     significant = sig <= o["alpha"]
     bubble = o["view"] == "bubbles"
-    cmap = plt.get_cmap(get_cmap(o["palette"], diverging=True))
+    cmap = plt.get_cmap(get_cmap(o, diverging=True))
     caption = "Provided correlations" + (
         f"   /   * adjusted P ≤ {o['alpha']}" if tested.any() else "   /   No adjusted P supplied"
     )
@@ -213,7 +212,7 @@ def module_trait(c, o):
     ax.set(xlim=(-0.5, len(traits) - 0.5), ylim=(len(mods) - 0.5, -0.5))
     ax.spines[:].set_visible(False)
     ax.set_xticks(
-        range(len(traits)), [label(t, 18) for t in traits], rotation=28, ha="right", fontsize="small"
+        range(len(traits)), [label(t, 18) for t in traits], fontsize="small"
     )
     ax.set_yticks(
         range(len(mods)), [label(m, 23) for m in mods], fontsize=min(9, o["height"] * 31 / len(mods))
@@ -242,7 +241,7 @@ def module_trait(c, o):
         if tested[i, j]:
             tip += f" · adjusted P = {float(sig[i, j])!r}"
         hits.append((ax, (j, i), tip))
-        text = (format(v, ".2g") if abs(v) < 0.005 and v else f"{v:.2f}") if o["labels"] else ""
+        text = correlation_label(v) if o["labels"] else ""
         if bubble and len(mods) > 14 and o["labels"]:
             # Separate the numeric label from the bubble, preserving area as the only size encoding.
             ax.collections[-1].set_offsets([[j - 0.28, i]])
@@ -254,7 +253,7 @@ def module_trait(c, o):
                 text,
                 ha="center",
                 va="center",
-                color="white" if abs(v) > 0.6 and not bubble else INK,
+                color=contrast_ink(fill) if not bubble else INK,
                 fontsize=max(
                     5,
                     min(8 if bubble else 9, 40 * o["width"] / len(traits) / 4, 34 * o["height"] / len(mods)),
@@ -264,7 +263,8 @@ def module_trait(c, o):
                 if bubble and len(mods) <= 14
                 else None,
             )
-    cb = fig.colorbar(
+    cb = chart_colorbar(
+        fig, o,
         ScalarMappable(norm=Normalize(-1, 1), cmap=cmap), cax=fig.add_axes([0.86, 0.25, 0.026, 0.52])
     )
     cb.set_label("Correlation (r)", fontsize="small")
@@ -357,6 +357,13 @@ def sample_map(c, o):
     size = min(o["size"], 24 / np.sqrt(max(sum(k.values()) for k in sites.values())))
     if o["view"] == "world" or crowded:
         size *= 0.35
+    compact_legend(fig, colors, o, y=0.051)
+    # Measure after the equal-aspect map has settled. All pies, including
+    # singletons drawn later, reserve space in display coordinates.
+    ax.apply_aspect()
+    scale = fig.dpi / 72
+    centers = ax.transData.transform(list(sites))
+    radii = np.array([size * np.sqrt(sum(v.values())) for v in sites.values()]) * scale
     used = []
     for p, values in sorted(sites.items(), key=lambda kv: -sum(kv[1].values())):
         count = sum(values.values())
@@ -372,22 +379,32 @@ def sample_map(c, o):
         ax.add_artist(AnnotationBbox(box, p, frameon=False, pad=0, zorder=4, annotation_clip=False))
         if o["labels"] and count > 1 and o["view"] != "world":
             base = ax.transData.transform(p)
-            if any(np.hypot(*(base - last)) < 21 for last in used):
-                continue
-            used.append(base)
-            ax.annotate(
+            text = ax.annotate(
                 str(count),
                 p,
-                xytext=(rad + 1, rad * 0.55),
+                xytext=(0, 0),
                 textcoords="offset points",
+                ha="center", va="center",
                 color=INK,
                 fontsize="x-small",
                 bbox={"fc": "white", "lw": 0, "pad": 0.4, "alpha": 0.8},
                 zorder=5,
             )
-    from .studio_common import compact_legend
-
-    compact_legend(fig, colors, y=0.051)
+            bounds_px = text.get_window_extent(fig.canvas.get_renderer()).padded(1.2 * scale)
+            half = np.array([bounds_px.width, bounds_px.height]) / 2
+            for dx, dy in ((1, .6), (-1, .6), (1, -.6), (-1, -.6), (0, 1), (0, -1), (1, 0), (-1, 0)):
+                offset = (rad + 2 + half / scale) * (dx, dy)
+                candidate = bounds_px.translated(*(offset * scale))
+                if not ax.bbox.contains(*candidate.min) or not ax.bbox.contains(*candidate.max):
+                    continue
+                gap = np.maximum(np.abs(centers - (base + offset * scale)) - half, 0)
+                if np.any(np.hypot(*gap.T) <= radii) or candidate.count_overlaps(used):
+                    continue
+                text.set_position(offset)
+                used.append(candidate)
+                break
+            else:
+                text.remove()
     note(fig, "WGS84   ·   Plate carrée   ·   Natural Earth 1:110m land    /    Overview only")
     return fig, {
         "_data": (

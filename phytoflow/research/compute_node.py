@@ -49,13 +49,30 @@ def _cgroup_memory(total, available, mount=Path("/sys/fs/cgroup"), proc=Path("/p
             if cap > 0 and used >= 0:
                 total = min(total, cap) if total is not None else cap
                 left = max(0, cap - used)
-                available = min(available, left) if available is not None else left
+                # A limit is an upper bound, never a measurement of free RAM.
+                if available is not None:
+                    available = min(available, left)
         except (OSError, ValueError):
             pass
         if leaf == mount:
             break
         leaf = leaf.parent
     return total, available
+
+
+def _meminfo_bytes(raw, field):
+    """Read one Linux RAM field. Missing fields and malformed data are distinct."""
+    for row in raw.splitlines():
+        key, sep, value = row.partition(":")
+        if key == field and sep:
+            fields = value.split()
+            if len(fields) != 2 or fields[1] != "kB" or not fields[0].isdigit():
+                raise ValueError("Invalid memory field: " + field)
+            amount = int(fields[0]) * 1024
+            if amount > 2**63 or (field == "MemTotal" and not amount):
+                raise ValueError("Out-of-range memory field: " + field)
+            return amount
+    return None
 
 
 def memory():
@@ -73,12 +90,12 @@ def memory():
             return status.total, status.available
         return None, None
     if sys.platform.startswith("linux"):
-        info = {}
-        for row in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
-            key, _, value = row.partition(":")
-            if key in {"MemTotal", "MemAvailable"}:
-                info[key] = int(value.split()[0]) * 1024
-        return _cgroup_memory(info.get("MemTotal"), info.get("MemAvailable"))
+        raw = Path("/proc/meminfo").read_text(encoding="ascii")
+        total = _meminfo_bytes(raw, "MemTotal")
+        available = _meminfo_bytes(raw, "MemAvailable")
+        if total is None or (available is not None and available > total):
+            return None, None
+        return _cgroup_memory(total, available)
     if sys.platform == "darwin":
         import re
         total = int(subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"], timeout=4))
@@ -112,15 +129,18 @@ def capacity(work, reader=memory):
     except (OSError, AttributeError):
         cpus = os.cpu_count()
     basis = "reclaimable" if sys.platform == "darwin" else "available"
-    if available is None and sys.platform.startswith("linux"):
-        # Some WSL1 kernels only expose MemFree. Never count swap as available RAM.
+    if total is not None and available is None and sys.platform.startswith("linux"):
+        # WSL1 can report MemTotal and MemFree without MemAvailable. Only use
+        # this fallback after a successful probe. Do not retry a failed reader
+        # against the local host or use swap/cgroup headroom in place of RAM.
         try:
             raw = Path("/proc/meminfo").read_text("ascii")
-            if "MemAvailable:" not in raw:
-                amount = next(int(row.split()[1]) * 1024 for row in raw.splitlines() if row.startswith("MemFree:"))
-                total, available = _cgroup_memory(total, amount)
+            amount = _meminfo_bytes(raw, "MemFree")
+            physical = _meminfo_bytes(raw, "MemTotal")
+            if "MemAvailable:" not in raw and amount is not None and physical is not None and amount <= physical:
+                total, available = _cgroup_memory(total, min(total, amount))
                 basis = "free"
-        except (StopIteration, OSError, ValueError, IndexError):
+        except (OSError, ValueError):
             pass
     return dict(cpus=cpus, total=total, available=available, disk=free, writable=writable,
                 approximate=basis != "available", basis=basis if available is not None else "unknown")

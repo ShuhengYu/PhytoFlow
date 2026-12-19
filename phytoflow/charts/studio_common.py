@@ -13,7 +13,7 @@ import numpy as np
 from matplotlib import rc_context
 
 from .studio_catalog import STUDIO_SPECS
-from .style import get_palette, publication_fonts
+from .style import THEMES, chart_legend, finish_figure, get_palette, publication_fonts, style_options
 
 INK = "#203546"
 MUTED = "#5C7082"
@@ -39,6 +39,7 @@ def target_ids(text):
 
 def options(spec, raw):
     opts = dict(raw)
+    opts.update(style_options(raw))
     for opt in spec.options:
         v = opts.get(opt.key, opt.default)
         if opt.input_type == "number":
@@ -114,6 +115,7 @@ def register(name, max_rows):
                 {"font.family": fonts, "text.parse_math": False, "font.size": raw.get("font_size", 10)}
             ):
                 fig, stats = fn(cols, opts)
+                finish_figure(fig, opts, tight=False)
                 headers, rows = stats.pop("_data")
                 stats["_table"] = plot_table(headers, rows, preserve=name == "module_trait")
                 if hits := stats.pop("_hits", None):
@@ -189,8 +191,8 @@ def unique_colors(keys, opts, limit=12):
     keys = list(dict.fromkeys(keys))
     if len(keys) > limit or "" in keys:
         raise ValueError(f"Use at most {limit} distinct, non-empty group names.")
-    colors = get_palette(opts["palette"], len(keys))
-    if len(set(colors)) < len(keys):
+    colors = get_palette(opts, len(keys))
+    if not opts["custom_colors"] and len(set(colors)) < len(keys):
         colors = [plt.get_cmap("turbo")(float(i)) for i in np.linspace(0.07, 0.94, len(keys))]
     return dict(zip(keys, colors))
 
@@ -198,7 +200,9 @@ def unique_colors(keys, opts, limit=12):
 def canvas(o, title, caption=""):
     fig = plt.figure(figsize=(o["width"], o["height"]))
     fs = plt.rcParams["font.size"]
-    fig.text(0.5, 0.96, o["title"] or title, color=INK, fontsize=fs + 2, weight="bold", ha="center", va="top")
+    theme = THEMES[o["theme"]]
+    fig.text(0.5, 0.96, o["title"] or title, color=theme.ink, fontsize=fs + theme.title_extra,
+             weight="bold", ha="center", va="top")
     if caption:
         fig.text(
             0.5,
@@ -221,15 +225,17 @@ def axis_labels(ax, o, x="", y=""):
     ax.set_ylabel(o["ylabel"] or y, weight="normal", color=INK)
 
 
-def compact_legend(fig, colors, *, y=0.032):
+def compact_legend(fig, colors, opts, *, y=0.032):
     from matplotlib.lines import Line2D
 
     handles = [
         Line2D([], [], marker="o", color=v, ms=6, linestyle="", label=label(k, 38 if len(colors) < 3 else 19))
         for k, v in colors.items()
     ]
-    fig.legend(
+    chart_legend(
+        fig, opts,
         handles=handles,
+        side="bottom" if opts["legend_ncol"] else None,
         loc="lower center",
         ncol=3 if len(handles) == 6 else min(5, len(handles)),
         frameon=False,

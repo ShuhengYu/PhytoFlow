@@ -21,9 +21,9 @@ from phytoflow.charts.demo_data import get_demo_tsv
 from phytoflow.charts.io_parser import ParsedTable, parse_delimited_text, parse_local_file, parse_uploaded_payload
 from phytoflow.charts.renderers_advanced import ADVANCED_RENDERERS
 from phytoflow.charts.renderers_basic import BASIC_RENDERERS
-from phytoflow.charts.renderers_omics import OMICS_RENDERERS
+from phytoflow.charts.renderers_omics import OMICS_RENDERERS, VOLCANO_LOG10, volcano_log_method
 from phytoflow.charts.specs import CHART_SPEC_MAP, CHART_SPECS, ChartSpec
-from phytoflow.charts.style import JOURNAL_PALETTES, publication_rc, save_figure_bundle
+from phytoflow.charts.style import JOURNAL_PALETTES, THEMES, publication_rc, save_figure_bundle, style_options
 from phytoflow.charts.table_check import DERIVED, LIMIT as DIAGNOSTIC_LIMIT, derived_difference, replay_recipe
 from phytoflow.charts.studio_common import STUDIO_RENDERERS, options as studio_options
 from phytoflow.charts import synteny, circos, networks, profiles as _profile_charts  # noqa: F401 (register renderers)
@@ -89,10 +89,22 @@ def auto_map_columns(spec: ChartSpec, table: ParsedTable) -> Dict[str, object]:
             continue
         if role.kind == "multi_any":
             picks = [c for c in all_cols if c not in used]
-            mapping[role.key] = picks[:8]
-            used.update(picks[:8])
+            mapping[role.key] = picks if len(picks) <= 8 else []
+            used.update(mapping[role.key])
             continue
 
+        # Numeric chromosome names are identifiers. Guessing a raw probability
+        # from a position, allele frequency or adjusted P changes the analysis.
+        if spec.id in ("gwas_manhattan", "gwas_qq") or role.key == "chrom":
+            aliases = [h.casefold().replace("_", "") for h in role.hints]
+            if role.key == "pval":
+                aliases += ["rawp", "praw", "rawpvalue"]
+            chosen = next((c for hint in aliases for c in all_cols
+                           if c not in used and c.lstrip("#").casefold().replace("_", "").replace("-", "") == hint), "")
+            mapping[role.key] = chosen
+            if chosen:
+                used.add(chosen)
+            continue
         pool = num_cols if role.kind == "numeric" else (cat_cols if role.kind == "categorical" else all_cols)
         if not pool:
             pool = all_cols
@@ -171,6 +183,8 @@ class BioChartManager:
             "version": __version__,
             "total": len(CHART_SPECS),
             "palettes": list(JOURNAL_PALETTES.keys()),
+            "palette_colors": JOURNAL_PALETTES,
+            "theme_colors": {key: preset.colors for key, preset in THEMES.items()},
             "categories": [
                 {"id": "all", "label_zh": "全部图表", "label_en": "All Charts", "count": len(CHART_SPECS)},
                 {"id": "studio", "label_zh": "研究专题", "label_en": "Research", "count": len(STUDIO_RENDERERS)},
@@ -245,6 +259,7 @@ class BioChartManager:
         delimiter: str = "auto",
         sheet_name: Optional[str] = None,
         source_kind: str = "upload",
+        wgcna: bool = False,
     ) -> Dict[str, object]:
         table = parse_uploaded_payload(
             filename=filename,
@@ -254,6 +269,7 @@ class BioChartManager:
             delimiter=delimiter,
             sheet_name=sheet_name,
             source_kind=source_kind,
+            source_meta={"wgcna": True} if wgcna and chart_id == "interaction_network" else None,
         )
         return self.store_dataset(table, chart_id=chart_id)
 
@@ -322,13 +338,19 @@ class BioChartManager:
                 effective_map[role.key] = auto_map.get(role.key, "")
 
         clean_opts = dict(options or {})
-        if chart_id in ("corr_heatmap", "cluster_heatmap") and table.warnings:
-            raise ValueError("Incomplete matrix / 导入表被截断，请缩小矩阵后重试。 " + str(table.warnings[0]))
+        clean_opts.update(style_options(clean_opts))
+        # This is a recipe version, not an editable plotting option.
+        clean_opts.pop("_volcano_log10", None)
+        # A preview may be truncated. No figure or archive should be.
+        if table.warnings:
+            raise ValueError("Incomplete input / 导入表被截断。请明确选取需要的行、列后再导入。 " + " ".join(table.warnings))
         if chart_id == "corr_heatmap":
             clean_opts.setdefault("p_adjust", "bh")
+        if chart_id == "interaction_network" and table.source_meta.get("wgcna"):
+            if clean_opts.get("directed"):
+                raise ValueError("WGCNA co-expression edges are undirected / WGCNA 共表达边没有调控方向。")
+            clean_opts["directed"] = False
         if spec.category == "studio":
-            if table.warnings:
-                raise ValueError("Subset this table before plotting. " + " ".join(table.warnings))
             clean_opts.pop("_job_chrom_lengths", None)
             if chart_id == "synteny_atlas" and (
                 table.source_meta.get("rank_only") or not all(effective_map.get(f"length_{s}") for s in "ab")
@@ -368,11 +390,17 @@ class BioChartManager:
             "font_size": font_size,
         }
 
+        render_opts = clean_opts
+        if chart_id == "volcano_plot":
+            method = volcano_log_method(table.source_meta) if table.source_kind == "bundle" else VOLCANO_LOG10
+            recipe["volcano_log10"] = method
+            render_opts = dict(clean_opts, _volcano_log10=method)
+
         with self._render_lock:
-            with publication_rc(font_size=font_size):
+            with publication_rc(font_size=font_size, theme=clean_opts["theme"]):
                 existing = set(plt.get_fignums())
                 try:
-                    fig, stats_meta = renderer(table.df, effective_map, clean_opts)
+                    fig, stats_meta = renderer(table.df, effective_map, render_opts)
                     inspector = stats_meta.pop("_inspect", None)
                     plot_tsv = stats_meta.pop("_table", None)
                     if spec.category == "studio":
@@ -471,6 +499,8 @@ class BioChartManager:
 def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_dir: Path, *,
                           allow_derived_roundoff: bool = False) -> Dict[str, str]:
     """Standalone helper used by exported `reproduce_chart.py` scripts."""
+    if recipe.get("import_warnings"):
+        raise ValueError("Incomplete source table. Re-export the chart from the complete input.")
     chart_id = str(recipe["chart_id"])
     renderer = ALL_RENDERERS[chart_id]
     # This is the normalized export, not the original upload. In particular a
@@ -487,12 +517,18 @@ def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_di
         data_tsv = raw.decode("utf-8")
     else:
         table = parse_local_file(data_tsv_path, encoding="utf-8", delimiter="tab", source_kind="reproduce")
+        if table.warnings:
+            raise ValueError("Incomplete source table. " + " ".join(table.warnings))
         df, data_tsv = table.df, table.to_tsv(max_rows=None)
     opts = dict(recipe.get("options") or {})
+    opts.update(style_options(opts))
+    recipe = dict(recipe, options=opts)
+    if chart_id == "volcano_plot":
+        opts = dict(opts, _volcano_log10=volcano_log_method(recipe))
     dpi = int(recipe.get("dpi", 300))
     font_size = float(recipe.get("font_size", 10.0))
     with MPL_RENDER_LOCK:
-        with publication_rc(font_size=font_size):
+        with publication_rc(font_size=font_size, theme=opts["theme"]):
             fig, stats = renderer(df, dict(recipe.get("mapping") or {}), opts)
             try:
                 plot_tsv = stats.get("_table")

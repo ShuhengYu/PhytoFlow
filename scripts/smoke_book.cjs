@@ -95,6 +95,13 @@ async function run(browser,p){
  }
  await click("[data-view=research]");await p.waitForSelector("#rs-output svg");
  await render("#rs-add",4);
+ // A warning-free demo never entered the warning lookup used by Add to report.
+ // Exercise a localized warning and a future code using the same demo SVG.
+ await p.route("**/api/evolution/demo",async route=>{
+   const response=await route.fetch(),json=await response.json();
+   json.summary.warnings.push("ks_sampled","new_warning_for_test");
+   await route.fulfill({response,json});
+ },{times:1});
  await click("[data-view=evolution]");await p.waitForSelector("#ex-picture svg",{timeout:50000});
  await render("#ex-story",5);
  await click("[data-view=evidence]");await p.waitForSelector("#ev-results:visible");
@@ -129,6 +136,10 @@ async function run(browser,p){
  await p.setInputFiles("#ws-files",{...result,mimeType:"application/zip"});
  await click("[data-intake=story]");await waitCount(8);await p.waitForSelector("#book-title");
  assert.equal(await p.inputValue("#book-title"),"Example <α> & 01");
+ await click('[data-index="4"]');
+ const method=await read("#book-talk + p");
+ assert.match(method,/Ks is sampled by whole blocks|Ks 仅取预先抽中的整区块/);
+ assert.match(method,/new_warning_for_test/);
  await click('[data-index="1"]');assert.match(await p.inputValue("#book-caption"),/scientific/);
  assert.equal(await p.inputValue("#book-talk"),short);
  await click("#book-brief");

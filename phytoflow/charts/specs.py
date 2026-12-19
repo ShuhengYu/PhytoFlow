@@ -246,6 +246,7 @@ CHART_SPECS: List[ChartSpec] = [
         ),
         options=(
             OptionSpec("donut", "圆环图样式 (Donut)", "Donut Style", "checkbox", True),
+            OptionSpec("module_colors", "按模块色名配色 (WGCNA)", "Use module color names (WGCNA)", "checkbox", False),
             OptionSpec("show_count", "标签附带绝对数值", "Show Absolute Counts", "checkbox", True),
         ),
         tags=("pie", "donut", "饼图", "圆环图", "占比"),
@@ -329,6 +330,7 @@ CHART_SPECS: List[ChartSpec] = [
         ),
         options=(
             OptionSpec("stat_test", "组间统计检验", "Statistical Test", "select", "mannwhitney", (("mannwhitney", "Mann-Whitney U"), ("ttest", "Welch t-test"), ("none", "None"))),
+            OptionSpec("module_colors", "按模块色名配色 (WGCNA)", "Use module color names (WGCNA)", "checkbox", False),
             OptionSpec("show_inner_box", "内嵌迷你箱线图", "Embedded Box Plot", "checkbox", True),
         ),
         compatible_job_files=("physicochemical_table.tsv", "kaks_pairs.tsv"),
@@ -395,6 +397,8 @@ CHART_SPECS: List[ChartSpec] = [
         options=(
             OptionSpec("area_fill", "填充半透明误差/面积带", "Shaded Ribbon / Area", "checkbox", True),
             OptionSpec("markers", "显示数据节点标记", "Show Markers", "checkbox", True),
+            OptionSpec("step", "阶梯线（向右保持）", "Step lines (hold to the right)", "checkbox", False),
+            OptionSpec("n50", "N50 参考线（x = 50）", "N50 guide (x = 50)", "checkbox", False),
         ),
         tags=("line", "area", "time series", "折线图", "时间序列"),
         thumbnail_svg=THUMBNAILS["line_area"],

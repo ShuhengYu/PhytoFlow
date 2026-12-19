@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import time
+from io import BytesIO
 from pathlib import Path
+from xml.etree import ElementTree
 
+import pandas as pd
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from phytoflow.api.app import create_app
 from phytoflow.core.gene_family import (
+    PLANT_CIS_LIBRARY,
     classify_duplication_mode,
     compute_nei_gojobori_kaks,
     compute_physicochemical_properties,
     scan_plant_cis_elements,
 )
+from phytoflow.core.gf_report_builder import plot_kaks_selection
 
 
 def test_expasy_physicochemical_properties() -> None:
@@ -77,6 +83,17 @@ def test_offline_plant_cis_element_scanner_both_strands() -> None:
     assert len(hits) >= 4
 
 
+def test_kaks_small_histogram_has_integer_pair_counts(tmp_path: Path) -> None:
+    pairs = pd.DataFrame({"Ka": [.1, .1, .3], "Ks": [1.] * 3, "Ka_Ks": [.1, .1, .3],
+                          "duplication_type": ["Dispersed"] * 3})
+    files = plot_kaks_selection(pairs, tmp_path / "pairs")
+    assert set(files) == {"png", "svg", "pdf"}
+    axis = ElementTree.parse(files["svg"]).find(".//*[@id='matplotlib.axis_4']")
+    assert axis is not None
+    ticks = [node.text for node in axis.findall(".//{*}text") if node.text != "Number of Gene Pairs"]
+    assert ticks == ["0", "1", "2"]
+
+
 def test_local_gene_family_demo_e2e_via_api(tmp_path: Path) -> None:
     app = create_app(data_dir=tmp_path)
     client = TestClient(app)
@@ -107,8 +124,14 @@ def test_local_gene_family_demo_e2e_via_api(tmp_path: Path) -> None:
     m = final["summary_metrics"]
     assert m["family_members"] == 24
     assert m["chromosomes"] == 3
-    assert client.get(f"/api/jobs/{job_id}/file/four_in_one_svg").status_code == 200
-    assert client.get(f"/api/jobs/{job_id}/file/chromosome_svg").status_code == 200
-    assert client.get(f"/api/jobs/{job_id}/file/cis_svg").status_code == 200
-    assert client.get(f"/api/jobs/{job_id}/file/kaks_svg").status_code == 200
+    for key in ("four_in_one", "chromosome", "cis", "kaks", "linked_expr"):
+        url = f"/api/jobs/{job_id}/file/{key}_"
+        with Image.open(BytesIO(client.get(url + "png").content)) as png:
+            assert all(abs(dpi - 300) < .01 for dpi in png.info["dpi"])
+        assert client.get(url + "pdf").content.startswith(b"%PDF-")
+        svg = ElementTree.fromstring(client.get(url + "svg").content)
+        assert not svg.findall(".//{*}image")
+        if key == "cis":
+            labels = {node.text for node in svg.findall(".//{*}text")}
+            assert {category for _, category, _, _ in PLANT_CIS_LIBRARY} <= labels
     assert client.get(f"/api/jobs/{job_id}/file/report_html").status_code == 200

@@ -493,15 +493,56 @@ window.Research = (() => {
       }
     }catch(e){list.textContent=e.message;}
   }
-  async function fromFit(fit,module="",review=null){
-    if(!replaceOK("network"))return;
-    const d=fresh("network",fit.meta.synthetic),m=fit.meta;
-    Object.assign(d.data,{primary:review?.primary||fit.primary,secondary:fit.secondary,module,groups:Object.values(m.groups).join(", "),
+  async function fromFit(fit,module="",review=null,plotIfCurrent=null){
+    if(!plotIfCurrent&&!replaceOK("network"))return;
+    const m=fit.meta;
+    const data={primary:review?.primary||fit.primary,secondary:fit.secondary,module,groups:Object.values(m.groups).join(", "),
       hub:m.settings.hub,weight:m.settings.weight,fit_origin:{rule:fit.summary.rule,trait:review?.trait||m.settings.target,original_trait:m.settings.target,
-        power:fit.summary.power,policy:m.settings.edge_policy,passing:fit.summary.passing_edges,exported:fit.summary.exported_edges,min_weight:m.settings.weight}});
+        power:fit.summary.power,policy:m.settings.edge_policy,passing:fit.summary.passing_edges,exported:fit.summary.exported_edges,min_weight:m.settings.weight}};
+    if(plotIfCurrent){
+      // Reuse the filter without replacing the user's network draft.
+      const res=await api("/api/research/network",{method:"POST",body:JSON.stringify({...data,analysis:"network",synthetic:m.synthetic})});
+      if(plotIfCurrent()&&current==="research"&&networkMode==="fit")return plotNetwork(data,res.plot.strongest.slice(0,60),false,m.synthetic);
+      return;
+    }
+    const d=fresh("network",m.synthetic);
+    Object.assign(d.data,data);
     networkMode="filter";d.started=true;drafts.set("network",d);show();
     $("rs-form").scrollIntoView({block:"center"});
     await run();
+  }
+  function plotNetwork(data,edges,visible,demo){
+    if(!edges.length)throw Error(L("当前筛选没有可绘制的 TOM 边。","No TOM edges passed this filter."));
+    const origin=data.fit_origin, module=data.module.trim()||"All modules", trait=origin?.trait||"unspecified";
+    const revised=origin?.original_trait&&origin.trait!==origin.original_trait;
+    const rule=origin?" · β "+origin.power+" "+({manual:"manual",first_eligible:"first eligible",exploratory_fallback:"exploratory fallback"})[origin.rule]:"";
+    const strategy=(visible?"Visible ":"Top ")+edges.length;
+    const fit=(revised?" (recalc.)":"")+rule;
+    const suffix=fit+" · TOM ≥ "+data.weight+" · "+strategy+(visible?" (candidate + degree)":" by weight");
+    // Keep the exact threshold and the GS source within Studio's 120-character limit.
+    const limit=120-(demo?"Synthetic · ".length:0);
+    let title="WGCNA · "+module+" · GS "+trait+suffix;
+    if(Array.from(title).length>limit){
+      const short=fit+" · TOM≥"+data.weight+" · "+strategy;
+      const room=limit-"WGCNA ·  · GS ".length-short.length;
+      const clip=(value,other)=>FitPlots.vector.clip(value,Math.max(Math.floor(room/2),room-Array.from(other).length));
+      title="WGCNA · "+clip(module,trait)+" · GS "+clip(trait,module)+short;
+    }
+    const rows=[["source","target","weight"],...edges.map(r=>r.slice(0,3))];
+    const labels=Math.min(40,new Set(edges.flatMap(([a,b])=>[a,b])).size);
+    return window.BioCharts.openResearch("interaction_network",rows,{directed:false,wgcna:true,labels,title},demo);
+  }
+  function networkActions(d,p){
+    const cap=p.strongest.length, n=Math.min(d.mode.top||60,cap);
+    const choices=[...new Set([30,60,100,150,200,cap].filter(v=>v<=cap))];
+    const module=d.data.module.trim()||L("全部模块","All modules");
+    return `<small>${esc(module)} · TOM ≥ ${d.data.weight} · ${L("可见子网按候选、度数优先，含 ","Visible subgraph prioritizes candidates and degree, with ")}${p.edges.length}
+      ${L(" 条边。最强边按筛选后全部导出边的权重降序选取。工坊只绘制所选边及其端点。无向共表达不代表调控方向。"," edges. Top N ranks all filtered export edges by descending weight. Studio plots only these edges and their endpoints. Undirected co-expression does not imply regulatory direction.")}</small>
+      <div class="rs-actions">
+        ${p.edges.length?button("studio-visible",L("将当前可见子网送入绘图工坊","Visible subgraph → Studio"),"primary"):""}
+        ${cap?`<label class="rs-inline">${L("边数","Edges")} <select id="rs-top-edges">${choices.map(v=>`<option ${v===n?"selected":""}>${v}</option>`).join("")}</select></label>
+          ${button("studio",L("最强 TOM 边 → 绘图工坊","Top N TOM edges → Studio"))}`:L("没有符合条件的边。","No edges passed the filter.")}
+      </div>`;
   }
   function flows(d,box){
     const k=kind, p=d.result.plot, f=drafts.get("family");
@@ -511,18 +552,17 @@ window.Research = (() => {
     const chart={
       assembly:L("Nx 曲线","Nx curves"),pan:L("泛与核心累积曲线","Pan/core curves"),family:L("成员数","Member counts"),
       panfamily:d.mode.focus!=null?L("当前页位点的内群检出状态","Ingroup calls for displayed loci"):L("本页家族的内群检出状态","Ingroup calls for displayed families"),
-      rna:L("差异基因数","DE counts"),network:L("最强边 · 最多 60 条","Strongest edges · up to 60")
+      rna:L("差异基因数","DE counts")
     }[k];
-    const hasChart=k!=="network"||p.strongest.length;
     const note=d.data.fit_origin;
     const el=document.createElement("section");el.className="rs-flow";
     el.innerHTML=`<strong>${L("继续分析","Continue with results")}</strong>
       ${note?`<p class="rs-caption rs-caution">WGCNA · ${esc(note.trait)}${note.original_trait&&note.trait!==note.original_trait?L("（重算 GS，原始目标 "," (GS recalculated, fitted target ")+esc(note.original_trait)+")":""} · β ${+note.power} · ${esc(FitPlots.rule(note.rule))} · ${esc(note.policy)} · TOM ≥ ${note.min_weight} · ${note.exported} / ${note.passing}
       ${L("条边已转入。度数及孤立节点仅代表导出子图。","edges transferred. Degree and isolates describe this subgraph only.")}</p>`:""}
-      <div class="rs-actions">${hasChart?b("studio",L("送入绘图工坊 · ","Studio · ")+chart):""}
+      ${k==="network"?networkActions(d,p):`<div class="rs-actions">${b("studio",L("送入绘图工坊 · ","Studio · ")+chart)}
       ${k==="pan"?b("to-pf",L("拷贝表与外类群 → 泛基因家族","Counts & outgroups → Pan-families")):""}
       ${k==="family"?b("go-rna",L("与同版转录组联查","Join with matching RNA")):""}
-      ${k==="rna"?b("wgcna",L("计数与分组 → WGCNA","Counts and design → WGCNA")):""}</div>
+      ${k==="rna"?b("wgcna",L("计数与分组 → WGCNA","Counts and design → WGCNA")):""}</div>`}
       ${k==="panfamily"?`<small>${L("按本页各行汇总全部内群，区分检出、未检出和未知。外类群不计入。","All ingroup materials per displayed row. Present, absent and unknown are kept separate. Outgroups excluded.")}</small>`:""}
       ${k==="family"?`<small>${L("进入多处理比较后选择一份参考，按基因 ID 精确联查。","In Multiple treatments, select one reference to match exact gene IDs.")}</small>`:""}
       ${k==="rna"?`<div class="rs-split">
@@ -562,13 +602,17 @@ window.Research = (() => {
       }catch(e){d.error=e.message;}
       finally{d.busy=false;d.progress="";repaint(d);}
     });
+    if(k==="network"){
+      const count=$("rs-top-edges");
+      if(count)count.onchange=()=>{d.mode.top=+count.value;};
+      bind("studio-visible",()=>plotNetwork(d.data,p.edges,true,d.demo));
+      bind("studio",()=>plotNetwork(d.data,p.strongest.slice(0,+count.value),false,d.demo));
+      return;
+    }
     bind("studio",async()=>{
       const bar={show_points:false,show_sig:false,err_type:"none"};
       let id="grouped_bar",settings=bar,rows;
-      if(k==="network"){
-        id="interaction_network";settings={directed:false,title:"TOM · top "+p.strongest.length};
-        rows=[["source","target","weight"],...p.strongest.map(r=>r.slice(0,3))];
-      }else if(k==="panfamily"){
+      if(k==="panfamily"){
         const focus=p.loci[d.mode.focus],start=20*(d.mode.row||0);
         const view=(focus||p.heat).slice(start,start+20);
         rows=[["x","y","group"]];
@@ -586,7 +630,7 @@ window.Research = (() => {
         id="line_area";settings={area_fill:false,markers:false};
         if(k==="assembly"){
           rows=[["x","y","group"],...p.curves.flatMap(([name,curve])=>curve.map((y,i)=>[i+1,y/1e6,name]))];
-          settings={...settings,xlabel:"x (%)",ylabel:"Nx (Mb)"};
+          settings={...settings,step:true,n50:true,title:"Assembly continuity",xlabel:"Cumulative assembly length (%)",ylabel:"Nx (Mb)"};
         }else{
           rows=[["x","y","group"],...p.curve.flatMap(([x,a,c])=>[[x,a,"Pan"],[x,c,"Core"]])];
           settings={...settings,xlabel:"Materials",ylabel:"Expected groups"};

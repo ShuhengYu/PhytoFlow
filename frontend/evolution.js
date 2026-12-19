@@ -2128,7 +2128,7 @@
     case "copy-return":return change({chart:"copies",copies:{family:V().family,page:S().observed_page}});
     case "close":return closeDialog();
     case "story-add":{
-      const kind=V().chart,report=S();
+      const kind=V().chart,report=S(),warning=warnings();
       return Story.add({name:names()[kind]||kind,source:L("比较进化","Comparative evolution"),svg:E.result.svg,demo:!!report.demo,
         method:[kind,...report.warnings.map(w=>warning[w]||w)].join(" · ").slice(0,1500),
         caption:L("图形保留当前比较和显示范围。外类群与物种选择请在原项目中核对。","Snapshot of the current comparison and display. Verify species and outgroup roles in the original project.")});

@@ -65,6 +65,7 @@ class ChartParseRequest(BaseModel):
     delimiter: str = "auto"
     sheet_name: Optional[str] = None
     source_kind: str = "upload"
+    wgcna: bool = False
 
 
 class AnchorImportRequest(BaseModel):
@@ -406,6 +407,7 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
                 delimiter=req.delimiter,
                 sheet_name=req.sheet_name,
                 source_kind=req.source_kind,
+                wgcna=req.wgcna,
             )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc))

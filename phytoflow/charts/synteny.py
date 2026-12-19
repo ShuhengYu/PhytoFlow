@@ -169,7 +169,7 @@ def _tracks(fig, blocks, lengths, coord, colors, o):
             offsets[g, ch] = left
             ax.add_patch(
                 Rectangle(
-                    (left, i - 0.038), ln, 0.076, facecolor="#F1F5F6", edgecolor=INK, linewidth=0.78, zorder=3
+                    (left, i - 0.074), ln, 0.148, facecolor="#F1F5F6", edgecolor=INK, linewidth=0.78, zorder=3
                 )
             )
             if len(seqs) <= 16 or j % 2 == 0:
@@ -365,12 +365,12 @@ def synteny_atlas(c, o):
     if view == "ribbons" and len(blocks) > 3000:
         raise ValueError("Use Dots for >3,000 blocks.")
     chosen = o["focus"] or (next(iter(blocks)) if view == "local" else "")
-    colors = dict(zip(blocks, get_palette(o["palette"], len(blocks))))
+    colors = dict(zip(blocks, get_palette(o, len(blocks))))
     if len(blocks) > 180:
         chroms = list(dict.fromkeys((p[0][0].genome, p[0][0].chrom) for p in blocks.values()))
-        by_ch = dict(zip(chroms, get_palette(o["palette"], len(chroms))))
+        by_ch = dict(zip(chroms, get_palette(o, len(chroms))))
         colors = {k: by_ch[p[0][0].genome, p[0][0].chrom] for k, p in blocks.items()}
-    if chosen:
+    if chosen and not o["custom_colors"]:
         colors[chosen] = "#C35319"
     total = sum(map(len, blocks.values()))
     units = "Physical position (bp)" if o["scale"] == "bp" else "Anchor midpoint rank (per chromosome)"

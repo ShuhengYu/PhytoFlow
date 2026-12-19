@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+from decimal import Context, Decimal, ROUND_HALF_EVEN
 import re
 from typing import Dict, List, Tuple
 
@@ -14,7 +15,9 @@ from scipy import stats
 
 from phytoflow.charts.io_parser import numeric_series
 from phytoflow.charts.studio_common import plot_table
-from phytoflow.charts.style import get_palette, place_non_overlapping_labels, style_axes
+from phytoflow.charts.style import (
+    chart_colorbar, chart_legend, finish_figure, get_cmap, get_palette, place_non_overlapping_labels, style_axes,
+)
 
 
 def _natural_chrom_key(name: str) -> Tuple[object, ...]:
@@ -39,6 +42,22 @@ def _statistic(df: pd.DataFrame, col: str) -> pd.Series:
     return df[col].map(parse).astype(float)
 
 
+def _looks_adjusted(col: str) -> bool:
+    name = "".join(c for c in col.casefold() if c.isalnum())
+    return ("fdr" in name or name.startswith(("padj", "adjp", "adjustedp", "qvalue", "qval", "bonferroni"))
+            or name in {"q", "pvalueadj", "pvalueadjusted", "pbh"})
+
+
+def _association_p(df: pd.DataFrame, column: str) -> pd.Series:
+    if (not column or column not in df or _looks_adjusted(column)
+            or re.search(r"log(?:10|2)?[._( -]*p|p[._( -]*log", column, re.I)):
+        raise ValueError("Select raw, unadjusted P values / 请选择未经变换的原始 P 值。")
+    p = _statistic(df, column)
+    if ((p <= 0) | (p > 1)).any():
+        raise ValueError("Expected raw P in (0, 1]. Check zeros, underflow and invalid values / 请核对原始 P 值。")
+    return p
+
+
 def _validate_sig_column(df: pd.DataFrame, p_col: str, p_scale: str) -> pd.Series:
     if not p_col or p_col not in df.columns:
         raise ValueError(
@@ -55,11 +74,44 @@ def _validate_sig_column(df: pd.DataFrame, p_col: str, p_scale: str) -> pd.Serie
             f"(min={float(valid.min()):.4g}, max={float(valid.max()):.4g})."
         )
     label = "".join(c for c in p_col.lower() if c.isalnum())
+    if p_scale == "raw_p" and _looks_adjusted(p_col):
+        raise ValueError("Adjusted P column in raw P mode / 请改用校正 P 值模式或选择原始 P 值。")
     if "log" in label or (p_scale != "raw_p" and (
         label in {"p", "pval", "pvalue"} or label.startswith(("unadj", "raw", "notpadj", "nominal"))
     )):
         raise ValueError("Map an untransformed adjusted P column or explicitly select Raw P-value for raw P.")
     return s
+
+
+# The legacy vector logarithm differed by a few ulps across operating systems.
+# Keep old recipes replayable. Only the plotting ordinate is transformed.
+VOLCANO_LOG10 = "decimal24-v1"
+LEGACY_VOLCANO_LOG10 = "numpy-v1"
+
+
+def volcano_log_method(recipe: dict) -> str:
+    method = recipe.get("volcano_log10", LEGACY_VOLCANO_LOG10)
+    if method not in (VOLCANO_LOG10, LEGACY_VOLCANO_LOG10):
+        raise ValueError("Unknown volcano log transformation / 未知的火山图纵坐标算法。")
+    return method
+
+
+def _volcano_ordinates(positive, cutoff, method):
+    if method == LEGACY_VOLCANO_LOG10:
+        return -np.log10(positive), -np.log10(cutoff)
+    if method != VOLCANO_LOG10:
+        raise ValueError("Unknown volcano log transformation / 未知的火山图纵坐标算法。")
+    # Compute once per distinct positive binary64 input. Decimal.from_float
+    # retains the entire value even just below 1 and at the subnormal limit.
+    # Context.log10 is correctly rounded and independent of the host libm.
+    ctx = Context(prec=24, rounding=ROUND_HALF_EVEN, Emin=-999999, Emax=999999, traps=[])
+    distinct, inverse = np.unique(positive, return_inverse=True)
+
+    def score(x):
+        return -float(ctx.log10(Decimal.from_float(float(x))))
+
+    scores = np.fromiter(map(score, distinct), dtype=float, count=len(distinct))
+    return scores[inverse], score(cutoff)
 
 
 def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
@@ -99,9 +151,10 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     view = opts.get("view", "full")
     if view not in ("full","near","medium"):
         raise ValueError("Unknown volcano view.")
-    threshold_y = -np.log10(padj_cut)
+    score, threshold_y = _volcano_ordinates(
+        np.where(p_arr == 0, floor_p, p_arr), padj_cut, opts.get("_volcano_log10", VOLCANO_LOG10)
+    )
     cap = max(10 if view=="near" else 50, float(np.ceil(threshold_y))+2) if view!="full" else np.inf
-    score = -np.log10(np.where(p_arr==0, floor_p, p_arr))
     work["full_score"] = score
     work["clipped"] = score>cap
     work["neglog10p"] = np.minimum(score,cap)
@@ -117,8 +170,8 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     work["pinned"] = work["gene"].isin(pin_set)
     pinned = work[work["pinned"]]
 
-    pal = get_palette(str(opts.get("palette", "nature")), 4)
-    col_up, col_dn = pal[0], pal[3] if len(pal) > 3 else pal[1]
+    pal = get_palette(opts, 4)
+    col_up, col_dn = pal[0], pal[1] if opts.get("custom_colors") else pal[3]
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.4)), float(opts.get("height", 5.2))))
     for group,label,color,size,alpha in [(ns,"NS","#CBD5E1",14,.55),(down,"Down",col_dn,20,.8),(up,"Up",col_up,20,.8)]:
@@ -157,7 +210,6 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
             seen_genes.add(r.gene)
             if len(label_pts) >= target:
                 break
-    place_non_overlapping_labels(ax, label_pts, fontsize=7.8, max_labels=min(24, len(label_pts)))
 
     ax.set_xlabel(str(opts.get("xlabel") or "log2(Fold Change)"))
     ax.set_ylabel(str(opts.get("ylabel") or f"-log10({p_label})"))
@@ -170,9 +222,10 @@ def render_volcano_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict
     elif n_underflow_p0 > 0:
         ax.text(0.98, 0.97, f"{n_underflow_p0} gene(s) with P=0 capped at floor", transform=ax.transAxes, ha="right", va="top", fontsize=7.4, color="#64748B")
     ax.set_title(str(opts.get("title") or f"Differential Expression Volcano (Up: {len(up):,} | Down: {len(down):,})"), pad=26)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.09), ncol=3, frameon=False, fontsize=8.4)
+    chart_legend(ax, opts, side="top", ncol=3, frameon=False, fontsize=8.4)
     style_axes(ax, "both")
-    fig.tight_layout()
+    finish_figure(fig, opts)
+    place_non_overlapping_labels(ax, label_pts, fontsize=7.8, max_labels=24)
     return fig, {
         "n_genes": len(work),
         "n_na_excluded": n_na_dropped,
@@ -222,8 +275,8 @@ def render_ma_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str,
         down = work[(work["padj"] < padj_cut) & (work["lfc"] <= -lfc_cut)]
     ns = work[~work.index.isin(up.index) & ~work.index.isin(down.index)]
 
-    pal = get_palette(str(opts.get("palette", "nature")), 4)
-    col_up, col_dn = pal[0], pal[3] if len(pal) > 3 else pal[1]
+    pal = get_palette(opts, 4)
+    col_up, col_dn = pal[0], pal[1] if opts.get("custom_colors") else pal[3]
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 7.4)), float(opts.get("height", 5.0))))
     ax.scatter(ns["x"], ns["lfc"], s=14, color="#CBD5E1", alpha=0.52, linewidths=0, label=f"NS ({len(ns):,})", rasterized=True)
@@ -241,15 +294,17 @@ def render_ma_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str,
     if top_n > 0:
         sig = pd.concat([up, down]).assign(_s=lambda d: np.abs(d["lfc"]) * d["x"]).sort_values("_s", ascending=False).head(top_n)
         pts = [(float(r.x), float(r.lfc), r.gene, col_up if r.lfc >= 0 else col_dn) for r in sig.itertuples()]
-        place_non_overlapping_labels(ax, pts, fontsize=7.8, max_labels=top_n)
 
     ax.set_xlabel(str(opts.get("xlabel") or f"log10({m_col} + 1)"))
     ax.set_ylabel(str(opts.get("ylabel") or "log2(Fold Change)"))
     ax.set_title(str(opts.get("title") or f"MA Plot ({'Raw P' if p_scale == 'raw_p' else 'FDR'} < {padj_cut})"), pad=26)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.09), ncol=3, frameon=False, fontsize=8.4)
+    chart_legend(ax, opts, side="top", ncol=3, frameon=False, fontsize=8.4)
     style_axes(ax, "both")
-    fig.tight_layout()
-    return fig, {"n_genes": len(work), "n_up": len(up), "n_down": len(down), "p_scale": p_scale}
+    finish_figure(fig, opts)
+    if top_n > 0:
+        place_non_overlapping_labels(ax, pts, fontsize=7.8, max_labels=top_n)
+    return fig, {"n_genes": len(work), "n_na_excluded": len(df)-len(work),
+                 "n_up": len(up), "n_down": len(down), "p_scale": p_scale}
 
 
 def render_enrich_bubble(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
@@ -284,7 +339,7 @@ def render_enrich_bubble(df: pd.DataFrame, mapping: Dict[str, object], opts: Dic
     ys = np.arange(len(work))
 
     if style == "bar":
-        pal = get_palette(str(opts.get("palette", "nature")), 6)
+        pal = get_palette(opts, 6)
         onts = list(dict.fromkeys(work["ont"].tolist())) if work["ont"].any() else [""]
         col_map = {o: pal[i % len(pal)] for i, o in enumerate(onts)}
         bar_cols = [col_map[o] for o in work["ont"]]
@@ -301,25 +356,25 @@ def render_enrich_bubble(df: pd.DataFrame, mapping: Dict[str, object], opts: Dic
             ys,
             s=sizes,
             c=work["neglog10p"],
-            cmap="viridis_r",
+            cmap=get_cmap(opts, fallback="viridis_r"),
             edgecolors="#334155",
             lw=0.6,
             alpha=0.92,
             zorder=4,
         )
-        cbar = fig.colorbar(sc, ax=ax, fraction=0.04, pad=0.03)
+        cbar = chart_colorbar(fig, opts, sc, ax=ax, fraction=0.04, pad=0.03)
         cbar.set_label(f"-log10({p_short})", fontweight="bold")
         for sample_cnt in sorted({int(round(c_min)), int(round(0.5 * (c_min + c_max))), int(round(c_max))}):
             sz = 55.0 + 260.0 * (sample_cnt - c_min) / max(1e-9, c_max - c_min)
             ax.scatter([], [], s=sz, color="#94A3B8", edgecolors="#334155", lw=0.6, label=f"Count = {sample_cnt}")
-        ax.legend(title="Gene Count", loc="lower right", frameon=True, labelspacing=0.9)
+        chart_legend(ax, opts, title="Gene Count", side="bottom", frameon=True, labelspacing=0.9)
         ax.set_xlabel(str(opts.get("xlabel") or r_col))
 
     ax.set_yticks(ys)
     ax.set_yticklabels(work["short_term"], fontsize=8.4)
     ax.set_title(str(opts.get("title") or "GO / KEGG Functional Enrichment"), pad=12)
     style_axes(ax, "both")
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_terms": len(work), "p_scale": p_scale}
 
 
@@ -336,7 +391,9 @@ def render_chrom_map(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     })
     work["clen"] = numeric_series(df, len_col) if (len_col and len_col in df.columns) else np.nan
     work["grp"] = df[grp_col].astype(str) if (grp_col and grp_col in df.columns) else "Gene"
-    work = work.dropna(subset=["start"])
+    if (not np.isfinite(work["start"]).all() or (work["start"] < 1).any()
+            or (work["start"] % 1 != 0).any() or work["chrom"].str.strip().eq("").any()):
+        raise ValueError("Check chromosome and 1-based integer positions / 请核对染色体和从 1 开始的碱基坐标。")
     if work.empty:
         raise ValueError("Chromosome map requires valid numeric start positions.")
 
@@ -358,6 +415,8 @@ def render_chrom_map(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
                     f"Mapped chrom_len column '{len_col}' has max={ex_max:g} < max gene start={max_start:g} on '{ch}'. "
                     "Verify that chrom_len contains chromosome lengths in bp (not protein length_aa)."
                 )
+            if explicit.nunique() != 1 or not np.isfinite(ex_max) or not ex_max.is_integer():
+                raise ValueError(f"Conflicting or invalid chromosome length / 染色体长度不一致或无效 · {ch}")
             chrom_lengths[ch] = ex_max
         elif ch in job_chrom_lengths and float(job_chrom_lengths[ch]) >= max_start:
             chrom_lengths[ch] = float(job_chrom_lengths[ch])
@@ -373,45 +432,71 @@ def render_chrom_map(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
 
     # Map ALL unique groups cleanly (prevents KeyError on >= 9 groups!)
     grps = list(dict.fromkeys(work["grp"].tolist()))
-    pal = get_palette(str(opts.get("palette", "plant_green")), len(grps))
+    pal = get_palette(opts, len(grps), default="plant_green")
     grp_col_map = {g: pal[i] for i, g in enumerate(grps)}
 
-    fig, ax = plt.subplots(figsize=(max(7.6, len(chroms) * 1.45), float(opts.get("height", 6.2))))
-    x_step = 1.6
-    bar_w = 0.24
-    min_gap = (max_len / div) * 0.036
-
+    # Staggered labels are useful for a short list. On compact or crowded
+    # maps, preserve every position and give a count instead of overlapping IDs.
+    from matplotlib.collections import LineCollection
+    width = max(7.6, min(16., float(opts.get("width", 9.2))))
+    height = float(opts.get("height", 6.2))
+    n = len(chroms)
+    peak = max_len / div
+    pitch = (width - 1.1) / n
+    labels = work["gene"].astype(str)
+    gap = peak * 0.19 / max(height - 1.7, 1.5)
+    compact = (pitch < 0.53 + 0.073 * labels.str.len().max()
+               or work["chrom"].value_counts().max() * gap > peak * 0.95)
+    if len(grps) > 40:
+        raise ValueError("Use at most 40 groups / 请先合并或选取至多 40 组。")
+    fig, ax = plt.subplots(figsize=(width, height))
+    bar_w = 0.40 if compact else 0.16
     for ci, ch in enumerate(chroms):
-        cx = ci * x_step
+        sub = work[work["chrom"] == ch].sort_values("start", kind="stable")
         clen_u = chrom_lengths[ch] / div
-        ax.add_patch(FancyBboxPatch((cx - bar_w / 2.0, 0), bar_w, clen_u, boxstyle="round,pad=0.02,rounding_size=0.14", facecolor="#E2E8F0", edgecolor="#475569", lw=1.2, zorder=2))
-        ax.text(cx, -max_len / div * 0.045, ch, ha="center", va="bottom", fontsize=9.2, fontweight="bold", color="#0F172A")
-
-        sub = work[work["chrom"] == ch].sort_values("start")
-        last_ly = -1e9
-        for r in sub.itertuples():
-            py = float(r.start) / div
-            ly = max(py, last_ly + min_gap)
-            last_ly = ly
-            col = grp_col_map[r.grp]
-            ax.plot([cx - bar_w / 2.0, cx + bar_w / 2.0], [py, py], color=col, lw=1.8, zorder=3)
-            ax.plot([cx + bar_w / 2.0, cx + bar_w / 2.0 + 0.14, cx + bar_w / 2.0 + 0.22], [py, ly, ly], color="#94A3B8", lw=0.7, zorder=2)
-            ax.text(cx + bar_w / 2.0 + 0.25, ly, r.gene, va="center", ha="left", fontsize=7.4, fontweight="bold" if r.grp != "Dispersed" else "normal", color=col)
-
-    ax.set_xlim(-0.55, (len(chroms) - 1) * x_step + 1.35)
-    ax.set_ylim(max_len / div * 1.08, -max_len / div * 0.10)
+        ax.add_patch(FancyBboxPatch((ci - bar_w / 2, 0), bar_w, clen_u, boxstyle="round,pad=0,rounding_size=0.05",
+                     mutation_aspect=min(0.13 * peak, 6.0 * clen_u), facecolor="#EDF2F4", edgecolor="#637887", lw=0.8))
+        rot = 55 if len(ch) * 0.094 > pitch else 0
+        ax.text(ci, -peak * 0.025, ch, ha="left" if rot else "center", va="bottom", rotation=rot,
+                fontsize=8.4, fontweight="bold", color="#182E3C")
+        ys = sub["start"].to_numpy(float) / div
+        marks = [[(ci - bar_w / 2, y), (ci + bar_w / 2, y)] for y in ys]
+        ax.add_collection(LineCollection(marks, colors=[grp_col_map[k] for k in sub["grp"]],
+                          linewidths=1.6, zorder=3, rasterized=len(work)>5000))
+        if compact:
+            ax.text(ci, clen_u + peak*0.025, str(len(sub)), ha="center", va="top", fontsize=8, color="#435563")
+            continue
+        # Reserve room at the lower end before laying out the next label.
+        last = -gap
+        for i, (y, row) in enumerate(zip(ys, sub.itertuples())):
+            label_y = min(max(y, last + gap), peak - (len(ys)-1-i)*gap)
+            last = label_y
+            ax.plot([ci + bar_w / 2, ci + 0.16, ci + 0.20], [y, label_y, label_y],
+                    color="#94A3B8", lw=0.6, zorder=2)
+            ax.text(ci + 0.22, label_y, row.gene, va="center", ha="left", fontsize=7.4, color=grp_col_map[row.grp])
+    ax.set_xlim(-0.55 if compact else -0.22, n - 1 + (0.55 if compact else 0.96))
+    ax.set_ylim(peak * 1.13, -peak * (0.26 if any(len(c)*.094>pitch for c in chroms) else 0.10))
     ax.set_xticks([])
-    ylab = f"Relative Span ({unit}; chrom_len not provided)" if length_source == "relative_max_start" else f"Physical Position ({unit})"
+    if length_source == "relative_max_start":
+        ylab = f"Position ({unit}) · length estimated from last start"
+    else:
+        ylab = f"Physical position ({unit})"
     ax.set_ylabel(ylab, fontweight="bold")
-    ax.set_title(str(opts.get("title") or "Chromosomal Gene Physical Map"), pad=14)
-    if len(grps) > 1:
+    ax.set_title(str(opts.get("title") or "Chromosomal gene positions"), pad=14)
+    if len(grps)>1:
         handles = [plt.Line2D([0], [0], color=grp_col_map[g], lw=3, label=g) for g in grps]
-        ax.legend(handles=handles, title=grp_col, loc="lower right", fontsize=7.6 if len(grps) > 8 else 8.4)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.spines["bottom"].set_visible(False)
-    fig.tight_layout()
-    return fig, {"n_chroms": len(chroms), "n_genes": len(work), "n_groups": len(grps), "length_source": length_source}
+        chart_legend(ax, opts, handles=handles, side="bottom",
+                  ncol=min(5, max(1,int(width*10/(4+max(map(len,grps)))))), fontsize=8.1)
+    omitted = len(df) - len(work)
+    if compact or omitted:
+        note = f"{len(work):,} loci" + ("    /    Counts below chromosomes" if compact else "")
+        if omitted:
+            note += f"    /    {omitted:,} loci beyond chromosome limit"
+        ax.text(.5, .0, note, ha="center", va="baseline", transform=ax.transAxes, fontsize=7.7, color="#435563")
+    ax.spines[["top", "right", "bottom"]].set_visible(False)
+    finish_figure(fig, opts)
+    return fig, {"n_chroms": n, "n_genes": len(work), "n_groups": len(grps), "length_source": length_source,
+                 "label_mode": "ticks" if compact else "names", "n_omitted": omitted}
 
 
 def render_gene_structure_track(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
@@ -431,11 +516,13 @@ def render_gene_structure_track(df: pd.DataFrame, mapping: Dict[str, object], op
     genes = list(dict.fromkeys(work["gene"].tolist()))[:max_genes]
     work = work[work["gene"].isin(genes)]
     feats = list(dict.fromkeys(work["feat"].tolist()))[:12]
-    pal = get_palette(str(opts.get("palette", "plant_green")), len(feats))
+    pal = get_palette(opts, len(feats), default="plant_green")
     feat_colors = {}
     for i, ft in enumerate(feats):
         low = ft.lower()
-        if "utr" in low:
+        if opts.get("custom_colors"):
+            feat_colors[ft] = pal[i]
+        elif "utr" in low:
             feat_colors[ft] = "#94A3B8"
         elif "cds" in low or "exon" in low:
             feat_colors[ft] = pal[0]
@@ -462,32 +549,41 @@ def render_gene_structure_track(df: pd.DataFrame, mapping: Dict[str, object], op
     ax.set_xlabel(str(opts.get("xlabel") or f"Position ({unit})"))
     ax.set_title(str(opts.get("title") or "Gene Exon-Intron / Domain-Motif Architecture"), pad=12)
     handles = [Rectangle((0, 0), 1, 1, facecolor=feat_colors[ft], edgecolor="#1E293B", lw=0.6, label=ft) for ft in feats]
-    ax.legend(handles=handles, title=f_col, loc="upper left", bbox_to_anchor=(1.01, 1.0))
+    chart_legend(ax, opts, handles=handles, title=f_col, side="right")
     style_axes(ax, "x")
-    fig.tight_layout()
+    finish_figure(fig, opts)
     return fig, {"n_genes": len(genes), "n_features": len(work)}
 
 
 def render_gwas_manhattan(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
-    snp_col, chr_col, pos_col, p_col = str(mapping["snp"]), str(mapping["chrom"]), str(mapping["pos"]), str(mapping["pval"])
+    snp_col, chr_col, pos_col, p_col = (str(mapping.get(k) or "") for k in ("snp", "chrom", "pos", "pval"))
+    columns = {snp_col, chr_col, pos_col, p_col}
+    if len(columns) != 4 or not columns.issubset(df.columns):
+        raise ValueError("Select distinct ID, chromosome, position and P columns / 请分别选择标记、染色体、位置和 P 值。")
     sig_thresh = float(opts.get("sig_thresh", 6.0))
     sug_thresh = float(opts.get("sug_thresh", 4.5))
     top_n = max(0, min(int(opts.get("top_n", 6)), 20))
 
+    if not (np.isfinite(sig_thresh) and 0 <= sug_thresh <= sig_thresh):
+        raise ValueError("Use 0 <= suggestive <= strict threshold / 请核对提示线和显著线。")
     work = pd.DataFrame({
-        "snp": df[snp_col].astype(str),
-        "chr": df[chr_col].astype(str),
-        "pos": numeric_series(df, pos_col),
-        "p": numeric_series(df, p_col),
-    }).dropna(subset=["pos", "p"])
-    work = work[(work["p"] > 0) & (work["p"] <= 1.0)]
+        "snp": df[snp_col].fillna("").astype(str).str.strip(),
+        "chr": df[chr_col].fillna("").astype(str).str.strip(),
+        "pos": _statistic(df, pos_col),
+        "p": _association_p(df, p_col),
+    }).dropna(subset=["p"])
+    pos = work["pos"]
+    if ((~np.isfinite(pos)) | (pos < 0) | (pos > 2**53 - 1) | (pos % 1 != 0)).any():
+        raise ValueError("Expected nonnegative integer positions in bp / 请核对标记位置。")
+    if work["chr"].str.lower().isin({"", "na", "n/a", "nan", "."}).any() or work["snp"].eq("").any():
+        raise ValueError("Missing chromosome or marker / 标记或染色体为空。")
     if work.empty:
         raise ValueError("Manhattan plot requires valid P-values in (0, 1].")
-    work["nlp"] = -np.log10(np.clip(work["p"].to_numpy(dtype=float), 1e-300, 1.0))
+    work["nlp"] = -np.log10(work["p"].to_numpy(dtype=float))
 
     chroms = list(dict.fromkeys(work["chr"].tolist()))
-    pal = get_palette(str(opts.get("palette", "plant_green")), 4)
-    c_even, c_odd, c_hit = pal[0], pal[2] if len(pal) > 2 else pal[1], "#DC2626"
+    pal = get_palette(opts, 4, default="plant_green")
+    c_even, c_odd, c_hit = pal[:3] if opts.get("custom_colors") else (pal[0], pal[2], "#DC2626")
 
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 9.6)), float(opts.get("height", 4.8))))
     offset = 0.0
@@ -512,7 +608,7 @@ def render_gwas_manhattan(df: pd.DataFrame, mapping: Dict[str, object], opts: Di
         offset = float(np.max(xs)) + gap
 
     work["cum_x"] = cum_x
-    ax.axhline(sig_thresh, color="#DC2626", ls="--", lw=1.1, label=f"Genome-wide (-log10 P = {sig_thresh:g})")
+    ax.axhline(sig_thresh, color=c_hit, ls="--", lw=1.1, label=f"Genome-wide (-log10 P = {sig_thresh:g})")
     ax.axhline(sug_thresh, color="#2563EB", ls=":", lw=1.0, label=f"Suggestive (-log10 P = {sug_thresh:g})")
 
     if top_n > 0:
@@ -528,36 +624,36 @@ def render_gwas_manhattan(df: pd.DataFrame, mapping: Dict[str, object], opts: Di
             chosen_pts.append((float(r.cum_x), float(r.nlp), r.snp, "#B91C1C"))
             if len(chosen_pts) >= top_n:
                 break
-        place_non_overlapping_labels(ax, chosen_pts, fontsize=8.0, max_labels=top_n)
 
     ax.set_xticks(ticks)
-    ax.set_xticklabels(tick_labels, rotation=28 if len(chroms) > 10 else 0, ha="right" if len(chroms) > 10 else "center")
+    ax.set_xticklabels(tick_labels)
     ax.set_xlabel(str(opts.get("xlabel") or "Chromosome"))
     ax.set_ylabel(str(opts.get("ylabel") or "-log10(P-value)"))
     ax.set_title(str(opts.get("title") or "GWAS Manhattan Plot"), pad=12)
-    ax.legend(loc="upper right", fontsize=8.0)
+    chart_legend(ax, opts, loc="upper right", fontsize=8.0)
     style_axes(ax, "y")
-    fig.tight_layout()
-    return fig, {"n_snps": len(work), "n_sig": int((work["nlp"] >= sig_thresh).sum())}
+    finish_figure(fig, opts)
+    if top_n > 0:
+        place_non_overlapping_labels(ax, chosen_pts, fontsize=8.0, max_labels=top_n)
+    return fig, {"n_snps": len(work), "n_missing": len(df) - len(work), "n_sig": int((work["nlp"] >= sig_thresh).sum())}
 
 
 def render_gwas_qq(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
-    p_col = str(mapping["pval"])
-    pvals = numeric_series(df, p_col).dropna().to_numpy(dtype=float)
-    pvals = pvals[(pvals > 0) & (pvals <= 1.0)]
+    p_col = str(mapping.get("pval") or "")
+    pvals = _association_p(df, p_col).dropna().to_numpy(dtype=float)
     if len(pvals) < 5:
         raise ValueError("Q-Q plot requires at least 5 valid P-values in (0, 1].")
 
     p_sorted = np.sort(pvals)
     n = len(p_sorted)
-    obs = -np.log10(np.clip(p_sorted, 1e-300, 1.0))
+    obs = -np.log10(p_sorted)
     exp = -np.log10((np.arange(1, n + 1) - 0.5) / n)
 
     # Exact genomic inflation factor lambda_GC = median(chi2_1) / qchisq(0.5, 1)
     chi2_obs = stats.chi2.isf(p_sorted, df=1)
     lam_gc = float(np.median(chi2_obs) / stats.chi2.ppf(0.5, df=1))
 
-    pal = get_palette(str(opts.get("palette", "nature")), 3)
+    pal = get_palette(opts, 3)
     fig, ax = plt.subplots(figsize=(float(opts.get("width", 6.2)), float(opts.get("height", 5.6))))
 
     if bool(opts.get("show_ci", True)):
@@ -581,10 +677,10 @@ def render_gwas_qq(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str,
     ax.set_xlabel(str(opts.get("xlabel") or "Expected -log10(P-value)"))
     ax.set_ylabel(str(opts.get("ylabel") or "Observed -log10(P-value)"))
     ax.set_title(str(opts.get("title") or "GWAS Quantile-Quantile (Q-Q) Plot"), pad=12)
-    ax.legend(loc="lower right")
+    chart_legend(ax, opts, loc="lower right")
     style_axes(ax, "both")
-    fig.tight_layout()
-    return fig, {"n_snps": n, "lambda_gc": round(lam_gc, 4)}
+    finish_figure(fig, opts)
+    return fig, {"n_snps": n, "n_missing": len(df) - n, "lambda_gc": round(lam_gc, 4)}
 
 
 OMICS_RENDERERS = {

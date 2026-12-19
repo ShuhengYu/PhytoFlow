@@ -395,6 +395,18 @@ def build_all_plots_and_report(
         return "\n".join(trs)
 
     repro_text = html.escape(json.dumps(repro_bundle or {}, indent=2, ensure_ascii=False))
+    effect_note = ""
+    if "log2RatioOfMeans" in deg_df and (repro_bundle or {}).get("tool_versions", {}).get(
+        "local_effect_definition"
+    ) == "mean_log2_norm_plus_one_v2":
+        effect_note = (
+            "<p>本地探索性分析。检验和筛选均使用处理组减对照组的 log₂(归一化计数 + 1) 均值差。"
+            "旧版加 0.5 的均值比取对数后另存为 log2RatioOfMeans。</p>"
+            "<p>Local exploratory analysis. Both the moderated t test and the effect cutoff use "
+            "the difference in mean log₂(normalized counts + 1) between treatment and control. "
+            "The separate log2RatioOfMeans column retains the earlier log₂ ratio of arithmetic "
+            "means with 0.5 added to each.</p>"
+        )
     report_html_content = f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -443,6 +455,7 @@ def build_all_plots_and_report(
 
     <div class="card">
       <h2>1. 样本聚类与差异火山图 / Sample PCA &amp; Volcano Plot</h2>
+      {effect_note}
       <div class="grid2">
         <div><img class="fig" src="{_img_to_data_uri(pca_files['png'])}" alt="PCA Plot" /></div>
         <div><img class="fig" src="{_img_to_data_uri(volcano_files['png'])}" alt="Volcano Plot" /></div>
