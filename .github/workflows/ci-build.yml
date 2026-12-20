@@ -1,0 +1,119 @@
+name: PhytoFlow CI & Cross-Platform Desktop Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos_intel_only:
+        description: "Only build macOS Intel (x86_64) bundle"
+        required: false
+        default: false
+        type: boolean
+      macos_arm64_recheck:
+        description: "Optional full commit SHA for an ARM64-only recheck on macOS 15 (branch dispatch only)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Select desktop targets
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      recheck_sha: ${{ steps.plan.outputs.recheck_sha }}
+    steps:
+      - id: plan
+        shell: bash
+        env:
+          INTEL_ONLY: ${{ inputs.macos_intel_only }}
+          ARM_RECHECK: ${{ inputs.macos_arm64_recheck }}
+        run: |
+          set -euo pipefail
+          # Keep the Linux bundle and Playwright browser on the same Ubuntu LTS baseline.
+          targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-24.04","name":"Linux-x64","arch":"x86_64"},{"os":"xcode-27","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
+          if [[ -n "$ARM_RECHECK" ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
+            [[ "$INTEL_ONLY" != true && "$ARM_RECHECK" =~ ^[0-9a-f]{40}$ ]]
+            targets=$(jq -c '[.[] | select(.arch=="arm64") | .os="macos-15"]' <<< "$targets")
+            echo "recheck_sha=$ARM_RECHECK" >> "$GITHUB_OUTPUT"
+          elif [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
+            targets=$(jq -c '[.[] | select(.os=="macos-15-intel")]' <<< "$targets")
+          fi
+          echo "matrix={\"include\":$targets}" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    name: Test, build & verify (${{ matrix.name }})
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PYTHONUTF8: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.recheck_sha }}
+      - name: Verify the requested application revision
+        if: needs.plan.outputs.recheck_sha != ''
+        env:
+          EXPECTED_SHA: ${{ needs.plan.outputs.recheck_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          echo "Verified source revision $EXPECTED_SHA"
+      - uses: actions/setup-python@v5
+        if: runner.os != 'Linux'
+        with:
+          python-version: "3.11"
+      - name: Include native WebKitGTK bindings on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+          /usr/bin/python3 -m venv .native
+          # Expose only the two Ubuntu bindings needed by WebKitGTK.
+          site=$(.native/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          for binding in gi cairo; do
+            test -d "/usr/lib/python3/dist-packages/$binding"
+            ln -s "/usr/lib/python3/dist-packages/$binding" "$site/$binding"
+          done
+          # PyInstaller resolves the system PyGObject version via importlib.metadata.
+          for info in /usr/lib/python3/dist-packages/{PyGObject,pygobject,pycairo}*.{egg,dist}-info; do
+            if test -e "$info"; then ln -s "$info" "$site/"; fi
+          done
+          .native/bin/python -c 'from importlib.metadata import version; import gi, cairo; print(version("PyGObject"))'
+          echo "$PWD/.native/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+      - name: Stage the verified historical test fixture
+        run: python tests/prepare_fit_fixture.py --download
+      - name: Build the gallery from the chart templates
+        run: python scripts/build_plant_cases.py --previews-only --out build/gallery --thumbnails frontend/plant_cases --dpi 120
+      - name: Unit and local pipeline tests
+        run: python -m pytest -q --tb=short
+      - name: Build desktop package
+        run: python -m PyInstaller --clean --noconfirm phytoflow.spec
+      - name: Archive, extract and verify architecture
+        run: python scripts/package_desktop.py ${{ matrix.arch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Prepare headless browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium --only-shell
+      - name: Exercise optional WGCNA on Linux after freezing the app
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends r-cran-wgcna
+          PHYTOFLOW_TEST_WGCNA=native python -m pytest -q tests/test_coexpression.py -k test_r_engine
+          echo "PHYTOFLOW_FROZEN_R=native" >> "$GITHUB_ENV"
+      - name: Verify workflows, recovery, 31 charts, six analyses and figure books in the extracted app
+        run: python scripts/smoke_desktop.py build/release-check --ui --research

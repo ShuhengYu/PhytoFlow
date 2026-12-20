@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 140" fill="none">
+  <defs>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#b0d988"/><stop offset=".5" stop-color="#51b58b"/><stop offset="1" stop-color="#11765e"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#6fbe9b"/><stop offset="1" stop-color="#146756"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#dce99b"/><stop offset="1" stop-color="#65ac70"/>
+    </linearGradient>
+    <g id="sprig">
+      <path d="M0 0Q-21-13-24-43C-28-69-7-86-4-106C1-99 18-85 22-63Q29-25 0 0Z"/>
+      <path d="M0 0Q8-53-4-106C1-99 18-85 22-63Q29-25 0 0Z" fill="#094c47" opacity=".12"/>
+      <g stroke="#effac7" stroke-linecap="round" fill="none">
+        <path d="M-1 8Q8-52-4-104" stroke-width="1.5"/>
+        <path d="M1-9Q-17-21-23-38M2-20Q-17-32-24-53M3-32Q-17-47-22-64M3-44Q-13-56-18-74M2-57Q-10-69-13-82M1-70Q-7-77-9-89M1-13Q16-29 21-43M2-24Q17-40 22-57M3-36Q17-52 20-69M3-48Q14-62 16-78M2-60Q11-75 10-87M1-73Q6-83 5-92" stroke-width=".8" opacity=".8"/>
+        <path d="M-8-16l-9-6m18 1-12-19m12 6-8-18m9 6-11-21M3-38l8-25M3-23l10-23M1-10l10-24m-7-15 5-22M0-64l-8-19" opacity=".6" stroke-width=".5"/>
+      </g>
+    </g>
+    <g id="flower">
+      <path d="M0 0C-20 2-16-17-7-13Q-3-12 0-2C-2-17 12-19 12-10Q12-4 2 0C18-3 18 13 9 13Q4 13 0 2C2 19-15 17-13 8Q-12 3 0 0" fill="#f5c644"/>
+      <path d="M-10-9 8 9M8-9-9 9M-5-9l8 15M-7 4l15-7" stroke="#ffe795" stroke-width="1.6" stroke-linecap="round"/>
+      <circle r="3.3" fill="#de9824"/><circle r="1.8" fill="#fff0a7"/>
+    </g>
+    <pattern id="mesh" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1" fill="#309277" opacity=".27"/></pattern>
+  </defs>
+  <path d="M54 0h346v140H54z" fill="url(#mesh)"/>
+  <g stroke="#238573" stroke-width="1.2" opacity=".35">
+    <path d="M0 129C110 125 44 26 166 29S280 101 410 0M0 129C95 97 112 139 169 40S315 22 410 0"/>
+    <path d="M30 124l-2-3M42 119l-2-2M53 113l-1-2M63 104l1 6M70 93l6 17M77 80l13 29M84 66l19 41M92 56l22 46M101 47l24 48M111 40l25 46M122 36l23 41M134 32l19 32M146 30l15 21M158 29l10 12M174 29l2 2M185 31l-2-9M196 33l-4-19M207 35l-6-29M218 37l-7-37"/>
+    <circle cx="101" cy="47" r="4" fill="#338a79"/><circle cx="125" cy="95" r="2.8" fill="#338a79"/><circle cx="71" cy="94" r="2.7" fill="#338a79"/>
+  </g>
+  <g opacity=".42" stroke="#548f70" stroke-width="1.3"><path d="M105 158Q134 121 184 95L215 63M137 128l25-54M345 115l30-83 26-9M375 32l-17-41"/><circle cx="184" cy="95" r="3" fill="#67ad8b"/><circle cx="375" cy="32" r="3" fill="#67ad8b"/></g>
+  <use href="#sprig" transform="translate(369 148) rotate(-11) scale(1.4)" fill="url(#light)" opacity=".57"/>
+  <use href="#sprig" transform="translate(259 154) rotate(-22) scale(1.5)" fill="url(#leaf)" opacity=".78"/>
+  <use href="#sprig" transform="translate(308 135) rotate(25) scale(1.22)" fill="url(#blade)"/>
+  <g stroke="#57895c" stroke-width="2" stroke-linecap="round">
+    <path d="M286 156Q259 83 291 24M274 113Q271 70 255 53M280 123Q281 92 308 67M283 41l-13-19M280 62l27-23"/>
+    <path d="M264 142Q247 94 192 67M233 100l-27-45M214 83l-31 4" stroke-width="1.4"/>
+  </g>
+  <g fill="#bdc749"><ellipse cx="270" cy="19" rx="4" ry="7" transform="rotate(-31 270 19)"/><ellipse cx="182" cy="87" rx="6" ry="3"/><ellipse cx="205" cy="52" rx="3" ry="5"/></g>
+  <use href="#flower" transform="translate(192 66) rotate(-15) scale(.8)"/>
+  <use href="#flower" transform="translate(291 24) rotate(20)"/>
+  <use href="#flower" transform="translate(311 39) rotate(-11) scale(.67)"/>
+  <use href="#flower" transform="translate(255 54) rotate(8) scale(1.12)"/>
+  <use href="#flower" transform="translate(308 67) rotate(45) scale(.85)"/>
+  <use href="#sprig" transform="translate(245 159) rotate(-60) scale(1.36 1.19)" fill="url(#blade)"/>
+  <use href="#sprig" transform="translate(257 154) rotate(-39) scale(.85)" fill="url(#light)"/>
+  <use href="#sprig" transform="translate(277 158) rotate(70) scale(1.3)" fill="url(#leaf)"/>
+  <use href="#sprig" transform="translate(355 166) rotate(40) scale(1.08)" fill="url(#blade)"/>
+</svg>

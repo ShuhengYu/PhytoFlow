@@ -1,0 +1,104 @@
+name: Native desktop acceptance
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, xcode-27, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os != 'Linux'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install WebKitGTK and use its native Python bindings
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 xvfb xauth
+          /usr/bin/python3 -m venv .native
+          # Expose only the two Ubuntu bindings needed by WebKitGTK.
+          site=$(.native/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          for binding in gi cairo; do
+            test -d "/usr/lib/python3/dist-packages/$binding"
+            ln -s "/usr/lib/python3/dist-packages/$binding" "$site/$binding"
+          done
+          # PyInstaller resolves the system PyGObject version via importlib.metadata.
+          for info in /usr/lib/python3/dist-packages/{PyGObject,pygobject,pycairo}*.{egg,dist}-info; do
+            if test -e "$info"; then ln -s "$info" "$site/"; fi
+          done
+          .native/bin/python -c 'from importlib.metadata import version; import gi, cairo; print(version("PyGObject"))'
+          echo "$PWD/.native/bin" >> "$GITHUB_PATH"
+      - name: Install application
+        run: python -m pip install -r requirements.txt pywebview==6.2.1 pyinstaller
+      - name: Stage the verified historical test fixture
+        run: python tests/prepare_fit_fixture.py --download
+      - name: Build gallery previews locally on the runner
+        run: python scripts/build_plant_cases.py --previews-only --out build/gallery --thumbnails frontend/plant_cases --dpi 120
+      - name: Prepare disposable historical inputs outside the frozen application
+        run: python tests/prepare_ui_history.py build/native-history --native
+      - name: Freeze a diagnostic edition with the normal app and native test entrypoint
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          data=Path('phytoflow.spec').read_text(encoding='utf-8')
+          assert data.count('["phytoflow/main.py"]')==1
+          Path('diagnostic.spec').write_text(data.replace('["phytoflow/main.py"]','["scripts/check_native.py"]').replace('console=False','console=True'),encoding='utf-8')
+          PY
+          python -m PyInstaller --noconfirm diagnostic.spec
+      - name: Native WebView and file/folder dialog checks
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- ./dist/PhytoFlow/PhytoFlow
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            ./dist/PhytoFlow.app/Contents/MacOS/PhytoFlow
+          else
+            ./dist/PhytoFlow/PhytoFlow.exe
+          fi
+          python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files'] and r['native_evidence_project'] and r['native_evidence_chart'] and r['native_branch_contrast'] and r['native_evolution_project'] and r['native_preflight'] and r['family_history'] and r['rnaseq'] and r['native_capacity'] and r['native_panfamily'] and r['native_fit_example'] and r['native_gene_profile'] and r['native_draft'] and r['native_rehearsal'] and r['native_cutoffs'] and r['native_book'] and r['save_callbacks']==8"
+          python -I -S scripts/audit_evidence.py demo-evidence.zip
+          test -s demo-chart.zip
+      - name: Reproduce the packaged demo outside the checkout
+        if: always() && hashFiles('demo-chart.zip') != ''
+        shell: bash
+        run: |
+          python -I - <<'PY'
+          import importlib.util, json, subprocess, sys, tempfile, zipfile
+          from pathlib import Path
+          from PIL import Image
+          assert not importlib.util.find_spec('phytoflow')
+          with tempfile.TemporaryDirectory() as t:
+              p=Path(t)/'重绘 example'
+              with zipfile.ZipFile('demo-chart.zip') as z:
+                  z.extractall(p)
+              subprocess.run([sys.executable, '-I', str(p/'reproduce_chart.py')], cwd=t, check=True)
+              for name in ('recipe.json','input_data.tsv'):
+                  assert (p/name).read_bytes()==(p/'reproduced'/name).read_bytes()
+              with Image.open(p/'volcano_plot.png') as a, Image.open(p/'reproduced/volcano_plot.png') as b:
+                  identical=a.size==b.size and a.convert('RGBA').tobytes()==b.convert('RGBA').tobytes()
+              file=Path('native-results.json')
+              result=json.loads(file.read_text())
+              evo=Path(t)/'evolution'
+              with zipfile.ZipFile('demo-evolution.zip') as z:
+                  z.extractall(evo)
+              subprocess.run([sys.executable,'-I',str(evo/'reproduce.py')],cwd=t,check=True)
+              for src in (evo/'results').iterdir():
+                  assert src.read_bytes()==(evo/'reproduced'/src.name).read_bytes(),src.name
+              result.update(evolution_replay=True)
+              result.update(replay=True, same_pixels=identical)
+              file.write_text(json.dumps(result,indent=2)+'\n')
+              assert identical
+          PY

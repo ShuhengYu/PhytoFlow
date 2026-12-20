@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PhytoFlow — Plant Multi-Omics Desktop Workbench</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/evidence.css" />
+  <link rel="stylesheet" href="/static/evolution.css" />
+  <link rel="stylesheet" href="/static/research.css" />
+  <link rel="stylesheet" href="/static/genome_qc.css" />
+  <link rel="stylesheet" href="/static/compute.css" />
+  <link rel="stylesheet" href="/static/workspace.css" />
+  <link rel="stylesheet" href="/static/capacity.css" />
+  <link rel="stylesheet" href="/static/story.css" />
+  <link rel="stylesheet" href="/static/comparative.css" />
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="ic-files" viewBox="0 0 24 24"><path d="M3 7V5c0-1.1.9-2 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9h18M8 15h8m-4-3v6"/></symbol>
+    <symbol id="ic-qc" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5M7.5 10.8l2 2 4-4"/></symbol>
+    <symbol id="ic-quant" viewBox="0 0 24 24"><path d="M3 3v17h18M8 15V9m5 6V4m5 11v-3"/></symbol>
+    <symbol id="ic-de" viewBox="0 0 24 24"><path d="M3 4v16h18M6 10l3 5h6l5-9" stroke-dasharray="1 3"/><path d="M7 6h.1M10 11h.1M17 4h.1M15 9h.1M20 12h.1M13 14h.1M6 13h.1" stroke-width="2.8"/></symbol>
+    <symbol id="ic-report" viewBox="0 0 24 24"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM13 2v6h6M8 12h7m-7 4h5"/></symbol>
+    <symbol id="ic-tree" viewBox="0 0 24 24"><path d="M3 12h5m0-6v12m0-12h10M8 18h5m0-3v6m0-6h6m-6 6h6"/><circle cx="19" cy="6" r="2"/></symbol>
+    <symbol id="ic-structure" viewBox="0 0 24 24"><path d="M2 8h3m5 0h4m6 0h2M2 17h7m5 0h8"/><rect x="5" y="5" width="5" height="6" rx="1"/><rect x="14" y="5" width="6" height="6" rx="1"/><rect x="9" y="14" width="5" height="6" rx="1"/></symbol>
+    <symbol id="ic-ora" viewBox="0 0 24 24"><circle cx="8" cy="9" r="5"/><circle cx="16" cy="9" r="5"/><circle cx="12" cy="16" r="5"/></symbol>
+    <symbol id="ic-local" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
+    <symbol id="ic-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1M7 17.5h1"/></symbol>
+    <symbol id="ic-demo" viewBox="0 0 24 24"><path d="M12 21v-5c0-7-6-7-10-7 0 6 4 8 10 8m0-4C12 4 17 3 22 3c0 6-3 10-10 10Z"/></symbol>
+    <symbol id="ic-matrix" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16m6-16v16"/></symbol>
+    <symbol id="ic-tune" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></symbol>
+    <symbol id="ic-shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 6-8 11-8 11s-8-5-8-11V5zM8 11l3 3 5-5"/></symbol>
+    <symbol id="ic-folder" viewBox="0 0 24 24"><path d="M3 17V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2M3 20l3-9h16l-3 9z"/></symbol>
+    <symbol id="ic-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></symbol>
+    <symbol id="ic-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-7 0-2.5 2.5a5 5 0 1 0 7 7L14 17m-4-10 2.5-2.5a5 5 0 1 1 7 7L17 14"/></symbol>
+  </svg>
+  <div class="app-shell" id="app-shell">
+    <!-- COLLAPSIBLE SIDEBAR / RAIL -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" title="PhytoFlow v0.9.1a1"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><path fill="#a2e2b2" d="M19 34C15 16 21 8 39 4c0 17-6 25-20 30Z"/><path fill="#4cb99a" d="M17 34C5 32 1 23 2 13c11 2 17 9 15 21Z"/><path fill="none" stroke="#123c33" stroke-width="1.7" d="M16 38Q22 20 34 10M18 34 8 21M24 22l-.3-7M23 25l9-4"/></svg></div>
+        <div class="brand-text">
+          <div class="brand-title">PhytoFlow</div>
+          <div class="brand-sub" data-i18n="brand_sub">植物多组学工作台</div>
+        </div>
+        <button class="icon-btn rail-toggle" id="btn-toggle-rail" data-i18n-title="rail" title="Collapse / Expand Sidebar" aria-label="Toggle Sidebar">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav" aria-label="Main Navigation">
+        <button class="nav-btn active" aria-current="page" data-view="home" data-i18n-title="nav_home">
+          <span class="nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.75"><path d="M3 10 12 3l9 7v10H3Z"/><path d="M9 20v-7h6v7"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_home">研究首页</span></span>
+        </button>
+        <div class="nav-heading" data-i18n="group_analysis">分析工具</div>
+        <button class="nav-btn" data-view="research" data-i18n-title="nav_research">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true"><path d="M4 4v6m0 4v6M12 2v12m0 4v4M20 5v4m0 4v6"/><path d="M7 7l2 2m6 3 2-2M7 17l2-3"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_research">基因组分析</span></span>
+        </button>
+        <button class="nav-btn" data-view="pan" data-i18n-title="nav_pan">
+          <span class="nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.75"><path d="M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_pan">泛基因组</span></span>
+        </button>
+        <button class="nav-btn" data-view="rnaseq" data-i18n-title="nav_rnaseq">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="M17 6l-2.5-2.5"/><path d="M14 8l-1-1"/><path d="M7 18l2.5 2.5"/><path d="M3.5 14.5l.5.5"/><path d="M20 9l.5.5"/><path d="M6.5 12.5l1 1"/><path d="M16.5 10.5l1 1"/><path d="M10 16l1.5 1.5"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_rnaseq">转录组分析</span></span>
+        </button>
+        <button class="nav-btn" data-view="genefamily" data-i18n-title="nav_gf">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_gf">基因家族分析</span></span>
+        </button>
+        <button class="nav-btn" data-view="panfamily" data-i18n-title="nav_panfamily">
+          <span class="nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.75"><circle cx="9" cy="12" r="6.8"/><circle cx="15" cy="12" r="6.8"/><path d="M10 12h4"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_panfamily">泛基因家族</span></span>
+        </button>
+        <button class="nav-btn" data-view="evolution" data-i18n-title="nav_evolution">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3m0-6v12h11M6 6h5m0-3v6h6m-6-6h6"/><circle cx="19" cy="3" r="1.7"/><circle cx="19" cy="9" r="1.7"/><circle cx="19" cy="18" r="1.7"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_evolution">基因组进化</span></span>
+        </button>
+        <div class="nav-heading" data-i18n="group_work">工作空间</div>
+        <button class="nav-btn" data-view="studio" data-i18n-title="nav_studio">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_studio">绘图工坊</span></span>
+        </button>
+        <button class="nav-btn" data-view="evidence" data-i18n-title="nav_evidence">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h5m6 0h5M4 12h2m6 0h8M4 19h8m6 0h2"/><circle cx="12" cy="5" r="2.5"/><circle cx="9" cy="12" r="2.5"/><circle cx="15" cy="19" r="2.5"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_evidence">基因证据</span></span>
+        </button>
+        <button class="nav-btn" data-view="story" data-i18n-title="nav_story">
+          <span class="nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.75"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h4"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_story">研究报告</span></span>
+        </button>
+        <div class="nav-heading" data-i18n="group_system">管理</div>
+        <button class="nav-btn" data-view="jobs" data-i18n-title="nav_jobs">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_jobs">任务与结果</span></span>
+        </button>
+        <button class="nav-btn" data-view="servers" data-i18n-title="nav_servers">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_servers">服务器</span></span>
+        </button>
+        <button class="nav-btn" data-view="plugins" data-i18n-title="nav_plugins">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
+          <span class="nav-label"><span class="nav-main" data-i18n="nav_plugins">插件中心</span></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="toolbar-row">
+          <div class="lang-switch" role="group" aria-label="Language Switch">
+            <button class="lang-opt active" data-lang="zh">中</button>
+            <button class="lang-opt" data-lang="en">EN</button>
+          </div>
+          <button class="icon-btn theme-btn" id="btn-toggle-theme" data-i18n-title="theme" title="Toggle Light / Dark Theme" aria-label="Toggle Theme">
+            <svg id="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <svg id="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+        </div>
+        <div class="footer-meta">
+          <div class="env-pill" id="health-pill">Connecting...</div>
+          <span class="version">v0.9.1a1</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="main-area">
+      <nav class="pf-trail" aria-label="页面导航 / Page navigation">
+        <button id="pf-back" class="btn secondary small" disabled aria-keyshortcuts="Alt+ArrowLeft">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M8 4l-6 6 6 6M2 10h16"/></svg>
+          <span data-i18n="back">返回</span>
+        </button>
+        <span id="pf-route"></span>
+        <button id="pf-find" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="5.4"/><path d="m12 12 5 5"/></svg>
+          <span data-i18n="find">查找工具</span><kbd>Ctrl K</kbd>
+        </button>
+        <button id="pf-capacity" aria-haspopup="dialog" data-i18n-title="placement" type="button">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.3 18a10 10 0 1 1 17.4 0M12 12l4-4M5 13h1M12 5v1M18 13h1"/><circle cx="12" cy="12" r="1.5"/></svg>
+          <span data-i18n="placement">运行规划</span>
+        </button>
+        <button id="pf-basket" data-i18n-title="nav_story" type="button">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" aria-hidden="true"><path d="M4 2h12v16H4zM7 6h6M7 10h6M7 14h4"/></svg>
+          <span data-i18n="basket">报告</span><b>0</b>
+        </button>
+      </nav>
+      <section class="view active" id="view-home" aria-label="研究首页 / Research home"></section>
+      <section class="view" id="view-story" aria-label="研究报告 / Research report"></section>
+      <section class="view" id="view-research" aria-label="研究工具 / Analyses"></section>
+      <!-- VIEW 1: ONE-CLICK RNA-SEQ WIZARD -->
+      <section class="view" id="view-rnaseq">
+        <header class="view-header">
+          <div>
+            <h1><span data-i18n="rna_title">转录组分析</span><small>RNA-seq</small></h1>
+            <p data-i18n="rna_desc">从原始读段或基因计数矩阵开始，比较两组样本的表达差异。</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn secondary" id="btn-preflight">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span data-i18n="btn_preflight">数据预检</span>
+            </button>
+            <button class="btn primary" id="btn-run-job">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span data-i18n="btn_run_rna">开始分析</span>
+            </button>
+          </div>
+        </header>
+        <nav class="rs-tabs" id="tabs-rnaseq"></nav>
+        <div id="rnaseq-formats"></div>
+        <ol class="workflow">
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-files"/></svg><span data-i18n="stage_files">数据输入</span></li>
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-qc"/></svg><span data-i18n="stage_qc">质量检查</span></li>
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-quant"/></svg><span data-i18n="stage_quant">表达定量</span></li>
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-de"/></svg><span data-i18n="stage_de">差异分析</span></li>
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-report"/></svg><span data-i18n="stage_report">结果报告</span></li>
+        </ol>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="section-title"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-folder"/></svg><span data-i18n="rna_sec1">项目与数据</span></h3>
+            <div class="form-row">
+              <label data-i18n="lbl_job_name">项目名称</label>
+              <input id="inp-job-name" type="text" value="Arabidopsis_WT_45d_vs_25d" />
+            </div>
+
+            <div class="engine-grid">
+              <div class="form-row">
+                <label data-i18n="lbl_exec_mode">运行环境</label>
+                <select id="inp-exec-mode" class="choice-select">
+                  <option value="local" data-i18n="opt_local_rna">本机运行</option>
+                  <option value="remote_ssh" data-i18n="opt_remote_rna">远程 SSH</option>
+                </select>
+              </div>
+              <div class="form-row" id="row-server-select" style="display:none;">
+                <label data-i18n="lbl_server_profile">远程服务器节点</label>
+                <select id="inp-server-profile"></select>
+                <button class="btn ghost small add-server" data-open="servers" data-i18n="add_server">添加服务器</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label data-i18n="lbl_input_type">输入数据</label>
+              <select id="inp-input-type" class="choice-select">
+                <option value="public" data-i18n="opt_rna_demo">叶片真实计数</option>
+                <option value="fastq" data-i18n="opt_rna_fastq">原始 FASTQ</option>
+                <option value="matrix" data-i18n="opt_rna_matrix">计数矩阵</option>
+              </select>
+              <div class="input-hint"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-info"/></svg><span id="rna-input-hint"></span></div>
+              <div id="rna-public-source"></div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label data-i18n="lbl_ctrl">对照组</label>
+                <input id="inp-ctrl" type="text" value="Control" />
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_trt">处理组</label>
+                <input id="inp-trt" type="text" value="Treatment" />
+              </div>
+            </div>
+
+            <div id="custom-paths-box" style="display:none;">
+              <div class="form-row" id="row-fastq-dir">
+                <label data-i18n="lbl_fastq_dir">原始 FASTQ 文件夹</label>
+                <div class="path-input">
+                  <input id="inp-fastq-dir" type="text" data-i18n-placeholder="ph_fastq_dir" placeholder="本地路径或远程服务器 /data/... 路径" />
+                  <button class="btn ghost small" data-pick-dir="inp-fastq-dir" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <div class="form-row" id="row-genome-fa">
+                <label data-i18n="lbl_genome_fa">参考基因组 FASTA</label>
+                <div class="path-input">
+                  <input id="inp-genome-fa" type="text" placeholder="genome.fa / genome.fna.gz" />
+                  <button class="btn ghost small" data-pick-file="inp-genome-fa" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <div class="form-row" id="row-gff">
+                <label data-i18n="lbl_gff">基因注释 GFF3 / GTF</label>
+                <div class="path-input">
+                  <input id="inp-gff" type="text" placeholder="genes.gff3 / genes.gff.gz" />
+                  <button class="btn ghost small" data-pick-file="inp-gff" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <div class="form-row" id="row-matrix" style="display:none;">
+                <label data-i18n="lbl_matrix">基因表达 Count 矩阵 (TSV/CSV)</label>
+                <div class="path-input">
+                  <input id="inp-matrix" type="text" placeholder="counts_matrix.tsv" />
+                  <button class="btn ghost small" data-pick-file="inp-matrix" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_sample_sheet">样本分组表 (CSV/TSV: sample, condition)</label>
+                <div class="path-input">
+                  <input id="inp-sample-sheet" type="text" placeholder="sample_sheet.csv" />
+                  <button class="btn ghost small" data-pick-file="inp-sample-sheet" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_annot_table">非模式植物 GO/KEGG 注释表 (可选)</label>
+                <div class="path-input">
+                  <input id="inp-annot-table" type="text" placeholder="gene_id, term_id, term_name [, ontology]" />
+                  <button class="btn ghost small" data-pick-file="inp-annot-table" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <label class="checkbox-row" id="row-upload-flag" style="display:none;">
+                <input type="checkbox" id="inp-upload-local" />
+                <span data-i18n="lbl_upload_local">自动将本地输入文件上传到远程服务器执行（填服务器已有路径请勿勾选）</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-stack">
+            <div class="card settings-card">
+              <h3 class="section-title"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-tune"/></svg><span data-i18n="rna_sec2">分析参数</span></h3>
+
+              <details class="adv-drawer" id="rna-adv-drawer">
+                <summary class="adv-summary">
+                  <span class="adv-title"><span data-i18n="adv_params">调整参数</span><span data-i18n="edit_close">收起</span></span>
+                  <span class="adv-pills" id="rna-adv-summary"></span>
+                </summary>
+                <div class="adv-body">
+                  <div class="form-grid-2">
+                    <div class="form-row">
+                      <label data-i18n="lbl_aligner">比对 / 定量引擎</label>
+                      <select id="inp-aligner">
+                        <option value="salmon">Salmon</option>
+                        <option value="hisat2_featurecounts">HISAT2 + featureCounts</option>
+                        <option value="kallisto">Kallisto</option>
+                      </select>
+                    </div>
+                    <div class="form-row">
+                      <label data-i18n="lbl_de_method">差异统计方法</label>
+                      <select id="inp-de-method">
+                        <option value="deseq2">DESeq2 (R)</option>
+                        <option value="edger">edgeR (R)</option>
+                        <option value="py_nb">Python moderated t</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-grid-3">
+                    <div class="form-row">
+                      <label for="inp-lfc">|log2FC|</label>
+                      <input id="inp-lfc" type="number" step="0.1" value="1.0" />
+                    </div>
+                    <div class="form-row">
+                      <label>FDR (padj)</label>
+                      <input id="inp-padj" type="number" step="0.01" value="0.05" />
+                    </div>
+                    <div class="form-row">
+                      <label data-i18n="lbl_threads">最大线程数</label>
+                      <input id="inp-threads" type="number" min="1" max="32" value="4" />
+                    </div>
+                  </div>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="inp-clean-gff" checked />
+                    <span data-i18n="lbl_clean_gff">启用植物 GFF3 自动清洗（统一染色体命名并记录转录本区间来源）</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="inp-resume" checked />
+                    <span data-i18n="lbl_resume">启用断点续跑（跳过已完成步骤）</span>
+                  </label>
+                </div>
+              </details>
+
+            </div>
+            <div class="card checks-card">
+              <h3 class="section-title"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-shield"/></svg><span data-i18n="pf_title">数据预检</span><span class="check-state" id="pf-status"></span></h3>
+              <div id="preflight-box" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 1B: ONE-CLICK PLANT GENE FAMILY WIZARD -->
+      <section class="view" id="view-genefamily">
+        <header class="view-header">
+          <div>
+            <h1><span data-i18n="gf_title">基因家族分析</span><small>Gene Family</small></h1>
+            <p data-i18n="gf_desc">鉴定家族成员，分析基因结构与进化关系，可关联转录组结果。</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn primary" id="btn-run-gf">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span data-i18n="btn_run_gf">开始分析</span>
+            </button>
+          </div>
+        </header>
+        <nav class="rs-tabs" id="tabs-genefamily"></nav>
+        <div id="genefamily-formats"></div>
+        <ol class="workflow">
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-files"/></svg><span data-i18n="stage_files">数据输入</span></li>
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-qc"/></svg><span data-i18n="stage_fam">家族鉴定</span></li>
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-structure"/></svg><span data-i18n="stage_structure">结构分析</span></li>
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-tree"/></svg><span data-i18n="stage_tree">进化分析</span></li>
+          <li><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-report"/></svg><span data-i18n="stage_report">结果报告</span></li>
+        </ol>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="section-title"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-folder"/></svg><span data-i18n="gf_sec1">项目与数据</span></h3>
+            <div class="form-row">
+              <label data-i18n="lbl_job_name">项目名称</label>
+              <input id="gf-job-name" type="text" value="Arabidopsis_TCP_Family" />
+            </div>
+
+            <div class="engine-grid">
+              <div class="form-row">
+                <label data-i18n="lbl_exec_mode">运行环境</label>
+                <select id="gf-exec-mode" class="choice-select">
+                  <option value="local" data-i18n="opt_local_gf">本机运行</option>
+                  <option value="remote_ssh" data-i18n="opt_remote_gf">远程 SSH</option>
+                </select>
+              </div>
+              <div class="form-row" id="gf-row-server" style="display:none;">
+                <label data-i18n="lbl_server_profile">远程服务器节点</label>
+                <select id="gf-server-profile"></select>
+                <button class="btn ghost small add-server" data-open="servers" data-i18n="add_server">添加服务器</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="form-row">
+                <label data-i18n="lbl_input_source">输入来源</label>
+                <select id="gf-input-type" class="choice-select">
+                  <option value="public" data-i18n="opt_gf_demo">拟南芥 TCP</option>
+                  <option value="fastq" data-i18n="opt_gf_custom">自定义数据</option>
+                </select>
+              <div class="input-hint"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-info"/></svg><span id="gf-input-hint"></span></div>
+                <div id="gf-public-source"></div>
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_gf_prefix">家族命名前缀</label>
+                <input id="gf-prefix" type="text" value="AtTCP" />
+              </div>
+            </div>
+
+            <div id="gf-custom-box" style="display:none;">
+              <div class="form-row">
+                <label data-i18n="lbl_genome_fa">参考基因组 FASTA</label>
+                <div class="path-input">
+                  <input id="gf-genome-fa" type="text" placeholder="/data/.../TAIR10.1.fna.gz" />
+                  <button class="btn ghost small" data-pick-file="gf-genome-fa" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_gff">基因注释 GFF3 / GTF</label>
+                <div class="path-input">
+                  <input id="gf-gff" type="text" placeholder="/data/.../TAIR10.1.gff.gz" />
+                  <button class="btn ghost small" data-pick-file="gf-gff" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_hmm">Pfam HMM 模型文件 (.hmm)</label>
+                <div class="path-input">
+                  <input id="gf-hmm" type="text" placeholder="PF03106.hmm (WRKY) / PF02365.hmm (NAC)" />
+                  <button class="btn ghost small" data-pick-file="gf-hmm" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_seed">种子蛋白 FASTA (可选 BLAST 交叉验证)</label>
+                <div class="path-input">
+                  <input id="gf-seed" type="text" placeholder="seed_proteins.fa (optional)" />
+                  <button class="btn ghost small" data-pick-file="gf-seed" data-i18n="btn_browse">浏览</button>
+                </div>
+              </div>
+              <label class="checkbox-row" id="gf-row-upload" style="display:none;">
+                <input type="checkbox" id="gf-upload-local" />
+                <span data-i18n="lbl_upload_local">自动将本地输入文件上传到远程服务器执行（填服务器已有路径请勿勾选）</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-link"/></svg><span data-i18n="gf_sec2">表达联动与参数</span></h3>
+
+            <div class="form-row">
+              <label data-i18n="lbl_link_rna">关联转录组任务（可选）</label>
+              <select id="gf-linked-rna">
+                <option value="" data-i18n="opt_no_link">不关联任务</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <label data-i18n="lbl_link_tpm">或选择外部表达矩阵（TPM／CPM）</label>
+              <div class="path-input">
+                <input id="gf-linked-tpm" type="text" placeholder="tpm_matrix.tsv / cpm_matrix.tsv" />
+                <button class="btn ghost small" data-pick-file="gf-linked-tpm" data-i18n="btn_browse">浏览</button>
+              </div>
+            </div>
+
+            <details class="adv-drawer" id="gf-adv-drawer">
+              <summary class="adv-summary">
+                <span class="adv-title"><span data-i18n="adv_params">调整参数</span><span data-i18n="edit_close">收起</span></span>
+                <span class="adv-pills" id="gf-adv-summary"></span>
+              </summary>
+              <div class="adv-body">
+                <div class="form-grid-3">
+                  <div class="form-row">
+                    <label>E-value</label>
+                    <input id="gf-evalue" type="text" value="1e-5" />
+                  </div>
+                  <div class="form-row">
+                    <label data-i18n="lbl_promoter">启动子长度 (bp)</label>
+                    <input id="gf-promoter" type="number" value="2000" min="500" max="5000" />
+                  </div>
+                  <div class="form-row">
+                    <label data-i18n="lbl_threads">最大线程数</label>
+                    <input id="gf-threads" type="number" value="4" min="1" max="16" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <label data-i18n="lbl_tree_method">系统发育建树引擎</label>
+                  <select id="gf-tree-method">
+                    <option value="fasttree">FastTree 2 (LG+Gamma · Recommended)</option>
+                    <option value="iqtree">IQ-TREE 3 (MFP + 1000 UFBoot)</option>
+                    <option value="upgma_local">UPGMA (MAFFT)</option>
+                  </select>
+                </div>
+                <label class="checkbox-row">
+                  <input type="checkbox" id="gf-offline-cis" checked />
+                  <span data-i18n="lbl_offline_cis">启用内置离线植物顺式元件库（20 类激素/逆境/防御/光响应元件）</span>
+                </label>
+              </div>
+            </details>
+
+            <div class="preflight-panel">
+              <div class="pf-title" data-i18n="gf_deliverables_title">预期输出</div>
+              <div class="pf-body small-text muted" data-i18n="gf_deliverables_desc">成员理化性质表、基因结构图、染色体定位和 Ka/Ks 统计。关联表达数据后可查看热图。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: JOBS, EMBEDDED REPORT & DEG/TABLE1 EXPLORER -->
+      <section class="view" id="view-jobs">
+        <header class="view-header">
+          <div>
+            <h1><span data-i18n="jobs_title">任务与结果</span></h1>
+            <p data-i18n="jobs_desc">跟踪运行进度，查看日志、交互报告和结果表。</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn secondary" id="btn-refresh-jobs">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span data-i18n="btn_refresh">刷新</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="jobs-layout">
+          <div class="card jobs-list-card">
+            <div class="list-head">
+              <h3 data-i18n="jobs_history">任务历史</h3>
+              <span class="count-pill" id="jobs-count">0</span>
+            </div>
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="job-search" data-i18n-title="ph_search_jobs" type="text" data-i18n-placeholder="ph_search_jobs" placeholder="筛选任务名称或 ID..." />
+            </div>
+            <div class="filter-chips" id="job-filters">
+              <button class="chip active" data-filter="all" data-i18n="flt_all">全部</button>
+              <button class="chip" data-filter="plant-rnaseq">RNA-seq</button>
+              <button class="chip" data-filter="plant-gene-family" data-i18n="flt_gf">基因家族</button>
+            </div>
+            <div id="jobs-list" class="jobs-list"></div>
+          </div>
+
+          <div class="card placeholder" id="jobs-placeholder">
+            <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-files"/></svg><h3 data-i18n="empty_start">从一个分析开始</h3><p data-i18n="empty_note">运行内置示例后，可在这里查看进度、日志和结果。</p>
+            <div><button class="btn secondary" data-open="rnaseq" data-i18n="nav_rnaseq">转录组分析</button> <button class="btn secondary" data-open="genefamily" data-i18n="nav_gf">基因家族分析</button></div>
+          </div>
+          <div class="card job-detail-card" hidden>
+            <div class="detail-top">
+              <div>
+                <h3 id="detail-title" data-i18n="select_job">选择一个任务查看详情</h3>
+                <div class="muted small-text" id="detail-meta"></div>
+              </div>
+              <div class="header-actions">
+                <button class="btn ghost small" id="btn-reattach" style="display:none;" data-i18n="btn_reattach">重新连接</button>
+                <button class="btn danger small" id="btn-cancel-job" style="display:none;" data-i18n="btn_stop">停止任务</button>
+                <button class="btn ghost small" id="btn-open-folder" style="display:none;">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  <span data-i18n="btn_open_folder">打开目录</span>
+                </button>
+                <button class="btn ghost small" id="btn-copy-path" style="display:none;">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span data-i18n="btn_copy_path">复制路径</span>
+                </button>
+                <button class="btn secondary small" id="btn-goto-evidence" style="display:none;" data-i18n="nav_evidence">基因证据</button>
+                <button class="btn secondary small" id="btn-goto-studio" style="display:none;">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                  <span data-i18n="btn_goto_studio">在工坊改图</span>
+                </button>
+                <a class="btn primary small" id="btn-open-report" target="_blank" rel="noopener" style="display:none;">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  <span data-i18n="btn_ext_report">浏览器打开报告</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- SUB-TABS FOR SELECTED JOB -->
+            <div class="subtabs" id="job-subtabs">
+              <button class="subtab active" data-subtab="overview" data-i18n="tab_overview">概览与日志</button>
+              <button class="subtab" data-subtab="report" data-i18n="tab_report">分析报告</button>
+              <button class="subtab" data-subtab="table" id="tab-btn-table" data-i18n="tab_deg">结果表</button>
+            </div>
+
+            <!-- SUBTAB 1: OVERVIEW & LOGS -->
+            <div class="subpanel active" id="subpanel-overview">
+              <div class="progress-wrap">
+                <div class="progress-bar"><div class="progress-fill" id="detail-progress" style="width:0%"></div></div>
+                <span id="detail-pct" class="mono-num">0%</span>
+              </div>
+              <p class="muted small-text" id="detail-filter" hidden></p>
+              <div class="kpi-row" id="detail-kpis"></div>
+              <div class="stepper" id="detail-steps"></div>
+              <h4 class="sub-heading" data-i18n="live_log">实时运行日志</h4>
+              <pre class="log-terminal" id="detail-logs">...</pre>
+            </div>
+
+            <!-- SUBTAB 2: IN-APP EMBEDDED HTML REPORT -->
+            <div class="subpanel" id="subpanel-report">
+              <div class="empty-state" id="report-empty" data-i18n="report_empty">任务完成后，此处可直接预览完整离线双语 HTML 报告。</div>
+              <iframe id="report-iframe" class="report-frame" title="Embedded PhytoFlow Report" style="display:none;"></iframe>
+            </div>
+
+            <!-- SUBTAB 3: SEARCHABLE & SORTABLE DEG / TABLE 1 EXPLORER -->
+            <div class="subpanel" id="subpanel-table">
+              <div class="table-toolbar">
+                <div class="search-box compact">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input id="tbl-search" type="text" data-i18n-placeholder="ph_search_gene" placeholder="搜索基因 ID (如 SAG12, WRKY75, AT5G)..." />
+                </div>
+                <select id="tbl-sort" class="select-sm"></select>
+                <select id="tbl-dir" class="select-xs">
+                  <option value="asc" data-i18n="sort_asc">升序</option>
+                  <option value="desc" data-i18n="sort_desc">降序</option>
+                </select>
+                <label class="checkbox-inline" id="tbl-sig-wrap">
+                  <input type="checkbox" id="tbl-only-sig" />
+                  <span data-i18n="lbl_only_sig">仅看显著 DEG</span>
+                </label>
+                <button class="btn secondary small" id="btn-open-table-biochart" data-i18n="btn_open_biochart">在绘图工坊打开</button>
+                <span class="muted small-text" id="tbl-meta"></span>
+              </div>
+              <div class="data-table-wrap">
+                <table class="data-table" id="explorer-table">
+                  <thead id="explorer-thead"></thead>
+                  <tbody id="explorer-tbody"></tbody>
+                </table>
+              </div>
+              <div class="pager">
+                <button class="btn ghost small" id="tbl-prev" data-i18n="btn_prev">上一页</button>
+                <span class="small-text muted" id="tbl-page-info">1 / 1</span>
+                <button class="btn ghost small" id="tbl-next" data-i18n="btn_next">下一页</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: UNIFIED PUBLICATION PLOT STUDIO -->
+      <section class="view" id="view-evidence" aria-label="基因证据 / Gene evidence"></section>
+      <section class="view" id="view-evolution" aria-label="基因组进化 / Genome evolution"></section>
+      <section class="view" id="view-studio">
+        <header class="view-header">
+          <div>
+            <h1><span data-i18n="studio_title">绘图工坊</span></h1>
+            <p data-i18n="studio_desc">用示例、自己的表格或分析结果绘图，支持导出 SVG、PDF 和 PNG。</p>
+          </div>
+          <div class="header-actions" id="studio-job-actions" style="display:none">
+            <select id="studio-job-select" data-i18n-title="tab_job_figures" class="select-compact"></select>
+            <button class="btn primary" id="btn-replot">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span data-i18n="btn_replot">重新绘图</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- STUDIO MODE SUB-TABS -->
+        <div class="subtabs studio-mode-tabs" id="studio-mode-tabs">
+          <button class="subtab active" data-studio-tab="gallery" id="studio-tab-gallery" data-i18n="tab_biochart_gallery">图表库</button>
+          <button class="subtab" data-studio-tab="job" id="studio-tab-job" data-i18n="tab_job_figures">任务图件</button>
+        </div>
+
+        <!-- PANEL 1: EXISTING JOB FIGURES STUDIO -->
+        <div class="subpanel" id="studio-panel-job">
+          <div class="card placeholder" id="studio-empty" style="display:none;"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-quant"/></svg><p data-i18n="studio_empty">暂无已完成的分析。可在图表库直接使用示例或自己的表格。</p><button id="open-gallery" class="btn secondary" data-i18n="open_gallery">浏览图表库</button></div>
+
+          <!-- RNA-SEQ STUDIO CONTROLS -->
+          <div class="card studio-controls" id="studio-rna-controls" style="display:none;">
+            <div class="form-grid-5">
+              <div class="form-row">
+                <label for="st-lfc">|log2FC|</label>
+                <input id="st-lfc" type="number" step="0.1" value="1.0" />
+              </div>
+              <div class="form-row">
+                <label>FDR (padj)</label>
+                <input id="st-padj" type="number" step="0.01" value="0.05" />
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_palette">配色方案</label>
+                <select id="st-palette">
+                  <option value="nature">Nature Classic (Red / Navy)</option>
+                  <option value="plant_green">Plant Biology (Orange / Emerald)</option>
+                  <option value="contrast">High Contrast (Crimson / Cobalt)</option>
+                  <option value="viridis">Viridis (Colorblind Safe)</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_topn">热图 Top N 基因</label>
+                <input id="st-topn" type="number" min="5" max="80" value="30" />
+              </div>
+              <div class="form-row">
+                <label data-i18n="lbl_highlight">高亮基因 ID (逗号分隔)</label>
+                <input id="st-highlight" type="text" placeholder="AT5G45890, AT5G13080" />
+              </div>
+            </div>
+          </div>
+
+          <!-- DYNAMIC FIGURE GALLERY (RENDERS 4 RNA-SEQ PLOTS OR 5 GENE FAMILY PLOTS) -->
+          <div class="plots-grid" id="studio-plots"></div>
+        </div>
+
+        <!-- PANEL 2: BIOCHART GALLERY & WORKBENCH -->
+        <div class="subpanel active" id="studio-panel-gallery">
+          <!-- SCREEN A: ECHARTS-STYLE CATEGORIZED VISUAL GALLERY -->
+          <div id="bc-gallery-screen">
+            <div class="bc-library-row">
+              <div class="bc-library-tabs">
+                <button type="button" id="bc-chart-library" aria-pressed="true"></button>
+                <button type="button" id="bc-case-library" aria-pressed="false"></button>
+              </div>
+              <span id="bc-case-summary" class="muted small-text" role="status"></span>
+            </div>
+            <div class="bc-gallery-toolbar">
+              <div class="search-box bc-search">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="bc-search" type="search" data-i18n-title="ph_bc_search" data-i18n-placeholder="ph_bc_search" placeholder="搜索图表、用途或关键词" />
+              </div>
+              <select id="bc-subcategory" data-i18n-title="all_categories"></select>
+              <select id="bc-study" hidden></select>
+              <button type="button" class="btn secondary small" id="bc-open-zip" data-i18n="bc_reopen">打开复现 ZIP</button>
+              <input type="file" id="bc-zip-input" accept=".zip" hidden />
+              <div class="bc-cat-pills" id="bc-cat-pills"></div>
+            </div>
+            <section id="bc-study-intro" hidden></section>
+            <div id="bc-zip-message" role="status" class="bc-advice" hidden></div>
+            <details id="bc-recents" hidden>
+              <summary data-i18n="bc_recent">本次会话的最近绘图</summary>
+              <div id="bc-recent-items"></div>
+            </details>
+
+            <div class="bc-gallery-layout">
+              <div class="bc-cards-grid" id="bc-cards-grid"></div>
+            </div>
+          </div>
+
+          <!-- SCREEN B: FOCUSED BIOCHART WORKBENCH -->
+          <div id="bc-workbench-screen" style="display:none;">
+            <div class="bc-wb-topbar card">
+              <div class="bc-wb-title-wrap">
+                <button class="btn ghost small" id="bc-btn-back">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                  <span data-i18n="bc_back">返回图表库</span>
+                </button>
+                <div>
+                  <div class="bc-wb-name-row">
+                    <strong id="bc-wb-title">Chart</strong>
+                    <span class="badge neutral" id="bc-wb-subcat">Category</span>
+                  </div>
+                  <div class="muted small-text" id="bc-wb-desc"></div>
+                </div>
+              </div>
+              <div class="header-actions">
+                <span class="bc-source-pill" id="bc-source-pill">No Data</span>
+                <a class="btn ghost small" id="bc-btn-template" download data-i18n="bc_dl_template">下载模板</a>
+                <button class="btn primary small" id="bc-btn-render">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                  <span data-i18n="bc_render">更新图形</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="bc-reopen-note" role="status" class="bc-advice" hidden></div>
+            <div class="bc-wb-grid">
+              <!-- LEFT: 4-MODE INPUT + PREVIEW + COLUMN MAPPER + OPTIONS -->
+              <div class="bc-wb-left">
+                <!-- 1. DATA INPUT -->
+                <div class="card bc-panel">
+                  <h3 data-i18n="bc_sec_data">输入数据</h3>
+                  <div id="bc-guide" class="bc-guide" hidden></div>
+                  <button type="button" id="bc-edit-tree" class="bc-case-edit" hidden></button>
+                  <div class="bc-input-tabs" id="bc-input-tabs">
+                    <button class="chip active" data-bc-in="demo" data-i18n="bc_in_demo">植物示例</button>
+                    <button class="chip" data-bc-in="upload" data-i18n="bc_in_upload">上传文件</button>
+                    <button class="chip" data-bc-in="paste" data-i18n="bc_in_paste">Excel 粘贴</button>
+                    <button class="chip" data-bc-in="job" data-i18n="bc_in_job">导入任务结果</button>
+                    <button class="chip" data-bc-in="anchors" id="bc-anchor-tab" hidden>共线性文件</button>
+                  </div>
+
+                  <div class="bc-in-pane active" id="bc-in-demo">
+                    <div id="bc-case-picker"></div>
+                    <p class="muted small-text" id="bc-demo-hint" data-i18n="bc_demo_hint">已载入示例表，可下载模板后替换自己的数据。</p>
+                    <div class="header-actions">
+                      <button class="btn secondary small" id="bc-btn-load-demo" data-i18n="bc_load_demo">重新加载示例并绘图</button>
+                    </div>
+                  </div>
+
+                  <div class="bc-in-pane" id="bc-in-upload">
+                    <p class="muted small-text" hidden id="bc-newick-hint"></p>
+                    <label class="bc-dropzone" id="bc-dropzone" role="button" tabindex="0" for="bc-file-input">
+                      <input type="file" id="bc-file-input" accept=".tsv,.csv,.txt,.xlsx,.xlsm,.zip" hidden />
+                      <strong data-i18n="bc_drop_title">点击选择或拖拽表格文件至此</strong>
+                      <span class="muted small-text">.xlsx / .tsv / .csv / .txt（≤15 MB · 自动保护基因 ID 文本格式）</span>
+                    </label>
+                    <div class="form-grid-2" style="margin-top:8px;">
+                      <div class="form-row">
+                        <label data-i18n="bc_encoding">字符编码</label>
+                        <select id="bc-encoding">
+                          <option value="auto">Auto (UTF-8 / BOM / GB18030)</option>
+                          <option value="utf-8">UTF-8</option>
+                          <option value="gb18030">GB18030 (中文 Excel CSV)</option>
+                        </select>
+                      </div>
+                      <div class="form-row" id="bc-sheet-row" style="display:none;">
+                        <label data-i18n="bc_sheet">Excel 工作表</label>
+                        <select id="bc-sheet-select"></select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="bc-in-pane" id="bc-in-paste">
+                    <textarea id="bc-paste-area" class="bc-textarea" rows="5" data-i18n-placeholder="ph_bc_paste" placeholder="直接从 Excel / WPS 全选复制 (Ctrl+C) 后粘贴于此（支持制表符与逗号分隔）..."></textarea>
+                    <button class="btn secondary small" id="bc-btn-parse-paste" style="margin-top:6px;" data-i18n="bc_parse_paste">解析粘贴数据并绘图</button>
+                  </div>
+
+                  <div class="bc-in-pane" id="bc-in-job">
+                    <div class="form-row">
+                      <label data-i18n="bc_pick_job">选择已完成 PhytoFlow 任务</label>
+                      <select id="bc-job-select"></select>
+                    </div>
+                    <div class="form-row">
+                      <label data-i18n="bc_pick_artifact">选择任务结果数据表</label>
+                      <select id="bc-artifact-select"></select>
+                    </div>
+                    <button class="btn secondary small" id="bc-btn-import-job" data-i18n="bc_import_job">一键导入并自动映射</button>
+                  </div>
+
+                  <div class="bc-in-pane" id="bc-in-anchors">
+                    <div class="form-row">
+                      <label id="bc-anchor-label" for="bc-anchor-file">锚点文件</label>
+                      <select id="bc-anchor-format" aria-label="Anchor format">
+                        <option value="mcscanx">MCScanX · .collinearity</option>
+                        <option value="jcvi">JCVI · .anchors</option>
+                        <option value="wgdi">WGDI · .collinearity</option>
+                      </select>
+                      <input type="file" id="bc-anchor-file" />
+                    </div>
+                    <div class="form-row">
+                      <label id="bc-loci-label" for="bc-loci-file">坐标表</label>
+                      <input type="file" id="bc-loci-file" accept=".tsv,.csv,.txt" />
+                    </div>
+                    <p id="bc-anchor-note" class="muted small-text"></p>
+                    <div class="header-actions">
+                      <button type="button" id="bc-join" class="btn primary small"></button>
+                      <button type="button" id="bc-anchor-example" class="btn secondary small"></button>
+                    </div>
+                  </div>
+                  <div class="bc-warnings" id="bc-warnings" style="display:none;"></div>
+
+                  <details class="adv-drawer" id="bc-preview-drawer" style="margin-top:10px;">
+                    <summary class="adv-summary">
+                      <span class="adv-title" data-i18n="bc_data_preview">数据表预览</span>
+                      <span class="adv-pills" id="bc-data-dims">0 × 0</span>
+                    </summary>
+                    <div class="adv-body">
+                      <div class="data-table-wrap bc-preview-wrap">
+                        <table class="data-table compact-tbl" id="bc-preview-table"></table>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- 2. DYNAMIC COLUMN MAPPER -->
+                <div class="card bc-panel" id="bc-mapper-panel">
+                  <details id="bc-mapper" open>
+                    <summary><span data-i18n="bc_sec_mapping">对应数据列</span><span id="bc-mapper-count"></span></summary>
+                    <div id="bc-mapping-form"></div>
+                  </details>
+                </div>
+
+                <!-- 3. CHART & PUBLICATION OPTIONS -->
+                <div class="card bc-panel">
+                  <h3 data-i18n="bc_sec_style">统计与样式</h3>
+                  <div id="bc-options-form"></div>
+                  <hr class="bc-divider" />
+                  <div id="bc-publication">
+                    <div class="bc-style-head">
+                      <strong data-bc-en="Publication style">出版样式</strong>
+                      <button class="btn ghost xs" id="bc-reset-style" type="button" data-bc-en="Reset style">重置样式</button>
+                    </div>
+                    <div class="bc-layout-tabs" role="group" id="bc-layout-tabs" aria-label="Layout"></div>
+                    <section id="bc-layout-preset">
+                      <div class="bc-layout-widths" id="bc-layout-widths"></div>
+                      <p class="bc-layout-note" id="bc-layout-note"></p>
+                    </section>
+                    <p id="bc-legacy-info" class="bc-layout-note" hidden></p>
+                    <div class="bc-dimensions">
+                      <div class="form-row">
+                        <label id="bc-width-label" for="bc-opt-width">宽 (mm)</label>
+                        <input id="bc-opt-width" type="number" min="45" max="406.4" step="any" value="183" required />
+                      </div>
+                      <div class="form-row">
+                        <label id="bc-height-label" for="bc-opt-height">高 (mm)</label>
+                        <input id="bc-opt-height" type="number" min="35" max="355.6" step="any" value="131.8" required />
+                      </div>
+                      <div class="form-row">
+                        <label id="bc-font-label" for="bc-opt-fontsize">刻度 (pt)</label>
+                        <input id="bc-opt-fontsize" type="number" min="5" max="18" step="any" value="6" required />
+                      </div>
+                    </div>
+                    <details id="bc-type-weights">
+                      <summary data-bc-en="Fonts and lines">字体与线宽</summary>
+                      <div class="form-row">
+                        <label for="bc-opt-font-family" data-bc-en="Font family">字体</label>
+                        <select id="bc-opt-font-family"></select>
+                        <small id="bc-font-resolved"></small>
+                      </div>
+                      <div class="bc-style-grid">
+                        <div class="form-row">
+                          <label for="bc-opt-label-size" data-bc-en="Axis label (pt)">轴标题 (pt)</label>
+                          <input type="number" id="bc-opt-label-size" step="any" min="5" max="21" value="7" required />
+                        </div>
+                        <div class="form-row">
+                          <label for="bc-opt-title-size" data-bc-en="Title (pt)">图标题 (pt)</label>
+                          <input type="number" id="bc-opt-title-size" step="any" min="5" max="24" value="8" required />
+                        </div>
+                        <div class="form-row">
+                          <label for="bc-opt-axis-width" data-bc-en="Axis (pt)">轴线 (pt)</label>
+                          <input type="number" id="bc-opt-axis-width" step="any" min="0.1" max="4" value="0.5" required />
+                        </div>
+                        <div class="form-row">
+                          <label for="bc-opt-line-width" data-bc-en="Line (pt)">曲线 (pt)</label>
+                          <input type="number" id="bc-opt-line-width" step="any" min="0.1" max="6" value="0.75" required />
+                        </div>
+                      </div>
+                    </details>
+                    <div class="bc-style-grid">
+                      <div class="form-row" id="bc-legacy-theme" hidden>
+                        <label for="bc-opt-theme" data-bc-en="Legacy theme">旧版主题</label>
+                        <select id="bc-opt-theme">
+                          <option value="default" data-bc-en="Default">默认出版风</option>
+                          <option value="molecular_plant">Molecular Plant</option>
+                          <option value="plant_physiology">Plant Physiology</option>
+                          <option value="nar">NAR</option>
+                          <option value="nature_minimal">Nature Minimal</option>
+                        </select>
+                      </div>
+                      <div class="form-row">
+                        <label for="bc-opt-x-label-angle" data-bc-en="X tick angle">X 轴标签角度</label>
+                        <select id="bc-opt-x-label-angle">
+                          <option value="auto" data-bc-en="Auto">自动防碰撞</option>
+                          <option value="0">0°</option><option value="30">30°</option>
+                          <option value="45">45°</option><option value="60">60°</option><option value="90">90°</option>
+                        </select>
+                      </div>
+                      <div class="form-row">
+                        <label for="bc-opt-legend-pos" data-bc-en="Legend position">图例位置</label>
+                        <select id="bc-opt-legend-pos">
+                          <option value="auto" data-bc-en="Auto">自动</option>
+                          <option value="top" data-bc-en="Top">上方</option>
+                          <option value="bottom" data-bc-en="Bottom">下方</option>
+                          <option value="right" data-bc-en="Right">右侧</option>
+                          <option value="none" data-bc-en="Hidden">隐藏</option>
+                        </select>
+                      </div>
+                      <div class="form-row">
+                        <label for="bc-opt-legend-ncol" data-bc-en="Legend columns">图例列数</label>
+                        <select id="bc-opt-legend-ncol">
+                          <option value="0" data-bc-en="Auto">自动</option>
+                          <option>1</option><option>2</option><option>3</option>
+                          <option>4</option><option>5</option><option>6</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="form-row">
+                      <div class="bc-style-head" id="bc-colors-heading">
+                        <label id="bc-colors-label" for="bc-opt-custom-colors" data-bc-en="Custom colors · HEX">自定义配色 · HEX</label>
+                        <button class="btn ghost xs" type="button" id="bc-clear-colors" data-bc-en="Clear">清空</button>
+                      </div>
+                      <input id="bc-opt-custom-colors" type="text" autocomplete="off" spellcheck="false"
+                             placeholder="#0F766E,#D97706,#2563EB" aria-describedby="bc-color-hint" />
+                      <div id="bc-color-strip" aria-hidden="true"></div>
+                      <small id="bc-color-hint" aria-live="polite"></small>
+                      <small id="bc-contrast" role="status"></small>
+                      <small id="bc-layout-warnings" role="status"></small>
+                    </div>
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-row" id="bc-legacy-palette" hidden>
+                      <label data-i18n="lbl_palette">配色方案</label>
+                      <select id="bc-opt-palette">
+                        <option value="nature">Nature (NPG)</option>
+                        <option value="science">Science (AAAS)</option>
+                        <option value="plant_green">Plant Biology</option>
+                        <option value="lancet">Lancet</option>
+                        <option value="okabe_ito">Okabe-Ito (Colorblind)</option>
+                        <option value="viridis">Viridis</option>
+                      </select>
+                    </div>
+                    <div class="form-row">
+                      <label>DPI</label>
+                      <select id="bc-opt-dpi">
+                        <option value="150">150 DPI (Fast)</option>
+                        <option value="300" selected>300 DPI (Journal)</option>
+                        <option value="600">600 DPI (Print)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <label data-i18n="bc_title_opt">自定义图标题 (留空自动)</label>
+                    <input id="bc-opt-title" type="text" placeholder="Auto title..." />
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-row">
+                      <label data-i18n="bc_xlabel">X 轴标题</label>
+                      <input id="bc-opt-xlabel" type="text" placeholder="Auto" />
+                    </div>
+                    <div class="form-row">
+                      <label data-i18n="bc_ylabel">Y 轴标题</label>
+                      <input id="bc-opt-ylabel" type="text" placeholder="Auto" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- RIGHT: PURE-WHITE PUBLICATION CANVAS & VECTOR EXPORTS -->
+              <div class="bc-wb-right">
+                <div class="card bc-canvas-card">
+                  <div class="plot-head">
+                    <span id="bc-canvas-status" role="status">出版级实时预览画布（纯白底 · AI 可编辑矢量）</span>
+                    <div class="plot-actions" id="bc-export-bar" style="display:none;">
+                      <button class="btn secondary xs" type="button" id="bc-add-story" data-i18n="add_story" disabled>加入报告</button>
+                      <button class="btn ghost xs" id="bc-btn-zoom" data-i18n="btn_zoom">放大</button>
+                      <a class="btn ghost xs" id="bc-dl-png" download>PNG</a>
+                      <a class="btn secondary xs" id="bc-dl-pdf" download>PDF</a>
+                      <a class="btn primary xs" id="bc-dl-svg" download>SVG</a>
+                      <a class="btn ghost xs" id="bc-dl-zip" download data-i18n="bc_dl_repro" data-i18n-title="bc_repro_hint">复现包（含数据）</a>
+                    </div>
+                  </div>
+                  <div id="bc-view-switcher" hidden></div>
+                  <div class="bc-canvas-stage" id="bc-canvas-stage">
+                    <div class="empty-state" id="bc-canvas-empty" data-i18n="bc_canvas_empty">正在准备预览画布...</div>
+                    <img id="bc-canvas-img" class="bc-canvas-img" alt="BioChart Preview" style="display:none;" />
+                  </div>
+                  <div class="bc-result-summary">
+                    <div class="bc-stats-bar muted small-text" id="bc-stats-bar"></div>
+                    <a class="btn secondary xs" id="bc-dl-table" hidden download>图中数据 TSV</a>
+                  </div>
+                  <div id="bc-inspector" hidden></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: REMOTE SERVERS -->
+      <section class="view" id="view-servers">
+        <header class="view-header">
+          <div>
+            <h1><span data-i18n="srv_title">远程服务器</span></h1>
+            <p data-i18n="srv_desc">配置 SSH 计算节点并检查分析环境、资源和负载。</p>
+          </div>
+        </header>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="section-title"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-server"/></svg><span data-i18n="srv_list_title">计算节点</span></h3>
+            <div id="profiles-list"></div>
+          </div>
+
+          <div class="card">
+            <h3 class="section-title"><svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><use href="#ic-tune"/></svg><span data-i18n="srv_form_title">服务器配置</span></h3>
+            <div class="form-grid-2">
+              <div class="form-row"><label data-i18n="srv_id">配置 ID</label><input type="text" id="srv-id" placeholder="lab-node-1" /></div>
+              <div class="form-row"><label data-i18n="lbl_srv_name">显示名称</label><input type="text" id="srv-name" placeholder="Plant Lab Linux Server" /></div>
+            </div>
+            <div class="form-grid-3">
+              <div class="form-row"><label data-i18n="lbl_srv_host">主机地址</label><input type="text" id="srv-host" placeholder="compute.example.org" /></div>
+              <div class="form-row"><label data-i18n="lbl_srv_user">用户名</label><input type="text" id="srv-user" placeholder="username" /></div>
+              <div class="form-row"><label data-i18n="lbl_srv_alias">SSH 别名 (可选)</label><input type="text" id="srv-alias" placeholder="lab-server" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-row"><label data-i18n="lbl_srv_workdir">远端工作目录</label><input type="text" id="srv-workdir" value="/tmp/phytoflow_jobs" /></div>
+              <div class="form-row"><label data-i18n="lbl_srv_conda">Conda 根目录</label><input type="text" id="srv-conda" value="~/miniconda3" /></div>
+            </div>
+            <div class="form-grid-3">
+              <div class="form-row"><label data-i18n="srv_rna">RNA 环境</label><input type="text" id="srv-rna-env" value="phytoflow_rna" /></div>
+              <div class="form-row"><label data-i18n="srv_r">统计环境</label><input type="text" id="srv-r-env" value="phytoflow_r" /></div>
+              <div class="form-row"><label data-i18n="srv_gf">基因家族环境</label><input type="text" id="srv-gf-env" value="phytoflow_gf" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-row"><label data-i18n="lbl_srv_threads">安全线程上限</label><input id="srv-threads" type="number" value="8" min="1" max="32" /></div>
+            </div>
+            <button class="btn primary" id="btn-save-profile" data-i18n="btn_save_srv">保存服务器配置</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: PLUGINS CENTER -->
+      <section class="view" id="view-plugins">
+        <header class="view-header">
+          <div>
+            <h1><span data-i18n="plg_title">插件中心</span></h1>
+            <p data-i18n="plg_desc">查看已注册的分析模块、版本和功能。</p>
+          </div>
+        </header>
+        <div class="plugins-grid" id="plugins-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- HIGH-RES FIGURE LIGHTBOX MODAL (ALWAYS WHITE SCIENTIFIC CANVAS) -->
+  <div class="lightbox" id="lightbox-modal" role="dialog" aria-modal="true" aria-labelledby="lb-title" aria-hidden="true">
+    <div class="lightbox-dialog">
+      <div class="lightbox-head">
+        <strong id="lb-title">Figure Preview</strong>
+        <div class="header-actions">
+          <button class="btn ghost small" id="lb-zoom-fit" data-i18n="lb_fit">适应窗口</button>
+          <button class="btn ghost small" id="lb-zoom-125">125%</button>
+          <button class="btn ghost small" id="lb-zoom-160">160%</button>
+          <a class="btn secondary small" id="lb-dl-png" download>PNG</a>
+          <a class="btn primary small" id="lb-dl-svg" download>SVG</a>
+          <button class="icon-btn" id="lb-close" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="lightbox-body">
+        <img id="lb-img" alt="Zoomed Figure" />
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/static/app.js"></script>
+  <script src="/static/workspace.js"></script>
+  <script src="/static/intake.js"></script>
+  <script src="/static/guide.js"></script>
+  <script src="/static/movie.js"></script>
+  <script src="/static/brief.js"></script>
+  <script src="/static/story.js"></script>
+  <script src="/static/research_plots.js"></script>
+  <script src="/static/compute.js"></script>
+  <script src="/static/capacity.js"></script>
+  <script src="/static/fit_plots.js"></script>
+  <script src="/static/fit_sensitivity.js"></script>
+  <script src="/static/gene_profile.js"></script>
+  <script src="/static/fit_explorer.js"></script>
+  <script src="/static/coexpression.js"></script>
+  <script src="/static/study_sources.js"></script>
+  <script src="/static/comparative_ui.js"></script>
+  <script src="/static/input_formats.js"></script>
+  <script src="/static/comparative_tree.js"></script>
+  <script src="/static/comparative_results.js"></script>
+  <script src="/static/comparative.js"></script>
+  <script src="/static/locus_views.js"></script>
+  <script src="/static/loci.js"></script>
+  <script src="/static/genome_qc.js"></script>
+  <script src="/static/research.js"></script>
+  <script src="/static/chart_layout.js"></script>
+  <script src="/static/biocharts.js"></script>
+  <script src="/static/evidence.js"></script>
+  <script src="/static/evolution.js"></script>
+  <script src="/static/evolution_order.js"></script>
+  <script src="/static/evolution_copytree.js"></script>
+  <script src="/static/evolution_inputs.js"></script>
+  <script src="/static/evolution_volumes.js"></script>
+</body>
+</html>

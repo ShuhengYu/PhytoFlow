@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-@@HASH@@'; style-src 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'">
+<title>两种 Ks 估计对照 · PhytoFlow</title>
+<style>@@CSS@@</style>
+</head>
+<body id="top">
+<noscript>本地交互需要启用 JavaScript。纯表格结果在 methods.summary.tsv 和 methods.blocks.tsv。</noscript>
+<header><div class="wrap bar">
+  <a href="#top" class="logo"><svg width="31" height="31" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-width="2" stroke="#b7ebca"><path d="M3 17h6V8h8V4h8 M17 8v5h6 M9 17v9h12v-4h4 M21 26v4h4"/><g fill="#e0f6b1"><circle cx="25" cy="4" r="1.5"/><circle cx="23" cy="13" r="1.5"/><circle cx="25" cy="22" r="1.5"/><circle cx="25" cy="30" r="1.5"/></g></svg> PhytoFlow <i> / 基因组进化</i></a>
+  <nav aria-label="页内导航"><a href="#stage">窗口变化</a><a href="#blocks">查区块</a><a id="jump-peaks" href="#peaks" hidden>峰位</a><a href="#overview">全部比较</a><a href="#source">方法</a></nav>
+  <button type="button" class="mark" id="bookmark">记住位置</button>
+</div></header>
+<main class="wrap">
+ <section class="intro">
+   <div><div class="tag">WGDI　 /　 NG86 × YN00</div>
+    <h1>换一种 Ks 算法，哪些区块跨过窗口边界？</h1>
+    <div class="desc">同一组共线锚点，两种同义替换距离。先看进入和退出，再回到基因对核实原因。</div>
+   </div>
+   <label class="picker">当前比较<select id="pair"></select></label>
+ </section>
+ <div role="alert" id="error" hidden></div>
+ <section id="stage" aria-label="分解中位数的变化">
+  <div class="tabbar">
+   <div role="group" id="modes" class="tabs" aria-label="有效锚点范围"></div>
+   <div class="filters"><span>Ks 窗口</span><input id="low" aria-label="窗口下限" type="number" inputmode="decimal" min="0" max="100" step="any"><span>至</span><input id="high" aria-label="窗口上限" type="number" inputmode="decimal" min="0" max="100" step="any"><button id="go" class="solid">更新</button><button id="reset">复原</button></div>
+  </div>
+  <div class="grid">
+   <div class="plot panel">
+    <div class="between"><h2 id="pairTitle"></h2><span class="badge" id="coverage"></span></div>
+    <div class="between plotTools"><span id="sample"></span>
+     <div><button id="zoom" aria-pressed="true">窗口附近</button><button id="saveFig">↓ SVG</button></div>
+    </div>
+    <div id="plot"></div>
+    <p id="caption"></p>
+   </div>
+   <div class="panel flow">
+    <div class="between"><h2>窗口内的区块</h2><span id="modeLabel" class="badge"></span></div>
+    <div id="flowChart"></div>
+    <div id="explain" aria-live="polite"></div>
+    <div id="classes" role="group" aria-label="按进出状态查看区块"></div>
+    <p class="note" id="exclusions"></p>
+    <div id="special"></div><button id="pinned" hidden></button>
+   </div>
+  </div>
+  <div class="methods" id="sensitivity" role="group" aria-label="四种规则的同窗对照"></div>
+ </section>
+ <section id="blocks">
+  <div class="between"><div><div class="tag">01　/　Block trace</div><h2 class="big">从区块追到基因对</h2></div>
+   <button id="exportRows">导出筛选结果　↓ TSV</button></div>
+  <div id="selection" class="controls">
+   <label>查看<select id="which"></select></label>
+   <label class="search">区块编号或基因 ID<input type="search" id="search" maxlength="241" placeholder="如 #246 或输入 ID 片段"></label>
+   <label>排序<select id="sort"><option value="edge">离窗口最近</option><option value="delta">差值从大到小</option><option value="size">锚点从多到少</option><option value="id">原始顺序</option></select></label>
+   <button id="clear">查看全部</button>
+  </div>
+  <div id="trace">
+   <div class="panel navigator">
+    <div class="between"><h3 id="result"></h3><div><button id="prev" aria-label="上一页">←</button><button id="next" aria-label="下一页">→</button></div></div>
+    <div class="columnLabels"><span>编号</span><span>NG86</span><span>YN00</span><span>状态</span></div>
+    <div id="list"></div>
+   </div>
+   <article class="panel detail" id="detail">
+    <div class="between"><h2 id="blockTitle">选择区块</h2><div class="rowTools"><button id="pin" aria-pressed="false">固定区块</button><button id="saveGenes">导出锚点　↓ TSV</button></div></div>
+    <div id="meta"></div>
+    <div id="effect" aria-label="当前区块的四种计入规则"></div>
+    <div id="anchorPlot"></div>
+    <div id="geneNote"></div>
+    <div class="between" id="pages" hidden><button id="before">← 上一页</button><span id="range"></span><button id="after">下一页 →</button></div>
+    <div class="scroll" tabindex="0" aria-label="本区块中的基因和两列估计"><table id="anchorRows"></table></div>
+   </article>
+  </div>
+ </section>
+ <section id="peaks" hidden>
+  <div class="between"><div><div class="tag">02　/　Peak stability</div><h2 class="big" id="peakTitle">窗口里有峰吗？</h2></div>
+   <button id="savePeaks">导出峰位与设置　↓ TSV</button>
+  </div>
+  <p id="peakExplain"></p>
+  <div id="peakBlocks" class="panel">
+   <div class="peakButtons" id="peakSwitch" role="group" aria-label="峰位敏感性"></div>
+   <div id="peakGraph" class="scroll" tabindex="0" aria-label="各项设置下的全部局部峰"></div>
+   <div class="peakFoot" id="peakFoot"></div>
+  </div>
+ </section>
+ <section id="overview">
+  <div class="between"><div><div class="tag">03　/　Compare</div><h2 class="big">内群与外群对照</h2></div>
+   <button id="saveSummary">导出全部比较　↓ TSV</button>
+  </div>
+  <p id="overviewNote"></p>
+  <div class="panel scroll" tabindex="0" aria-label="所有物种组合"><table id="all"></table></div>
+ </section>
+ <section id="source" class="source">
+  <div class="tag">04　/　Methods</div><h2 class="big">怎样解释这些差异</h2>
+  <div class="two">
+   <div>
+    <h3>每个区块算一次</h3>
+    <p>完整 WGDI 区块按代表记录计数，镜像记录合并。只展示列入估计计划的区块，无论是否有有效数值。一个基因对可以进入多个区块，区块不相互独立。表中不同的目标基因对只计一次。</p>
+    <p>先按当前规则取锚点，再求区块中位数。负值、缺失和非有限值剔除，零保留。窗口包含两个端点，按未舍入数值判定。分母为每个方法有中位数的区块数，散点只画两列均有中位数的区块。</p>
+   </div>
+   <div>
+    <h3>从原始列到敏感性分析</h3>
+    <p>第一步分别保留两列有效值。第二步只保留两列都有值的同一批锚点。第三步对称剔除其中 YN00 恰为 99 的锚点。第四步再把同一区块内同一无向基因对的重复锚点合并。前三步保留 WGDI 原始锚点的重复权重。</p>
+    <p>在 PAML 4.9j 的 yn00.c 中，DistanceF84 距离有 99 上限。单看表格无法确定某条记录的原因。高值需要核对比对和估计过程。这项检查不校正同义替换饱和。</p>
+   </div>
+   <div>
+    <h3>判断事件还需要什么</h3>
+    <p>固定一个窗口只用于比较算法差异。换列后可能还要重新估计峰位。种间共线性可能涉及旁系同源。相同窗口命中不能证明共享加倍，Ks 也不能直接当作年代。请结合物种树、复制拓扑、共线深度和独立定年证据。</p>
+   </div>
+   <div id="origin"></div>
+   <div id="peakRule" hidden>
+     <h3>怎样判断窗口中是否出现峰</h3>
+     <p>使用工作台的反射高斯平滑与局部峰筛选。默认横轴 0–3、带宽 0.1，以区块中位数为单位。24 组条件组合了最少锚点数 1 或 10、区块最大 P 为 1 或 0.05、区块或去重锚点、带宽 0.06、0.10 或 0.14。原始区块长度用于筛选。逐条剔除从默认条件开始，按序列名移除任一端涉及该序列的区块。</p>
+   </div>
+   <div id="peakCheck" hidden>
+     <h3>为什么要检查横轴范围</h3>
+     <p>工作台在 0–20 范围用固定网格筛选峰，调节横轴后只报告可见且有足够观测的峰。观察范围不足时，可评估性和峰的可见性仍会改变。核对用的连续曲线在零点反射，不分箱。在 0–3 范围按 0.005 的间隔检查导数由正变负，再数值求根。它不应用显著度或最少观测数筛选，也不保证找到每个极值。</p>
+   </div>
+  </div>
+ </section>
+</main>
+<div id="bubble" role="status" hidden></div>
+<div id="toast" role="status" hidden></div>
+<footer><div class="wrap between"><span>PhytoFlow　·　WGDI　 /　 Ks sensitivity</span><a href="#top">回到顶部 ↑</a></div></footer>
+<script id="dataset" type="application/json">@@DATA@@</script>
+<script>@@SCRIPT@@</script>
+</body></html>

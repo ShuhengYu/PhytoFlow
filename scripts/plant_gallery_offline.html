@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>PhytoFlow · 植物科研绘图案例库</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#183d36;--faint:#556c68;--accent:#007964;--edge:#d8e4df;--paper:#f6f8f5;--tint:#e7f2ed;font-family:"Segoe UI","Microsoft YaHei",Arial,sans-serif;color:var(--ink)}
+body{margin:0;background:var(--paper);font-size:15px}
+button,a,input,select{font:inherit;color:inherit}
+button,a,select{cursor:pointer}
+button,a{text-decoration:none;border:0;background:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d99737;outline-offset:3px}
+main,header>div{max-width:1560px;margin:auto;padding:0 clamp(16px,4vw,76px)}
+header{background:#123e37;color:white;border-bottom:4px solid #b5d7b2}
+nav,.identity,.search,.filter,.links,footer,.part{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav,footer,.part{justify-content:space-between}
+nav{padding:18px 0;border-bottom:1px solid #ffffff24}
+nav a,nav button{font-size:13px;color:#def1e7}
+nav button{border:1px solid #779a90;padding:5px 12px;border-radius:7px}
+.identity b{font-size:21px;letter-spacing:-.6px}
+.identity small{letter-spacing:2.4px;font-size:10px;color:#bde1cc}
+.hero{padding:33px 0 38px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+h1{margin:0 0 10px;font-size:clamp(26px,2.75vw,45px);letter-spacing:.025em;font-weight:650}
+.hero p{font-size:14px;line-height:1.8;color:#c9dfd6;margin:0;max-width:820px}
+.stats{display:flex;gap:clamp(18px,3vw,44px);flex:none}
+.stats div{display:grid;gap:3px}
+.stats b{font-size:35px;font-weight:550;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:#cae4d6}
+.tools{padding:24px 0 0}
+.search{gap:14px}
+.search input,.search select,.search button{padding:10px 14px;background:white;border:1px solid var(--edge);border-radius:9px;min-width:0;max-width:100%;height:45px}
+.search input{flex:1 1 270px}
+.search select{width:min(285px,100%)}
+.search #study{width:min(250px,100%)}
+.search button{color:var(--accent)}
+.studyInfo{padding:19px 22px;display:flex;gap:15px;flex-wrap:wrap;align-items:flex-start;background:var(--tint);border-radius:12px;margin:18px 0 20px;border:1px solid var(--edge);font-size:14px;line-height:1.7}
+.studyInfo>div{flex:1 1 260px}
+.studyInfo strong{display:block;font-size:18px;letter-spacing:.015em;margin-bottom:4px}
+.studyInfo summary{cursor:pointer;font-weight:600;color:var(--accent);margin-top:6px}
+.studyInfo a{background:var(--accent);color:white;padding:8px 14px;border-radius:8px;font-size:13px}
+#step{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;margin:10px 0 16px;align-items:center}
+#step button,#step select{min-width:0;max-width:100%;font-size:13px;background:white;border-radius:6px;border:1px solid var(--edge);padding:7px}
+#step button:disabled{opacity:.35;cursor:default}
+#step strong{grid-column:1/-1;font-size:13px}
+.tile footer button{text-align:left;font-size:12px;padding:0;color:var(--accent)}
+.tile footer button:hover{text-decoration:underline}
+.tile footer a{flex:none}
+.filter{margin:18px 0 24px;gap:8px}
+.filter button{font-size:13px;padding:7px 12px;border:1px solid var(--edge);border-radius:22px;background:#fff}
+.filter button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.filter button span{font-size:12px;opacity:.75;margin-left:6px}
+.part{margin:8px 0 13px}
+#result{font-size:14px;color:var(--faint);font-weight:500}
+.part small{color:var(--faint)}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,298px),1fr));gap:18px}
+.tile{display:flex;flex-direction:column;background:white;border:1px solid var(--edge);border-radius:14px;overflow:hidden;transition:box-shadow .15s ease,border-color .15s ease}
+.tile:hover,.tile:focus-within{border-color:#7ca99e;box-shadow:0 6px 22px #1a4c4112}
+.tile button{padding:0;text-align:left;color:var(--ink);flex:1;display:flex;flex-direction:column}
+.tile img{width:100%;height:clamp(178px,14.5vw,220px);object-fit:contain;display:block;padding:14px;background:white;border-bottom:1px solid #eaf0ed}
+.content{padding:14px 17px;display:block}
+.kind{color:var(--accent);font-size:12px;font-weight:600;line-height:1.4}
+.tile strong{display:block;font-size:17px;line-height:1.5;margin:5px 0}
+.tile .desc{font-size:13px;color:var(--faint);line-height:1.7;display:block}
+.tile footer{padding:11px 17px;background:#f9fbfa;font-size:12px;color:var(--faint)}
+.tile a{color:var(--accent);font-weight:600}
+.tile a:hover,nav a:hover{text-decoration:underline}
+main>footer{padding:32px 0;color:var(--faint);font-size:13px}
+#empty{padding:55px 14px;text-align:center;color:var(--faint)}
+dialog{padding:0;max-width:min(1240px,95vw);max-height:92vh;width:100%;overflow:auto;border:0;border-radius:17px;background:#fff;color:var(--ink)}
+dialog::backdrop{background:#082d28ae}
+.detail{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(310px,1fr);min-height:450px}
+#large{width:100%;max-height:86vh;object-fit:contain;align-self:center;padding:20px}
+aside{background:var(--paper);padding:28px}
+#close{position:absolute;right:10px;top:10px;border-radius:50%;color:var(--ink);font-size:22px;width:34px;height:34px;background:#e0ebe6;line-height:1}
+h2{line-height:1.45;font-size:24px;margin:13px 0}
+aside p{margin:11px 0;font-size:14px;line-height:1.8;color:#435b56;overflow-wrap:anywhere}
+h3{font-size:14px;margin:22px 0 6px}
+#kind{display:block;margin-right:26px}
+#fields{display:flex;flex-wrap:wrap;gap:5px;max-height:115px;overflow:auto}
+code{padding:4px 7px;background:#e4ede8;border-radius:5px;overflow-wrap:anywhere;font-size:12px}
+.links{margin:18px 0;gap:7px}
+.links a{padding:8px 10px;border:1px solid #a8c6ba;background:white;color:var(--accent);border-radius:6px;font-size:13px}
+.links a:first-child{background:var(--accent);color:white}
+#notice{font-size:12px}
+[hidden]{display:none!important}
+@media(max-width:820px){.hero{display:block;padding:23px 0}.stats{margin-top:16px}.stats div{display:flex;align-items:baseline;gap:6px}.stats b{font-size:23px}.detail{grid-template-columns:minmax(0,1fr)}#large{max-height:55vh}aside{padding:18px}nav .links{margin:0}.part small{display:none}.search select{flex:1 1 160px}.tile img{height:215px}}
+</style>
+</head>
+<body>
+<header><div>
+<nav><div class="identity"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 27Q8 3 29 4Q28 24 10 24" fill="#bedfa6"/><path d="M6 30Q12 15 24 9M10 21l1-10m4 4 9 1" stroke="#123e37" stroke-width="2" stroke-linecap="round"/><path d="M4 30Q8 22 13 18" stroke="white" stroke-width="2" stroke-linecap="round"/></svg><b>PhytoFlow</b><small>BIOCHART</small></div>
+<div class="identity"><a href="catalog.tsv" id="catalog" download></a><button id="language">English</button></div></nav>
+<section class="hero"><div><h1 id="title"></h1><p id="intro"></p></div><div class="stats" id="stats"></div></section>
+</div></header>
+<main>
+<div class="tools"><div class="search"><input id="q" type="search"><select id="type"></select><select id="study"></select><button id="reset"></button></div>
+<div class="filter" id="areas"></div><section class="studyInfo" id="studyInfo" hidden></section></div>
+<div class="part"><span id="result" aria-live="polite"></span><small id="hint"></small></div>
+<div id="gallery"></div><div id="empty" hidden></div>
+<footer><span id="credit"></span><a href="#" id="top"></a></footer></main>
+<dialog id="dialog"><button id="close">×</button><div class="detail">
+<img id="large" alt=""><aside><span id="kind" class="kind"></span><h2 id="name"></h2>
+<p id="tip"></p><div id="step" hidden></div><h3 id="data"></h3><div id="fields"></div><p id="guide"></p>
+<div id="links" class="links"></div><p id="notice"></p></aside></div></dialog>
+<script id="cases" type="application/json">__CASE_JSON__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("cases").textContent);
+const types=new Map(data.map(x=>[x.chart_id,x]));
+const areas=[...new Set(data.map(x=>x.area_en))];
+const studies=new Map(data.filter(c=>c.step===1).map(c=>[c.study,c]));
+let lang="zh", area="", current=null;
+const L=(a,b)=>lang==="zh"?a:b;
+const val=(c,key)=>c[key+"_"+lang];
+const el=(tag,text,cls="")=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;return e};
+const lead=["cis_track-a","annotated_tree-b","corr_links-a","genome_circos-b","network_comparison-b","categorical_chord-a","matrix_bubble-a","enrichment_map-a","field_layout-a","paired_change-b","pan_core_curve-a","ternary-b"];
+const rank=c=>lead.includes(c.id)?lead.indexOf(c.id):lead.length;
+const sorted=[...data].sort((a,b)=>rank(a)-rank(b));
+const file=(c,name)=>"cases/"+encodeURIComponent(c.id)+"/"+name;
+function link(c,path,name) {
+ const a=el("a",name);a.href=file(c,path);a.download=c.id+"_"+path;return a;
+}
+function selectStudy(key) {
+ $("study").value=key;area="";$("type").value=$("q").value="";render();
+}
+function showStudy(item) {
+ const box=$("studyInfo");
+ box.hidden=!item;box.replaceChildren();
+ if(!item)return;
+ const info=el("div",""),more=el("details","");
+ more.append(el("summary",L("模拟数据与方法","Data and methods")),val(item,"method"));
+ info.append(el("strong",val(item,"study")),val(item,"study_tip"),more);
+ const dl=el("a",L("下载整组输入 ZIP ↓","Study inputs ZIP ↓"));
+ dl.href="studies/PhytoFlow_"+item.study+"_inputs.zip";dl.download="PhytoFlow_"+item.study+"_inputs.zip";
+ box.append(info,dl);
+}
+function details(c){
+ current=c;
+ $("large").src=file(c,"figure.png");$("large").alt=val(c,"title");
+ $("kind").textContent=val(c,"area")+"   ·   "+val(c,"chart");
+ $("name").textContent=val(c,"title");$("tip").textContent=val(c,"tip");
+ const nav=$("step");
+ nav.hidden=!c.study;nav.replaceChildren();
+ if(c.study){
+   const items=data.filter(i=>i.study===c.study);
+   const go=(n,dir)=>{
+     const b=el("button",dir);b.disabled=!items[n];b.onclick=()=>details(items[n]);
+     b.ariaLabel=dir==="←"?L("上一图","Previous"):L("下一图","Next");return b;
+   };
+   const step=el("select","");step.ariaLabel=val(c,"study");
+   for(const i of items)step.add(new Option(i.step+" · "+val(i,"title"),i.id));
+   step.value=c.id;step.onchange=()=>details(items[step.selectedIndex]);
+   nav.append(el("strong",val(c,"study")+"   ·   "+c.step+" / "+items.length),go(c.step-2,"←"),step,go(c.step,"→"));
+ }
+ $("guide").textContent=val(c,"guide");
+ $("data").textContent=L("输入表","Input table")+"   ·   "+c.rows+" × "+c.cols;
+ $("fields").replaceChildren(...c.columns.map(k=>el("code",k)));
+ $("links").replaceChildren(link(c,"replay.zip",L("复现 ZIP","Replay ZIP")),link(c,"input.tsv",L("输入 TSV","Input TSV")),
+     link(c,"figure.png","PNG"),link(c,"figure.svg","SVG"),link(c,"figure.pdf","PDF"),link(c,"recipe.json",L("参数 JSON","Recipe JSON")));
+ if(c.plot_data_sha256)$("links").append(link(c,"plot_data.tsv",L("图中数据","Plot data")));
+ $("notice").textContent=L("模拟数据。可在新版 PhytoFlow 绘图工坊中打开复现 ZIP，或下载 TSV 换成自己的数据。","Synthetic data. Reopen the ZIP in the updated BioChart workbench, or replace the TSV with your own data.");
+ $("close").ariaLabel=L("关闭","Close");
+ if(!$("dialog").open)$("dialog").showModal();
+ $("dialog").scrollTop=0;
+}
+function render() {
+ const keywords=$("q").value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+ const series=$("study").value;
+ const active=studies.get(series);
+ const subset=sorted.filter(c=>!series||(series==="single"?!c.study:c.study===series));
+ const cur=$("type").value, ids=new Set(subset.map(c=>c.chart_id));
+ $("type").replaceChildren(new Option(L("全部图型","All chart types"),""),...[...types.values()].filter(c=>ids.has(c.chart_id)).map(c=>new Option(val(c,"chart"),c.chart_id)));
+ $("type").value=ids.has(cur)?cur:"";
+ const filtered=subset.filter(c=>!$("type").value||c.chart_id===$("type").value).filter(c=>{
+  const content=[c.id,c.title_zh,c.title_en,c.tip_zh,c.tip_en,c.study_zh,c.study_en,c.area_zh,c.area_en,c.chart_zh,c.chart_en,...c.tags,...c.columns].join(" ").toLowerCase();
+  return keywords.every(k=>content.includes(k));
+ });
+ showStudy(active);$("areas").hidden=!!active;
+ $("areas").replaceChildren(...["",...areas].map(key=>{
+  const b=el("button",key?val(data.find(c=>c.area_en===key),"area"):L("全部","All"));
+  const n=filtered.filter(c=>!key||c.area_en===key).length;
+  b.append(el("span",String(n)));b.setAttribute("aria-pressed",String(key===area));
+  b.onclick=()=>{area=key;render();$("areas").querySelector("[aria-pressed=true]").focus({preventScroll:true})};return b;
+ }));
+ const visible=filtered.filter(c=>!area||c.area_en===area);
+ $("result").textContent=visible.length+L(" 个案例"," cases")+"   ·   "+new Set(visible.map(c=>c.chart_id)).size+L(" 类图型"," chart types");
+ $("empty").hidden=visible.length>0;
+ $("gallery").replaceChildren(...visible.map(c=>{
+  const card=el("article","","tile"), b=el("button",""), image=el("img",""), info=el("span","","content");
+  image.loading="lazy";image.alt="";image.src=file(c,"thumb.webp");
+  const lead=c.step?String(c.step).padStart(2,"0")+" · ":"";
+  info.append(el("span",lead+val(c,"chart"),"kind"),el("strong",val(c,"title")),el("span",val(c,"tip"),"desc"));
+  b.append(image,info);b.onclick=()=>details(c);
+  const f=el("footer","");
+  if(c.study){
+    const s=el("button",val(c,"study")+" ↗");
+    s.onclick=()=>{selectStudy(c.study);$("study").focus({preventScroll:true});document.querySelector(".tools").scrollIntoView()};
+    f.append(s);
+  }else f.append(el("span",val(c,"area")+"   ·   "+c.rows+" × "+c.cols));
+  f.append(link(c,"input.tsv",L("数据 TSV ↓","TSV ↓")));
+  card.append(b,f);return card;
+ }));
+}
+function labels(){
+ document.documentElement.lang=L("zh-CN","en");
+ $("title").textContent=L("植物科研绘图案例库","Plant research chart library");
+ $("intro").textContent=L("按研究问题找图，打开案例查看读图要点、原始表格和复现包。所有演示数据均为模拟数据。","Find a chart by research question. Each case includes a reading guide, input table and reproducible bundle. All examples use synthetic data.");
+ $("stats").replaceChildren(...[[types.size,L("类图型","chart types")],[data.length,L("个案例","cases")],[studies.size,L("个专题","series")]].map(([n,t])=>{
+ const e=el("div","");e.append(el("b",String(n)),el("span",t));return e;}));
+ $("language").textContent=L("English","中文");
+ $("catalog").textContent=L("下载目录 TSV","Download catalogue");
+ $("q").placeholder=L("查找研究问题、作物、图型或字段，如「水稻」「LD」「启动子」","Search crops, topics, charts or fields such as rice, LD, promoter");
+ $("q").ariaLabel=L("搜索案例","Search cases");$("type").ariaLabel=L("图型筛选","Filter by chart");
+ $("reset").textContent=L("重置","Reset");
+ $("hint").textContent=L("点击案例看大图与下载选项","Open a case for full-size images and downloads");
+ $("empty").textContent=L("没有匹配的案例，请调整筛选条件。","No cases found. Try a different filter.");
+ $("credit").textContent=L("本地离线版 · 模拟数据仅供学习与软件验证","Local offline edition · Synthetic data for learning and software testing");
+ $("top").textContent=L("返回顶部 ↑","Back to top ↑");
+ const prev=$("study").value;
+ $("study").ariaLabel=L("研究专题","Research series");
+ $("study").replaceChildren(new Option(L("选择专题 · "+studies.size+" 组","Browse "+studies.size+" study series"),""),new Option(L("只看单图案例","Standalone cases only"),"single"),...[...studies.values()].map(c=>new Option(val(c,"study"),c.study)));
+ $("study").value=prev;render();
+}
+$("language").onclick=()=>{lang=L("en","zh");labels()};
+$("reset").onclick=()=>{selectStudy("");$("q").focus()};
+$("study").onchange=()=>selectStudy($("study").value);
+$("q").oninput=render;$("type").onchange=()=>{area="";render()};
+$("dialog").addEventListener("click",ev=>{if(ev.target===$("dialog"))$("dialog").close()});
+$("close").onclick=()=>$("dialog").close();
+labels();
+const requested=new URLSearchParams(location.search);
+if(studies.has(requested.get("study")))selectStudy(requested.get("study"));
+const initial=data.find(c=>c.id===requested.get("case"));
+if(initial)details(initial);
+</script></body></html>

@@ -1,0 +1,104 @@
+"use strict";
+(function(){
+  const {tr:L,get,file,table,button:B,metrics,num,msg,option}=ComparativeUI;
+  function name(id){
+    return ({
+      members:L("成员与来源","Members"),properties:L("理化性质","Properties"),features:L("外显子与内含子","Exons & introns"),
+      domains:L("结构域","Domains"),motifs:"Motif",cis:L("顺式元件","Cis elements"),ML:"IQ-TREE",FastTree:"FastTree",
+      anchors:L("家族锚点","Family anchors"),reciprocal:"BLASTP",pairs:L("配对与排除","Pair scope"),rates:"YN00",
+      assignments:L("归组与未归组","Protein assignments"),orthology:"OrthoFinder",dates:"MCMCTree · R̂",families:"CAFE5",family_audit:L("家族去向","Family audit")
+    })[id]||id;
+  }
+  function preflight(pf,task,expand){
+    if(!pf)return "";
+    const rows=Object.values(pf.tools),ready=rows.filter(r=>r.state==="ready").length;
+    const missing=pf.missing[task]||[],required=!missing.length;
+    const status=required?L("所选流程依赖齐全","Selected dependencies found"):L("补齐后复检","Repair and recheck");
+    return `<details class="cv-zone" ${expand?"open":""}>
+      <summary>Tool Preflight · ${esc(pf.backend)} · ${ready}/${rows.length} · ${status}</summary>
+      <p class="cv-note">${esc(pf.platform+" "+pf.release)} · Python ${esc(pf.python)} · ${L("已检测版本，实际运行另行记录。","Version checks only. Execution is recorded separately.")}</p>
+      ${required?"":`<div class="cv-feedback cv-warn">${esc(missing.join(", "))}</div>`}
+      ${table(rows,{keys:["tool","backend","version","path","repair"],label:"Tool Preflight",cell:(r,k)=>{
+        if(k==="backend")return `<span class="cv-state ${r.state==="ready"?"cv-good":"cv-alert"}">${esc(r.state==="ready"?r.backend:r.state)}</span>`;
+        if(k==="version")return r.version?`<span title="${esc([r.version_source,r.binary_sha256].filter(Boolean).join(" · "))}">${esc(r.version)}</span>`:"—";
+        if(["path","repair"].includes(k))return r[k]?`<span class="cv-wide">${esc(r[k])}</span>`:"—";
+      }})}
+      <div class="cv-bar">${B("probe",L("按当前设置复检","Recheck current configuration"))}</div>
+    </details>`;
+  }
+  function summary(s){
+    const x=s.stats||{},o=x.orthology,d=x.dating,c=x.expansion;
+    if(x.taxa)return metrics([[L("成员","Members"),x.members],[L("结构域","Domains"),x.domains],
+      [L("联合比对列","Aligned sites"),x.aligned_sites],[L("保留列","Retained sites"),x.retained_sites],
+      [L("家族锚点对","Family pairs"),x.family_anchor_pairs],["YN00",x.yn00_pairs],[L("可汇总","Included"),x.finite_pairs],
+      [L("中位 Ka/Ks","Median Ka/Ks"),x.median_ratio!=null?num(x.median_ratio):"NA"]])+
+      table(Object.entries(x.taxa).map(([code,z])=>({code,...z})),{label:"HMM"})+
+      `<p class="cv-note">${esc(x.source||"HMM")} · E ≤ ${esc(x.threshold)} · ${esc(x.yn00_basis)} · ${esc(x.iqtree_search)} · ${L("共享密码子 ≥30，汇总限于 0<Ks<3 且 Ka 有限的配对。启动子基序和顺式元件为预测。","At least 30 shared codons. Summaries require finite Ka and 0<Ks<3. Motifs and cis sites are predictions.")}</p>`;
+    if(o||d||c)return metrics([[L("同源群","Orthogroups"),o?.groups],[L("单拷贝","Single copy"),o?.single_copy],
+      [L("输入蛋白","Proteins"),o?.proteins],[L("已归组","Assigned"),o?.assigned],[L("未归组","Unassigned"),o?.unassigned],
+      [L("定年位点集","Dating loci"),d?.loci],[L("碱基","Sites"),d?.sites],[L("每链样本","Samples / chain"),d?.samples_per_chain],
+      [L("R̂ 待查","R̂ flags"),d?.rhat_flagged],[L("家族总数","Families"),c?.input_families],[L("重建家族","Reconstructed"),c?.reconstructed_families],
+      ["λ",c?.lambda?num(c.lambda):null]])+
+      `<div class="cv-feedback ${d?.rhat_flagged||d?.prior_rhat_flagged?"cv-warn":""}">
+        ${L("同源群仅代表输入蛋白集。定年使用独立给定的直系同源位点和校准，CAFE5 使用另行提供的时间树与全量计数。","Orthogroups refer to the protein panel. Dating uses supplied loci and calibrations. CAFE5 uses a separately supplied dated tree and counts.")}
+        ${d?L("须复核两链轨迹、有效样本量和先验。流程完成不保证收敛。","Review both traces, ESS and priors. Completion alone does not establish convergence."):""}</div>`;
+    return "";
+  }
+  function display(root,s,task){
+    const live=["queued","running"].includes(s.status),ok=s.status==="complete";
+    const labels={complete:L("已完成","Complete"),running:L("运行中","Running"),queued:L("等待中","Queued"),failed:L("失败","Failed"),
+      interrupted:L("中断","Interrupted"),cancelled:L("已取消","Cancelled")};
+    const tabs=[...(s.tables||[])];
+    if(tabs.includes("members"))tabs.splice(1,0,"ML","FastTree");
+    root.innerHTML=`<div class="cv-bar"><span class="cv-state ${ok?"cv-good":live?"":"cv-alert"}">${esc(labels[s.status]||s.status)}</span>
+      <strong>${esc(s.task)} · ${esc(s.backend)}</strong><small>${esc(s.key)} ${live?" · "+esc(s.stage):""}</small>
+      <span class="cv-spacer"></span>
+      ${live?B("cancel",L("停止任务","Cancel job")):""}
+      ${s.archive_sha256?`<a class="btn secondary small" href="${file(s.key+"/results.zip")}" download>${ok?L("完整结果","Results"):L("诊断包","Diagnostics")} ZIP · ${(s.archive_bytes/1048576).toFixed(1)} MiB</a>`:""}</div>
+      ${s.error?`<div class="cv-feedback cv-error" role="alert">${esc(s.error)}</div>`:""}
+      ${summary(s)}
+      ${s.archive_sha256?`<details><summary>${L("运行记录与校验值","Run record & checksums")} · ${s.files} ${L("文件","files")}</summary><pre class="cv-wrap">${esc(JSON.stringify({...s,preflight:undefined},null,2))}</pre></details>`:""}
+      ${preflight(s.preflight,s.task==="preflight"?task:s.task,!ok||s.task==="preflight")}
+      ${tabs.length?`<div class="cv-zone" data-cvt>
+        <div class="cv-tabs">${tabs.map(t=>`<button type="button" data-table="${t}">${name(t)}</button>`).join("")}</div>
+        ${tabs.includes("members")?`<div class="cv-bar"><input type="search" data-focus aria-label="${L("成员筛选","Member filter")}" placeholder="${L("成员或基因 ID","Member or gene ID")}">
+          ${B("find-member",L("锁定成员","Focus member"))}${B("unfocus",L("全部成员","All members"))}<small data-current></small></div>`:""}
+        <div data-panel></div></div>`:""}`;
+    if(!tabs.length)return;
+    const view=root.querySelector("[data-cvt]"),panel=view.querySelector("[data-panel]"),input=view.querySelector("[data-focus]");
+    let focus="",selected=tabs[0],ticket=0;
+    const change=id=>{input.value=focus=id;show("members",0);};
+    async function show(tab,skip){
+      const turn=++ticket,limit=50;
+      selected=tab;
+      const q=new URLSearchParams({skip,take:limit,focus});
+      view.querySelectorAll("[data-table]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.table===tab));
+      if(input)view.querySelector("[data-current]").textContent=focus;
+      panel.textContent=L("读取表格…","Reading…");
+      try{
+        const data=await get(`/jobs/${s.key}/table/${tab}?${q}`);
+        if(turn!==ticket||!view.isConnected)return;
+        if(data.tree){ComparativeTree.render(panel,data,change);return;}
+        const {rows,total}=data;
+        panel.innerHTML=`<div class="cv-bar"><small>${total?skip+1:0}–${Math.min(total,skip+limit)} / ${total}</small>
+          <span class="cv-spacer"></span>${B("previous",L("上一页","Previous"),"secondary small",skip?"":"disabled")}
+          ${B("next",L("下一页","Next"),"secondary small",skip+limit<total?"":"disabled")}</div>`+
+          table(rows,{label:name(tab),cell:(r,k)=>["member_id","left","right"].includes(k)&&r[k]?
+            `<button type="button" class="cv-link" data-member="${esc(r[k])}">${esc(r[k])}</button>`:null});
+        panel.querySelector('[data-cv="previous"]').onclick=()=>show(tab,Math.max(0,skip-limit));
+        panel.querySelector('[data-cv="next"]').onclick=()=>show(tab,skip+limit);
+        if(focus&&tab==="members"&&rows.length===1)focus=rows[0].member_id;
+      }catch(err){if(turn===ticket)panel.innerHTML=`<div class="cv-feedback cv-error">${esc(err.message)}</div>`;}
+    }
+    view.onclick=e=>{
+      const b=e.target.closest("button");if(!b)return;
+      if(b.dataset.table)show(b.dataset.table,0);
+      if(b.dataset.member)change(b.dataset.member);
+      if(b.dataset.cv==="find-member")change(input.value.trim());
+      if(b.dataset.cv==="unfocus"){input.value=focus="";show(selected,0);}
+    };
+    if(input)input.onkeydown=e=>{if(e.key==="Enter")change(e.target.value.trim());};
+    show(selected,0);
+  }
+  window.ComparativeResults={display};
+})();
