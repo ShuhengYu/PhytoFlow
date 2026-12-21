@@ -117,3 +117,68 @@ jobs:
           echo "PHYTOFLOW_FROZEN_R=native" >> "$GITHUB_ENV"
       - name: Verify workflows, recovery, 31 charts, six analyses and figure books in the extracted app
         run: python scripts/smoke_desktop.py build/release-check --ui --research
+      - name: Encrypt the tested desktop archive for one-day transfer
+        if: github.ref == 'refs/heads/codex/v091-package-ci'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography>=46'
+          python - <<'PY'
+          import hashlib, os, pathlib, tarfile, zipfile
+          from cryptography import x509
+          from cryptography.hazmat.primitives import serialization as ser
+          from cryptography.hazmat.primitives.ciphers import algorithms
+          from cryptography.hazmat.primitives.serialization import pkcs7
+          cert = x509.load_pem_x509_certificate(b"""-----BEGIN CERTIFICATE-----
+          MIID1DCCAjygAwIBAgIUZIoYzBnxHNJ9VG6taUprItrpjsYwDQYJKoZIhvcNAQEL
+          BQAwJDEiMCAGA1UEAwwZUGh5dG9GbG93IGJ1aWxkIHRyYW5zcG9ydDAeFw0yNjEy
+          MjAwMjA4MDVaFw0yNjEyMjgwMjA4MDVaMCQxIjAgBgNVBAMMGVBoeXRvRmxvdyBi
+          dWlsZCB0cmFuc3BvcnQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDS
+          A1QeQmvQEjcVyN1wcO86koFqbWGXZiWThOAh3z+/8WbSiTWmlQJRdHvHhlHGiMAF
+          4I2LPusgb8IrvAjzEE2UbSGYbvCLDeo6UinHrXG3tiFNHSy4reDHDWluzeLExUeP
+          gAHrWm1kWIIzoKMp2XIfgcS+ShV/ObzPMkum91XyceigVChwkdIQ5XUpOHS3FWNR
+          n7Vt3r0gmQ1yiBLyt+0UTQ7wqAuIWQtNmirMeGmCl1z7sXzJJrIA9D74JbdcdAyb
+          uZwt3E8kBnIkIZDsCV3HkdMPI9fVLKzYmCbBylVU7qwnGg8ar6TFsd2pKF+AjbZr
+          hawdESG0JGVTi1H+s11a0aY8RwPKXKqBbxan9Wa6p5yEbR5FrzYGnDWPu2EJjvYw
+          7wKP76nW11y0HOpezfLJ6aKmjjM0++mzV8OuVYNFl3RfwEmjvOCF9UGF3aLIg3lr
+          GwezW/UsZ+Ez9WTCnV2bxPUVhY+RDOlC1L+qWaCPIHUpFiFInon4gUclnAk/gq8C
+          AwEAATANBgkqhkiG9w0BAQsFAAOCAYEAxcOjSorpyy4JuqNoFMrj8ZX9VUgdVTzi
+          JDS/pZ5X+dVQpyj2WhxyKoeYjCN7gNFsW6Ig5QPE3dONJiBd9nC3AewHWfdSmUhc
+          uvzV74q2oFSnA3bYcD1jNqOBjuJxG9DkOmPr10j1yC+Rsp7nyyjUMvzPOvVYCit9
+          naPp+VRWE0hs3zd1rJYrLHqF4T8VPJYNAphLfvThfKnOz0ZKfxab9P98rl9wB+tT
+          eVgHj4rTYrjH+6wy1TtJ0E7jRDWyO+DukmEwsUbODogUF1FH2XU3wmGTkV6s0MN+
+          HaHIZIGNQgR8rh1us5mYK9SZwEMO71jDUJV374ISMh0u/kCmNkG3zGAV/SpJIoZM
+          SUE4ch15UFBC67FgLVHeGn8Cv5F1fZ+qgOxmtU3DfhbbtJRaebcXpVAiwqrdWwFy
+          p/RCcKhJdu5KuxlBWKbo7zx9SxB9h0lODkxqI12xZJKImia5juNO4uA0ylfJcQzq
+          c8zV5CUFcMK1Fxz+1JU5ByU2y3ceEXTR
+          -----END CERTIFICATE-----""")
+          target = os.environ["TARGET"]
+          assert target in ("Windows-x64", "Linux-x64", "macOS-arm64", "macOS-x86_64")
+          ext = ".tar.gz" if target == "Linux-x64" else ".zip"
+          path = pathlib.Path("PhytoFlow-" + target + ext)
+          if ext == ".zip":
+              with zipfile.ZipFile(path) as z:
+                  names = z.namelist()
+          else:
+              with tarfile.open(path, "r:gz") as z:
+                  names = z.getnames()
+          forbidden = {"plant_studies", "validated_studies", ".git", ".ssh", "wgcna-example.zip"}
+          assert names and not any(forbidden.intersection(pathlib.PurePosixPath(n).parts) for n in names)
+          data = path.read_bytes()
+          print("Transfer archive", path.name, len(data), hashlib.sha256(data).hexdigest())
+          packet = (pkcs7.PKCS7EnvelopeBuilder().set_data(data)
+                    .set_content_encryption_algorithm(algorithms.AES256).add_recipient(cert)
+                    .encrypt(ser.Encoding.DER, [pkcs7.PKCS7Options.Binary]))
+          pathlib.Path("package.der").write_bytes(packet)
+          PY
+      - name: Transfer only the encrypted application
+        if: github.ref == 'refs/heads/codex/v091-package-ci'
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: package.der
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
