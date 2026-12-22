@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           # Keep the Linux bundle and Playwright browser on the same Ubuntu LTS baseline.
-          targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-24.04","name":"Linux-x64","arch":"x86_64"},{"os":"xcode-27","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
+          targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-24.04","name":"Linux-x64","arch":"x86_64"},{"os":"macos-15","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
           if [[ -n "$ARM_RECHECK" ]]; then
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
             [[ "$INTEL_ONLY" != true && "$ARM_RECHECK" =~ ^[0-9a-f]{40}$ ]]

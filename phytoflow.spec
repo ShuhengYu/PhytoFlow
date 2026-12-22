@@ -36,7 +36,17 @@ block_cipher = None
 # programs replace GI_TYPELIB_PATH. Preserve the explicitly staged bindings.
 staged_gi = []
 if sys.platform.startswith("linux"):
-    for folder in filter(None, os.environ.get("GI_TYPELIB_PATH", "").split(os.pathsep)):
+    import sysconfig
+
+    # An Ubuntu install normally leaves GI_TYPELIB_PATH unset. PyInstaller
+    # collects Gtk itself, but WebKit is a late-bound GI namespace. Include
+    # the matching WebKit, JS and Soup metadata with the desktop runtime.
+    folders = list(filter(None, os.environ.get("GI_TYPELIB_PATH", "").split(os.pathsep)))
+    multiarch = sysconfig.get_config_var("MULTIARCH")
+    if multiarch:
+        folders.append(f"/usr/lib/{multiarch}/girepository-1.0")
+    folders.extend(("/usr/lib64/girepository-1.0", "/usr/lib/girepository-1.0"))
+    for folder in dict.fromkeys(folders):
         for version, soup in (("4.1", "3.0"), ("4.0", "2.4")):
             bindings = [Path(folder) / f"{name}-{v}.typelib" for name, v in (
                 ("WebKit2", version), ("JavaScriptCore", version), ("Soup", soup)

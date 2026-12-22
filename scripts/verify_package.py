@@ -56,6 +56,10 @@ def inspect_archive(path):
         require(not forbidden.intersection(f.parts), "Unexpected private or test content")
     require(sum(n.endswith("/evolution/brassicaceae.pfatlas") for n in names) == 1,
             "Missing or duplicate offline worked project")
+    if path.name.endswith("-Linux-x64.tar.gz"):
+        bindings = {PurePosixPath(n).name for n in names if "/gi_typelibs/" in n}
+        require({"Gtk-3.0.typelib", "WebKit2-4.1.typelib", "JavaScriptCore-4.1.typelib",
+                 "Soup-3.0.typelib"} <= bindings, "Incomplete WebKitGTK 4.1 metadata")
     return len(names)
 
 
