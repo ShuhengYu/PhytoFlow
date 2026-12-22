@@ -13,9 +13,18 @@ on:
         default: false
         type: boolean
       macos_arm64_recheck:
-        description: "Optional full commit SHA for an ARM64-only recheck on macOS 15 (branch dispatch only)"
+        description: "Optional full commit SHA for an ARM64-only recheck (branch dispatch only)"
         required: false
         type: string
+      macos_arm64_runner:
+        description: "Standard host for an ARM64-only recheck"
+        required: false
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - macos-26
+          - xcode-27
 
 permissions:
   contents: read
@@ -28,11 +37,18 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       recheck_sha: ${{ steps.plan.outputs.recheck_sha }}
     steps:
+      - uses: actions/checkout@v4
+        if: inputs.macos_arm64_recheck != '' && inputs.transport_certificate != ''
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - id: plan
         shell: bash
         env:
           INTEL_ONLY: ${{ inputs.macos_intel_only }}
           ARM_RECHECK: ${{ inputs.macos_arm64_recheck }}
+          ARM_RUNNER: ${{ inputs.macos_arm64_runner }}
+          ENCRYPTED: ${{ inputs.transport_certificate != '' }}
         run: |
           set -euo pipefail
           # Keep the Linux bundle and Playwright browser on the same Ubuntu LTS baseline.
@@ -40,7 +56,17 @@ jobs:
           if [[ -n "$ARM_RECHECK" ]]; then
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
             [[ "$INTEL_ONLY" != true && "$ARM_RECHECK" =~ ^[0-9a-f]{40}$ ]]
-            targets=$(jq -c '[.[] | select(.arch=="arm64") | .os="macos-15"]' <<< "$targets")
+            # A transfer on a recheck may only build the same software as this
+            # workflow. The parent and the dispatch commit must differ in CI alone.
+            if [[ "$ENCRYPTED" == true ]]; then
+              [[ "$GITHUB_REF" == refs/heads/codex/v092-desktop ]]
+              [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+              [[ "$(git rev-parse HEAD^)" == "$ARM_RECHECK" ]]
+              [[ "$(git diff --name-only "$ARM_RECHECK" HEAD)" == .github/workflows/ci-build.yml ]]
+            fi
+            host=${ARM_RUNNER:-macos-15}
+            [[ "$host" == macos-15 || "$host" == macos-26 || "$host" == xcode-27 ]]
+            printf -v targets '[{"os":"%s","name":"macOS-arm64","arch":"arm64"}]' "$host"
             echo "recheck_sha=$ARM_RECHECK" >> "$GITHUB_OUTPUT"
           elif [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
             targets=$(jq -c '[.[] | select(.os=="macos-15-intel")]' <<< "$targets")
@@ -125,29 +151,29 @@ jobs:
       - name: Verify workflows, recovery, 60 charts, analyses and figure books in the extracted app
         run: python scripts/smoke_desktop.py build/release-check --ui --research
       - name: Prepare packaging dependencies
-        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != ''
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography>=46'
       - name: Locate this attempt's public verification certificate
-        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != ''
         env:
           TARGET: ${{ matrix.name }}
           GH_TOKEN: ${{ github.token }}
         run: python scripts/ci_handoff.py wait-cert
       - uses: actions/download-artifact@v8
-        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != ''
         with:
           name: receiver-${{ matrix.name }}-${{ github.run_attempt }}
           path: recipient
           digest-mismatch: error
       - name: Encrypt the verified archive for both recipients
-        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != ''
         env:
           TARGET: ${{ matrix.name }}
           PUBLIC_CERTIFICATE: ${{ inputs.transport_certificate }}
         run: python scripts/ci_handoff.py send
       - uses: actions/upload-artifact@v7
-        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != ''
         with:
           name: desktop-${{ matrix.name }}-${{ github.run_attempt }}
           path: |
@@ -160,7 +186,7 @@ jobs:
   clean:
     name: Fresh install (${{ matrix.name }})
     needs: plan
-    if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+    if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != ''
     runs-on: ${{ matrix.os }}
     timeout-minutes: 130
     permissions:
@@ -178,6 +204,7 @@ jobs:
       # Only the checker and independent format probes. No app source, build tree, data pack or Python environment.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.plan.outputs.recheck_sha }}
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -187,6 +214,13 @@ jobs:
             /scripts/smoke_desks.cjs
             /scripts/smoke_gallery.cjs
             /tests/gallery_inputs.py
+      - name: Verify the requested checker revision
+        if: needs.plan.outputs.recheck_sha != ''
+        env:
+          EXPECTED_SHA: ${{ needs.plan.outputs.recheck_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          echo "Verified checker revision $EXPECTED_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
