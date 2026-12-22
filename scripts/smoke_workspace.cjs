@@ -180,6 +180,7 @@ async function run(p){
   await click("#pf-find");await p.fill("#ws-query","火山图");
   await p.waitForSelector('#ws-results [data-go="chart:volcano_plot"]');
   await snap("search");await click('[data-go="chart:volcano_plot"]');
+  await click("#bc-preview-demo");
   await p.waitForSelector("#bc-canvas-img:visible",{timeout:50000});
   await home();await click("#pf-find");await p.fill("#ws-query","SSH");
   await p.keyboard.press("ArrowDown");await p.keyboard.press("Escape");

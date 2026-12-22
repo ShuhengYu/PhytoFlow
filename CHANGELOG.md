@@ -2,6 +2,13 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v0.9.2a1] · Development preview
+
+- Open comparative evolution on an interactive species tree with public, credited inputs. Explore supported views and inspect the requirements for the others. Keep marker ranks separate from base-pair coordinates.
+- Browse 60 chart types by purpose, choose your own input or a simulated template, and resume the most recent local draft in the current session.
+- Organize direct links into three workbenches. Transfer measured counts and outgroups between pan-genome and evolution tools, and keep the selected reference for exact gene-ID matches across family and expression analyses.
+- Add an opt-in native window diagnostic and independent archive checks with empty data directories.
+
 ## [v0.9.1a1] · Development preview
 
 - Run comparative projects through native tools, WSL or SSH. Review executable identities, logs, commands, input hashes and job failures in Tool Preflight and the job archive.

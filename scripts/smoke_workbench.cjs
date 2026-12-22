@@ -92,7 +92,11 @@ async function check(page, port) {
     return response.json();
   }
   for (const id of ids) {
-    const result = await renderAction(()=>click(`[data-chart-id="${id}"]`));
+    await click(`[data-chart-id="${id}"]`);
+    await page.waitForSelector("#bc-preview-demo");
+    assert(await page.locator('[data-bc-in="upload"]').evaluate(b=>b.classList.contains("active")));
+    assert.equal(await page.getAttribute("#bc-dl-zip","href"),null);
+    const result = await renderAction(()=>click("#bc-preview-demo"));
     await page.waitForSelector("#bc-dl-svg[href]");
     await page.locator("#bc-canvas-img").evaluate(img => img.decode());
     const preview = await page.locator("#bc-canvas-img").boundingBox();

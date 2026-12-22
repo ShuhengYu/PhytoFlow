@@ -309,7 +309,7 @@
     message(action);
     try {
       await task();
-      message();
+      if(e.msg===action)message();
     } catch (err) {
       message(err.message,"error");
       toast(err.message);

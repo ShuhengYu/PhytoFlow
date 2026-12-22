@@ -70,22 +70,33 @@
     concordance:L("基因树一致性","Gene concordance"),
     copies:L("家族拷贝","Copy numbers"),ks:L("Ks 峰","Ks modes"),dots:L("点图","Dots"),circle:L("圈图","Circos"),chromosomes:L("核型","Karyotype"),locus:L("局部共线","Local synteny"),
     depth:L("参考深度","Depth"),projection:L("参考投影","Painting"),outgroups:L("外群对照","Outgroups"),chains:L("双链诊断","Chains")});
-  function figureMenus(s,v){
-    const groups=[
+  function viewGroups(){
+    return [
       [L("物种与定年","Phylogeny"),["atlas","karyotype","topology","concordance","chains","ages"]],
       [L("家族与分支","Families"),["families","refit","copies","locations","paralogs","copytree"]],
       [L("加倍与对照","Duplication"),["ks","retention","contrast","rates","outgroups","depth","projection"]],
       [L("基因组结构","Structure"),["dots","circle","locus","chromosomes","ancestry"]]
     ];
+  }
+  function figureMenus(s,v){
+    const groups=viewGroups();
     const available=groups.map(([label,list])=>[label,list.filter(k=>s.charts.includes(k))]).filter(g=>g[1].length);
     const compact=s.charts.length<=7;
     if(compact)return `<div class="ex-tabs" role="group" aria-label="${L("切换图形","Choose figure")}">${available.flatMap(a=>a[1]).map(button).join("")}</div>`;
     const mobile=`<label class="ex-menu-compact"><span>${L("切换视图","Figure")} · ${s.charts.length}</span>
       <select id="ex-menu-compact">${available.map(([label,list])=>
         `<optgroup label="${esc(label)}">${options(list.map(k=>[k,names()[k]]),v.chart)}</optgroup>`).join("")}</select></label>`;
-    return `<div class="ex-map">${mobile}${available.map(([label,list])=>
+    const rows=s.atlas?groups:available;
+    const requirements=s.atlas?guideIndex():null;
+    return `<div class="ex-map">${mobile}${rows.map(([label,list])=>
       `<div class="ex-menu" role="group" aria-label="${label}"><span>${label}</span><div class="ex-tabs">${list.map(button).join("")}</div></div>`).join("")}</div>`;
-    function button(k){return btn("chart",names()[k],k,v.chart===k?"is-on":"",`data-chart="${k}" aria-pressed="${v.chart===k}"`)}
+    function button(k){
+      if(!s.charts.includes(k)){
+        const why=L("查看所需输入","Check inputs")+" · "+requirements.get(k).input;
+        return btn("view-info",names()[k],k,"ex-needs",`data-key="${k}" title="${attr(why)}" aria-label="${attr(names()[k]+" · "+why)}"`);
+      }
+      return btn("chart",names()[k],k,v.chart===k?"is-on":"",`data-chart="${k}" aria-pressed="${v.chart===k}"`);
+    }
   }
   const isTree=()=>["atlas","families","karyotype"].includes(V().chart);
   const isBlock=()=>["dots","circle"].includes(V().chart);
@@ -254,12 +265,11 @@
     if(!d.open)d.showModal();
   }
   function mount() {
-    root.innerHTML=`<div class="ex-top"><div><span class="ex-eyebrow">WGDI　/　IQ-TREE　/　MCMCTREE　/　CAFE5</span>
-      <h1>${L("基因组进化","Genome evolution")}</h1></div><div class="ex-actions">
-      <button class="btn secondary small" type="button" id="ex-comparative">${L("联合进化工具","Comparative tools")}</button>
+    root.innerHTML=`<div class="ex-top"><div><h1>${L("比较进化","Comparative evolution")}</h1></div><div class="ex-actions">
+      ${btn("catalog",L("全部视图","All views"),"copies","","id=ex-catalog")}
       ${btn("tools",L("运行工具","Run tools"),"run","",`id="ex-tools"`)}
       ${btn("load",L("打开项目","Open project"),"open")}
-      ${btn("volumes",L("分卷索引","Volumes"),"copies")}
+      ${btn("volumes",L("分卷索引","Volumes"),"copies","ex-volumes")}
       ${btn("new",L("导入数据","Import"),"add","ex-primary")}
       ${btn("help",L("分析向导","Guide"),"info","ex-quiet")}</div></div>
       <div id="ex-formats"></div>
@@ -269,7 +279,6 @@
       <div id="ex-task"></div><div id="ex-content"></div>
       <dialog id="ex-dialog" aria-labelledby="ex-dialog-title"></dialog>
       <div id="ex-tip" role="tooltip" hidden></div>`;
-    $("ex-comparative").onclick=()=>Comparative.open("species");
     window.InputFormats?.mount($("ex-formats"),"M2");
     $("ex-dialog").addEventListener("cancel",ev=>{if(E.processing)ev.preventDefault()});
     $("ex-open").onchange=()=>{
@@ -304,6 +313,15 @@
       btn("extend-apply",L("合并到当前项目","Apply to study"),"add","ex-primary",`data-key="${attr(r.ticket)}"`));
   }
   function adopt(result) {
+    const previous={...E};
+    try{adoptVerified(result)}
+    catch(error){
+      Object.assign(E,previous);
+      if(previous.result)render();else emptyWorkspace();
+      throw error;
+    }
+  }
+  function adoptVerified(result) {
     closeDialog();
     E.project=result.project;
     E.sources=new Map((result.sources||[]).map(f=>[f.token,f]));
@@ -355,7 +373,7 @@
         ${v.outgroups.length?btn("toggle-in",v.ingroup_only?L("显示全树","Full tree"):L("仅看内群","Ingroup only"),"","ex-quiet"):""}`;
       if(["atlas","karyotype"].includes(v.chart)&&(s.tracks||s.depth)){
         const layers=v.chart==="atlas"?[["none",L("隐藏色带","Hide tracks")]]:[];
-        if(s.tracks)layers.push(["auto",L("导入的核型","Input karyotype")]);
+        if(s.tracks)layers.push(["auto",s.atlas?L("标记序位 · At1–5","Marker order · At1–5"):L("导入的核型","Input karyotype")]);
         if(s.depth)layers.push(...s.references.map((t,i)=>["ref:"+i,L("投影 · ","Paint · ")+t]));
         const drawing=s.tree_paint==="reference"?"ref:"+s.references.indexOf(v.reference):s.tree_paint==="segments"?"auto":"none";
         if(layers.length>1)first+=select("ex-tree-paint",layers,drawing,L("树旁色带","Tree tracks"));
@@ -471,10 +489,10 @@
         ${btn("side",L("详情","Details"),"info",E.side?"ex-quiet":"",`aria-pressed="${!!E.side}" aria-controls="ex-inspector"`)}
         <small>${L("拖动平移 · Ctrl + 滚轮缩放","Drag to pan · Ctrl + wheel to zoom")}</small>
       </div>
-      <div class="ex-project-title">${s.public_study?tag(L("公开数据","Public data")):s.demo?tag(L("模拟","Demo"),"ex-warm"):""}
-      <strong title="${attr(s.name)}">${esc(s.name)}</strong>
+      <div class="ex-project-title">${s.atlas?btn("sources",L("真实示例 · 来源","Real data · Sources"),"info","ex-quiet ex-small"):s.public_study?tag(L("公开数据","Public data")):s.demo?tag(L("模拟","Demo"),"ex-warm"):""}
+      <strong title="${attr([s.name,E.project?.scope].filter(Boolean).join(" · "))}">${esc(s.name)}</strong>
       ${!s.demo?ib("edit",L("追加或修改输入","Edit data")):""}</div>
-      <div class="ex-summary">${[[s.tips.length,L("物种","taxa")],[s.series.length,L("比较","pairs")],[s.nodes_with_counts,L("分支计数","counts")],[s.tracks,L("核型","tracks")]].filter(([n])=>n).map(([n,t])=>`<span><b>${n}</b> ${t}</span>`).join("")}</div>
+      <div class="ex-summary">${[[s.tips.length,L("物种","taxa")],[s.series.length,L("比较","pairs")],[s.nodes_with_counts,L("分支计数","counts")],[s.tracks,s.atlas?L("标记轨道","tracks"):L("核型","tracks")]].filter(([n])=>n).map(([n,t])=>`<span><b>${n}</b> ${t}</span>`).join("")}</div>
       <div class="ex-actions">
       ${!s.demo&&s.receipts.some(r=>r.engine==="wgdi"&&!r.outputs.ks)?btn("extend",L("合并补算","Add Ks"),"ks","ex-quiet"):""}
       ${nRuns?btn("receipts",L("分析记录","Runs")+" · "+nRuns,"info",s.warnings.some(k=>["mcmc_review","clock_b_review","cafe_boundary","refit_boundary"].includes(k))?"ex-band":"ex-quiet"):""}
@@ -511,6 +529,7 @@
     }
   }
   function hint(){
+    const s=S();
     if(V().chart==="copytree")return L("点基因定位成员，点编号核对跨物种锚点。折叠只影响显示，始终在完整输入树上核对。","Pick a tip for its gene or a group number to inspect anchors. Folding changes only the display.");
     if(V().chart==="ancestry")return L("点数字核对序列与区段，点编辑查看原模型。矩阵始终保留外群。","Inspect a cell or edit the proposed model. All outgroups are retained.");
     if(V().chart==="locations")return L("点柱子查该区间，点序列名查看整条。每个 ID 只计一次，颜色按家族在指定分支的变化方向。","Select a bin or sequence label to inspect members. Each ID counts once. Color refers to the whole family on the chosen edge.");
@@ -522,6 +541,7 @@
     if(V().chart==="locus")return L("点锚点换中心，点连线回到原始区块。深色为中心，右侧标明区块方向。","Click an anchor to recenter or a link for its original block. Dark marks show the center. The direction is given for each block.");
     if(V().chart==="atlas"&&V().tree_ks)return L("点小直方图看该物种自比，点染色体查投影或核型。各行峰高独立缩放，横轴一致。","Open a self run or inspect a chromosome. Histograms share a horizontal scale. Heights are normalized within rows.");
     if(S().tree_paint==="reference")return L("树旁颜色来自现生参考染色体。点色带查看支持区块，点参考染色体单独追踪。","Colors show extant chromosome projections. Select a band to inspect blocks or a reference chromosome to highlight it.");
+    if(s.atlas&&isTree())return L("选择分支核对增减方向，点色带查看标记序位。颜色来自拟南芥的单拷贝成员。","Select a branch to inspect directional changes or a track for marker ranks colored by Arabidopsis chromosome.");
     if(isTree())return L("点分支查看家族变化，点色带查加倍假说，点核型放大染色体。","Select a branch, an event band or a painted chromosome to inspect it.");
     if(V().chart==="topology")return L("点击任一树的内部分支，可同时高亮两边对应的物种。","Select an internal edge to highlight its taxa across both trees.");
     if(V().chart==="ages")return L("点选一行核对两树的节点年龄与区间。使用全树，保留所有外类群。","Select a row to compare both time estimates. All outgroups are retained.");
@@ -1406,6 +1426,10 @@
       out+=locusPanel(s.locus);
     }else if(isTree()){
       const item=s.branches.find(b=>b.key===E.focus);
+      if(s.atlas&&!item)out+=panel(subhead(L("从一条分支开始","Inspect a branch"),ib("sources",L("数据来源","Sources"),"info"))+
+        muted(L("选中树枝查看增减家族。8 个物种共用 1,500 个抽样家族，增减只表示方向。","Click a branch to inspect changes in 1,500 sampled families. Counts show directions only."))+
+        muted(L("色带按标记序位排列。At1–5 表示拟南芥染色体，灰色表示该段没有过半的类别。点击色带看逐个标记。","Colors show the majority Arabidopsis chromosome per marker bin. Gray means no majority. Select a track to see each marker."))+
+        btn("chart",L("查看家族拷贝","View family copies"),"copies","ex-quiet ex-stretch","data-key=copies"));
       if(v.chart!=="families"&&s.order_groups.length)out+=window.EvolutionOrder.treePanel(item);
       if(v.chart==="atlas"&&s.tree_profiles)out+=profilePanel(s.tree_profiles);
       if(s.ages)out+=panel(stepCard(L("比较定年方案","Compare two clocks"),"B · "+s.ages.name,"age-clade",
@@ -1877,9 +1901,75 @@
         ${btn("f-search",L("查找","Find"),"","ex-quiet")}</div><div id="ex-f-rows"></div>`);
     return familyRows();
   }
-  function guide(key=""){
-    const s=E.result&&S(),v=s&&V(),n=names(),ok=chart=>s?.charts.includes(chart);
-    const routes=[
+  function guideIndex(){
+    const entries=new Map();
+    for(const [route,,,,tip,task,action,items] of guideRoutes()){
+      for(const [chart,purpose,input] of items)entries.set(chart,{purpose,input,route,tip,task,action});
+    }
+    return entries;
+  }
+  function allViews(){
+    const s=E.result&&S(),entries=guideIndex(),titles=names();
+    const nav=viewGroups().map(([group,keys])=>`<section><h3>${esc(group)}</h3><div class="ex-catalog-grid">`+
+      keys.map(k=>{
+        const {purpose,input}=entries.get(k),ready=s?.charts.includes(k);
+        return `<button type="button" class="ex-catalog-item ${ready?"ex-ready":""}" data-ex="view-info" data-key="${k}">
+          <strong>${icon(k)}${esc(titles[k])}<small>${ready?L("可用","Ready"):L("条件","Inputs")}</small></strong>
+          <span>${esc(purpose)}</span><span>${esc(input)}</span></button>`;
+      }).join("")+"</div></section>").join("");
+    dialog(L("全部视图","All views")+"  ·  "+(s?.charts.length||0)+" / "+entries.size,
+      `<div class="ex-catalog">${nav}</div>`,
+      btn("atlas-check",L("打开真实示例","Open worked example"),"atlas")+
+      btn("load",L("打开项目","Open project"),"open")+
+      btn("new",L("导入我的数据","Import my data"),"add","ex-primary"),"ex-large");
+  }
+  function viewInfo(key){
+    const row=guideIndex().get(key),ready=E.result&&S().charts.includes(key);
+    dialog(names()[key],subhead(row.purpose)+
+      (ready?tag(L("当前项目可用","Ready in this project")):tag(L("当前条件未满足","Check requirements"),"ex-warm"))+
+      notice(row.input)+muted(row.tip),
+      btn("catalog",L("全部视图","All views"))+
+      btn("guide-step",L("分析向导","Guide"),"info","","data-key="+row.route)+
+      (ready?btn("chart",L("查看图形","Open view"),key,"ex-primary","data-chart="+key):
+       btn(E.result&&!S().demo?"edit":"new",L("补充输入","Add inputs"),"add","ex-primary")));
+  }
+  function sourcesDialog(){
+    const a=S().atlas;
+    if(!a)return;
+    const names=[L("家族、物种树和蛋白","HOGs, species tree & proteins"),L("修订的节点年代","Corrected ages"),
+      L("标记编号核查","Marker checks"),"CC BY 4.0"];
+    dialog(L("数据来源与分析范围","Sources and scope"),subhead(a.name)+notice(state.lang==="en"?a.en:a.zh)+
+      muted(L("同一棵物种树按公开年代换算枝长，双树对照只核对拓扑。1,500 个家族和其中的 1,175 个低拷贝家族分别拟合 CAFE5。MAFFT 与 IQ-TREE 2 生成 24 棵单拷贝树和 8 棵多拷贝树。",a.methods))+
+      muted(L("9 组比较基于成对单拷贝标记，连续至少 5 对，每步最多 5 个序位。标记顺序只作参考，不代表物理坐标或全基因组共线。未提供 Ks、后验链或家族显著性。","The nine comparisons use single-copy marker order within the subset. Physical positions, genome-wide synteny, dating chains and family significance calls are unavailable."))+
+      muted(a.credit)+a.links.map((url,i)=>`<p class="ex-origin"><b>${esc(names[i])}</b><br>${esc(url)}</p>`).join(""),
+      btn("exports",L("导出含来源的项目","Export with sources"),"export","ex-primary"));
+  }
+  function emptyWorkspace(loading=false){
+    $("ex-content").innerHTML=`<section class="ex-first" aria-live="polite">
+      <h2>${loading?L("正在核对本机数据并绘制综合树…","Verifying local inputs and drawing the tree…"):L("选择数据，开始比较","Choose inputs to start")}</h2>
+      <p>${L("可以单独导入物种树、家族计数表或共线区块。","Start with a tree, a family count matrix or a set of blocks.")}</p>
+      ${loading?"":`<div class="ex-actions">${btn("atlas",L("打开八物种真实示例","Open eight-species example"),"atlas","ex-primary")}
+      ${btn("new",L("导入我的数据","Import my data"),"add")}${btn("load",L("打开项目","Open project"),"open")}
+      ${btn("catalog",L("浏览全部视图","Explore all views"),"info")}</div>`}
+    </section>`;
+  }
+  async function openStart(path){
+    if(!E.result)emptyWorkspace(true);
+    try{
+      const result=await post(path);
+      if(!result?.svg||!result?.summary?.charts?.length)throw Error(L("示例缺少可用图形。","No valid figure found."));
+      adopt(result);
+    }finally{
+      if(!E.result)emptyWorkspace();
+    }
+  }
+  function showStart(){
+    if(E.result||E.processing)return;
+    busy(()=>openStart(window.PlantStudies?.available?"reference":"atlas"),
+      L("正在核对公开数据","Verifying public inputs"),L("在本机生成可交互图形","Drawing the interactive figure locally"));
+  }
+  function guideRoutes(){
+    return [
       ["pairs","dots",L("共线与邻域","Synteny"),L("这些染色体对应哪些区段？","Which chromosome segments correspond?"),
        L("先在点图选一段，切换到圈图，再检查具体基因。全局图可能抽稀，表格保留当前筛选的全部记录。","Pick a block on the dot plot. Follow it to Circos and inspect its genes. Overview images may sample links. Tables retain all filtered records."),
        "plan",L("规划多物种 WGDI","Plan multi-species WGDI"),[
@@ -1923,6 +2013,10 @@
         ["refit",L("核对配对家族与两侧独有的记录","Audit shared and unpaired reconstructions"),L("两套匹配的 CAFE5 重建均需变化表与拷贝数表","Supply matched CAFE5 changes and counts for two fits")],
         ["locations",L("在现生染色体上查找变化家族成员","Locate extant members of changing families"),L("需 N0 成员、配套的 CAFE5 结果和可定位的基因 ID","Add N0 members, matched CAFE5 outputs and gene positions")]]]
     ];
+  }
+  function guide(key=""){
+    const s=E.result&&S(),v=s&&V(),n=names(),ok=chart=>s?.charts.includes(chart);
+    const routes=guideRoutes();
     const selected=routes.find(r=>r[0]===key)||routes.find(r=>r.at(-1).some(([k])=>k===v?.chart))||routes[0];
     const [id,,label,question,tip,action,actionText,steps]=selected;
     const nav=routes.map(([k,symbol,title])=>btn("guide-step",title,symbol,k===id?"is-on":"",
@@ -1947,6 +2041,7 @@
       <div class="ex-route-steps">${items}</div>
       <div class="ex-actions">${jump}${s?.tips.length>1?btn("out",L("设置外群","Outgroups"),"outgroups","ex-small"):""}</div>
       </section></div>`+muted(L("点绿色图名进入当前项目。灰色行说明所需条件。关闭程序前请导出项目 ZIP 以保留设置。","Open available views in green. Gray rows show prerequisites. Export the project ZIP to keep your settings.")),
+      btn("atlas-check",L("八物种真实示例","Eight-species example"),"atlas")+
       (PlantStudies.available?btn(s?"demo-check":"demo",L("五物种公开项目","Five-genome study"),"atlas"):"")+
       (s?btn("exports",L("导出","Export"),"export"):"")+
       btn(s&&!s.demo?"edit":"new",s&&!s.demo?L("追加或修改数据","Edit inputs"):L("导入自己的数据","Import my data"),"add","ex-primary"),"ex-large");
@@ -2134,11 +2229,21 @@
     case "close":return closeDialog();
     case "story-add":{
       const kind=V().chart,report=S(),warning=warnings();
-      return Story.add({name:names()[kind]||kind,source:L("比较进化","Comparative evolution")+(report.public_study?" · Brassicales / RefSeq":""),svg:E.result.svg,demo:!!report.demo,
-        method:[kind,...report.warnings.map(w=>warning[w]||w)].join(" · ").slice(0,1500),
+      return Story.add({name:names()[kind]||kind,source:L("比较进化","Comparative evolution")+(report.atlas?" · Brassicaceae / Owoyemi et al. (2026)":report.public_study?" · Brassicales / RefSeq":""),svg:E.result.svg,demo:!!report.demo,
+        method:[kind,...(report.atlas?[report.atlas.credit,report.atlas.license,...report.atlas.links,report.atlas.en]:[]),...report.warnings.map(w=>warning[w]||w)].join(" · ").slice(0,1500),
         caption:L("图形保留当前比较和显示范围。外类群与物种选择请在原项目中核对。","Snapshot of the current comparison and display. Verify species and outgroup roles in the original project.")});
     }
     case "help":return guide();
+    case "sources":return sourcesDialog();
+    case "catalog":return allViews();
+    case "view-info":return viewInfo(key);
+    case "atlas-check":
+      if(!E.result)return openStart("atlas");
+      return dialog(L("重新打开八物种真实示例","Open the eight-species example"),
+        muted(L("切换项目会替换当前视图。需要保留修改时请先导出项目 ZIP。","This replaces the current view. Export a project ZIP first to keep changes.")),
+        btn("atlas",L("切换项目","Switch project"),"atlas")+btn("exports",L("先导出","Export first"),"export","ex-primary"));
+    case "atlas":return openStart("atlas");
+    case "joint-evolution":closeDialog();return Comparative.open("species");
     case "guide-step":return guide(key);
     case "demo-check":return dialog(L("打开五物种公开项目","Open five-genome study"),
       muted(L("切换后将关闭当前交互视图。请先用项目 ZIP 保存自己的设置。","Opening the study will close your current view. Save a project ZIP first to keep your settings.")),
@@ -2571,6 +2676,15 @@
   });
   window.Evolution={
     orderTools:{panel,dataRow,paintedRegion,showSide,copyPager},
+    async fromPan(payload,stillHere){
+      if(E.processing)throw Error(L("请等待进化工作台完成当前操作。","Wait for the active evolution job."));
+      const active=E.result;
+      const result=await post("from-pan",payload);
+      if(!stillHere()||E.result!==active||E.processing)return;
+      if(!$("ex-content"))mount();
+      adopt(result);
+      switchView("evolution");
+    },
     show(projectFile){
       if(!$("ex-content"))mount();
       if(projectFile){
@@ -2578,11 +2692,11 @@
         if(!E.result||confirm(L("打开项目并替换当前进化视图？","Replace this evolution workspace?"))){
           busy(async()=>adopt(await tracked("open",projectFile,upload)),L("核对并重算进化项目","Verifying and recomputing the project"));
         }
-      }else if(!E.result&&PlantStudies.available)busy(async()=>adopt(await post("reference")));
+      }else showStart();
     },
     languageChanged(){
       if(!$("ex-content"))return;
-      mount();if(E.result)render();
+      mount();if(E.result)render();else if(E.processing)emptyWorkspace(true);else emptyWorkspace();
     },
     inputs:{E,S,V,L,post,upload,tracked,adopt,change,busy,dialog,btn,ib,stepCard,field,input,select,muted,notice,options,tag,saveFile,closeDialog,root,message,subhead,number},
   };

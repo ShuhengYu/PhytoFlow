@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import secrets
 import shutil
@@ -188,12 +189,20 @@ def _start_api_server(
 
 
 def cli() -> None:
+    # Windowed builds create startup.log when wiring stderr. Check emptiness before that first write.
+    empty_profile = ("--check-window" in sys.argv[1:] and bool(os.environ.get("PHYTOFLOW_DATA_DIR"))
+                     and not any(get_app_data_dir().iterdir()))
     _ensure_stdio()
     parser = argparse.ArgumentParser(description=f"{__app_name__} v{__version__} — Plant Multi-Omics Desktop Workbench")
     parser.add_argument("--web", action="store_true", help="Launch in system browser instead of native desktop window.")
     parser.add_argument("--no-browser", action="store_true", help="Used with --web to start API only without opening browser.")
     parser.add_argument("--port", type=int, default=0, help="Local API port (0 = auto-pick free port).")
+    parser.add_argument("--check-window", action="store_true",
+                        help="Verify the native window in a new, empty PHYTOFLOW_DATA_DIR, then exit.")
     args = parser.parse_args()
+    if args.check_window:
+        if args.web or args.no_browser or not empty_profile:
+            parser.error("--check-window requires an empty dedicated PHYTOFLOW_DATA_DIR and native mode.")
 
     sock, port = _bind_loopback_socket(requested=args.port)
     api_token = secrets.token_urlsafe(32)
@@ -274,11 +283,19 @@ def cli() -> None:
                 height=860,
                 min_size=(1060, 700),
                 js_api=DesktopBridge(),
+                hidden=args.check_window,
             )
             if sys.platform.startswith("linux"):
                 window.events.closing += guard.closing
-            webview.start()
+            if args.check_window:
+                from phytoflow.desktop_check import run
+
+                run(webview, window, url, get_app_data_dir())
+            else:
+                webview.start()
         except Exception as exc:
+            if args.check_window:
+                raise
             print(f"[{__app_name__}] Native desktop window unavailable ({exc}); opening browser at {url}", flush=True)
             traceback.print_exc()
             webbrowser.open(url)

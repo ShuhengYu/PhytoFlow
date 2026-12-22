@@ -41,7 +41,8 @@ async function run(page,port) {
   await click('[data-bc-cat="all"]');
   await shot("taxonomy");
   for (const w of [1040,390,1440]) await navigate(w);
-  let output=await render(()=>click('[data-chart-id="grouped_bar"]'));
+  await click('[data-chart-id="grouped_bar"]');
+  let output=await render(()=>click("#bc-preview-demo"));
   assert.equal(output.layout.preset,"nature");
   output=await render(()=>click('[data-width-mm="89"]'));
   assert.equal(output.layout.width_mm,89);
@@ -82,7 +83,8 @@ async function run(page,port) {
     await shot("legacy");
     output=await render(()=>click('[data-preset="cell"]'));
   } else {
-    await render(()=>click('[data-chart-id="line_area"]'));
+    await click('[data-chart-id="line_area"]');
+    await render(()=>click("#bc-preview-demo"));
     output=await render(()=>click('[data-preset="cell"]'));
   }
   assert.equal(output.layout.preset,"cell");

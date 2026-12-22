@@ -203,6 +203,8 @@ class BioChartManager:
             session.cleanup()
 
     def get_catalog(self) -> Dict[str, object]:
+        from .purposes import gallery_spec
+
         return {
             "version": __version__,
             "total": len(CHART_SPECS),
@@ -212,7 +214,7 @@ class BioChartManager:
             "theme_colors": {key: preset.colors for key, preset in THEMES.items()},
             "categories": [group.to_dict() for group in CATEGORIES],
             "all_charts": {"id": "all", "label_zh": "全部图表", "label_en": "All charts", "count": len(CHART_SPECS)},
-            "charts": [c.to_dict() for c in CHART_SPECS],
+            "charts": [gallery_spec(c) for c in CHART_SPECS],
             "plant_cases": list(CASES.values()),
             "case_edition": CASE_EDITION,
             "job_artifact_charts": JOB_ARTIFACT_CHARTS,
@@ -233,7 +235,14 @@ class BioChartManager:
                 while sum(len(r[2]) for r in self._references.values()) > DIAGNOSTIC_LIMIT:
                     self._references.popitem(last=False)
             while len(self._datasets) > self.max_datasets:
-                expired, _ = self._datasets.popitem(last=False)
+                # Browsing examples should not evict the most recent imported draft.
+                expired = next(iter(self._datasets))
+                if table.source_kind == "demo" and self.max_datasets > 1:
+                    latest = next((k for k in reversed(self._datasets)
+                                   if self._datasets[k].source_kind != "demo"), None)
+                    if expired == latest:
+                        expired = next(k for k in self._datasets if k != latest)
+                del self._datasets[expired]
                 self._references.pop(expired, None)
         suggested = auto_map_columns(CHART_SPEC_MAP[chart_id], table) if (chart_id and chart_id in CHART_SPEC_MAP) else {}
         return {

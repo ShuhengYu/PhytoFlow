@@ -7,6 +7,15 @@ window.Workspace = (() => {
   const parents={quality:"research",assembly:"research",rna:"rnaseq",network:"rnaseq",family:"genefamily"};
   const parent=k=>parents[k]||k;
   const section=k=>t("nav_"+(k==="genefamily"?"gf":k));
+  const desks={
+    genome:["quality","assembly","pan","evolution"],
+    families:["genefamily","family","panfamily"],
+    transcript:["rnaseq","rna","network","evidence"]
+  };
+  function groupLabel(k){
+    const id=Object.keys(desks).find(d=>desks[d].includes(k));
+    return id?t("bench_"+id):["studio","story"].includes(k)?t("group_work"):"PhytoFlow";
+  }
   const label=k=>({
     quality:L("组装与注释评估","Genome assessment"),
     assembly:L("多组装比较","Compare assemblies"),
@@ -47,7 +56,7 @@ window.Workspace = (() => {
       const id=k.slice(6);
       if(!window.BioCharts?.canLeave?.(id))return;
       switchView("studio");switchStudioTab("gallery");
-      window.BioCharts.openChartWorkbench(id,true).catch(e=>toast(e.message));
+      window.BioCharts.openChartWorkbench(id).catch(e=>toast(e.message));
     }else if(topics.includes(k)) switchView("research",{study:k});
     else if(k==="research") switchView("research",{study:"quality"});
     else switchView(k);
@@ -56,12 +65,9 @@ window.Workspace = (() => {
   function home(){
     const view=$("view-home");
     const cards=[
-      ["quality",tabs.research,L("检查缺口、注释结构与功能覆盖","Audit gaps, gene models and coverage"),"FASTA · GFF3 · BED · BUSCO"],
-      ["pan",["pan"],L("哪些同源群是共享的？","Which groups are shared?"),"OrthoFinder · PAV"],
-      ["rnaseq",tabs.rnaseq,L("比较表达，构建共表达网络","Contrast expression and fit networks"),"FASTQ · counts"],
-      ["genefamily",tabs.genefamily,L("鉴定成员，比较物种与参考","Find and compare family members"),"HMM · GFF · FASTA"],
-      ["panfamily",["panfamily"],L("比较家族的存在与拷贝剂量","Track family presence and dosage"),L("拷贝表 × 家族映射","Counts × group map")],
-      ["evolution",["evolution"],L("把点图、Ks 和树放在一起","Connect synteny, Ks and trees"),"WGDI · MCMCTree · CAFE"]
+      ["genome",L("评估组装与注释，比较基因内容和物种树。","Assess assemblies and annotations, then compare gene content and species trees."),"FASTA · GFF3 · OrthoFinder · Newick"],
+      ["families",L("从成员鉴定到家族树、位点、CNV 与剂量表达。","Find members and study trees, loci, copy number and expression."),L("HMM · FASTA · 拷贝数与家族映射","HMM · FASTA · Copies & family map")],
+      ["transcript",L("从样本分组到差异、共表达与基因证据。","Connect sample design, differential expression, networks and gene evidence."),L("FASTQ · 计数与样本表","FASTQ · Counts & sample sheet")]
     ];
     // Preserve a pending local file selection when the user visits another screen.
     const previous=$("ws-intake");
@@ -76,22 +82,20 @@ window.Workspace = (() => {
         </div>
         <small>${L("只在本机识别。选择工具后再导入。","Local inspection only. You choose what to import.")}</small>
       </div>
-      <button class="ws-orbit" type="button" data-go="chart:genome_circos" aria-label="${L("打开基因组圈图示例","Open a Circos example")}">
+      <button class="ws-orbit" type="button" data-go="chart:genome_circos" aria-label="${L("打开基因组多轨道圈图","Open the Circos workbench")}">
         ${orbit()}<span>${L("圈图示例","Circos demo")} ↗</span>
       </button>
     </div>
     <div id="ws-intake" role="status" hidden></div>
     ${recents.length?`<div class="ws-recent"><strong>${L("本次访问","Recent")}</strong>${recents.map(k=>jump(k,navIcon(k)+label(k))).join("")}</div>`:""}
-    <div class="ws-heading"><h2>${L("分析方向","Analysis")}</h2><button data-guide type="button">${L("查看流程和输入格式","Workflows & input formats")} ${arrow}</button></div>
-    <div class="ws-cards">${cards.map(([k,list,phrase,input])=>`<article class="ws-topic" data-color="${k}">
-      <div class="ws-card-top"><i>${navIcon(k)}</i><div><h3>${section(parent(k))}</h3><small>${input}</small></div></div>
+    <div class="ws-heading"><h2>${L("三个研究工作台","Research workbenches")}</h2><button data-guide type="button">${L("查看流程和输入格式","Workflows & input formats")} ${arrow}</button></div>
+    <div class="ws-cards">${cards.map(([desk,phrase,input])=>`<article class="ws-topic" data-desk="${desk}" data-color="${desks[desk][0]}">
+      <div class="ws-card-top"><i>${navIcon(desks[desk][0])}</i><div><h3>${t("bench_"+desk)}</h3><small>${input}</small></div></div>
       <p>${phrase}</p>
-      <div class="ws-doors">${list.map(t=>jump(t,
-        t==="pan"?L("PAV 与累积曲线","PAV & curves"):t==="panfamily"?L("家族矩阵","Family matrix"):
-        t==="evolution"?L("进化工作台","Evolution"):t==="network"?"WGCNA":label(t))).join("")}</div>
+      <div class="ws-doors">${desks[desk].map(k=>jump(k,label(k))).join("")}</div>
     </article>`).join("")}</div>
-    <section class="ws-tools"><h2>${L("从结果出发","Work with results")}</h2>
-      <div>${[["studio",L("从图表库或绘图包开始","Charts and plot archives")],["evidence",L("按基因核对多份结果","Compare results by gene")],["story",L("组合图表与解读","Combine figures and notes")]]
+    <section class="ws-tools"><h2>${t("group_work")}</h2>
+      <div>${[["studio",L("选择图型或打开绘图包","Charts and plot archives")],["story",L("组合图表与解读","Organize figures and findings")],["jobs",L("跟踪计算进度与结果","Monitor runs and results")]]
       .map(([k,hint])=>jump(k,navIcon(k)+`<span><b>${section(k)}</b><small>${hint}</small></span>${arrow}`)).join("")}</div></section>`;
     if(previous)$("ws-intake").replaceWith(previous);
     window.Intake?.mount();
@@ -191,7 +195,7 @@ window.Workspace = (() => {
       catalog??=await api("/api/charts/catalog");
       if(!d.open)return;
       for(const c of catalog.charts){
-        rows.push({k:"chart:"+c.id,title:L(c.name_zh,c.name_en),chart:true,desc:L(c.desc_zh,c.desc_en),
+        rows.push({k:"chart:"+c.id,title:L(c.name_zh,c.name_en),chart:true,desc:L(c.purpose_zh,c.purpose_en),
           terms:[c.id,c.name_zh,c.name_en,c.subcategory_zh,c.subcategory_en,...(c.tags||[])].join(" ")});
       }
       const specs=new Map(catalog.charts.map(c=>[c.id,c]));
@@ -201,8 +205,8 @@ window.Workspace = (() => {
         const g=specs.get(c.chart_id);
         if(!g)continue;
         const context=c.study?L(c.study_zh,c.study_en)+" · "+c.step+"/"+lengths.get(c.study):L(c.area_zh,c.area_en);
-        rows.push({k:"case:"+c.id,chart:true,plant:true,title:L(c.title_zh,c.title_en),
-          desc:context+" · "+L(g.name_zh,g.name_en),
+        rows.push({k:"case:"+c.id,chart:true,plant:true,title:L(g.name_zh,g.name_en),
+          desc:context+" · "+L(c.title_zh,c.title_en),
           terms:[c.id,c.title_zh,c.title_en,c.study_zh,c.study_en,c.area_zh,c.area_en,c.tip_zh,c.tip_en,
             g.name_zh,g.name_en,...(g.tags||[])].join(" ")});
       }
@@ -233,5 +237,5 @@ window.Workspace = (() => {
     }
     if($("view-home").classList.contains("active"))home();
   }
-  return {open,home,visit,section,label,parent,short,helpButton,tabBar,languageChanged,dialog,jump,navIcon};
+  return {open,home,visit,groupLabel,section,label,parent,short,helpButton,tabBar,languageChanged,dialog,jump,navIcon};
 })();

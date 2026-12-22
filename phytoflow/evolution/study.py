@@ -54,7 +54,8 @@ class Study:
         self.sources = {k: sources[k] for k in names}
         self.size = sum(len(x.data) for x in self.sources.values())
         check(self.size <= MAX_TOTAL, "输入合计超过 96 MiB / Combined input limit is 96 MiB.")
-        from .reference import matches_evolution
+        from .reference import matches_atlas, matches_evolution
+        self.atlas = not demo and matches_atlas(self.sources)
         self.public_study = not demo and matches_evolution(self.sources)
 
         def get(k):
@@ -979,11 +980,13 @@ class Analysis:
         )
 
     def summary(self):
+        from .reference import ATLAS
         return dict(
             name=self.study.name,
             scope=self.study.scope,
             demo=self.study.demo,
             public_study=self.study.public_study,
+            atlas=ATLAS if self.study.atlas else None,
             charts=self.available,
             member_grid=self.member_grid.info() if self.member_grid else None,
             copytree=self.copytree.info() if self.view.chart == "copytree" else None,

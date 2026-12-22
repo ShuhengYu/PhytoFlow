@@ -37,8 +37,16 @@ def chrom(s):
 def lens(data, base_pairs=None):
     result = {}
     if data:
+        order_only = False
         for line, s in lines(data, 2 * MIB):
             cols = fields(s)
+            if cols == ["chr", "marker_count"] and not result and not order_only:
+                order_only = True
+                continue
+            if order_only:
+                check(len(cols) == 2 and cols[0] not in result, f"lens L{line} · chr, marker_count")
+                result[chrom(cols[0])] = integer(cols[1], f"lens L{line}", 1)
+                continue
             if len(cols) >= 3 and cols[0].lower() in ("chr", "chromosome") and not result and not cols[1].isdigit():
                 continue
             check(

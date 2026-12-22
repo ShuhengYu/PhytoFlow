@@ -121,6 +121,7 @@ async function run(browser,p){
  await click("[data-view=home]");await click('[data-go="network"]');await click("#wc-example");
  await render("#wf-add",7);
  await click("[data-view=home]");await click('[data-go="chart:genome_circos"]');
+ await click("#bc-preview-demo");
  await p.waitForSelector("#bc-dl-svg[href]",{timeout:50000});await render("#bc-add-story",8);
  await click("#pf-basket");await p.waitForSelector("#book-name");
  await shot(p,"mixed");await click("#book-preview");await p.selectOption("#book-columns","2");

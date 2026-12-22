@@ -75,6 +75,10 @@ def settings(r):
 
 def paragraphs(s):
     d, v = s.study, s.view
+    if d.atlas:
+        from .reference import ATLAS
+        yield " ".join([ATLAS["credit"], ATLAS["license"], *ATLAS["links"]])
+        yield ATLAS["en"] + " " + ATLAS["methods"]
     if d.demo:
         yield "SIMULATION. All results are illustrative. Do not use these numbers as empirical evidence."
     yield (

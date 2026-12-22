@@ -652,9 +652,11 @@
     coordinateFile=null;
     probe=null;
     draft=new Map(E.sources);
+    const tasks={wgdi:L("共线与 Ks","Synteny & Ks"),ml:L("物种树","Phylogeny"),dates:L("定年","Dating"),cafe:L("家族变化","Families")};
     dialog(L("运行分析","Run an analysis"),
       `<div id="ex-single-tools"><div class="ex-line ex-wrap"><div class="ex-tabs">${Object.entries(engines).map(([k,t])=>
-          btn("engine",t,"","",`data-key="${k}"`)).join("")}</div>
+          btn("engine",tasks[k]+" · "+t,"","",`data-key="${k}"`)).join("")}
+          ${btn("joint-evolution",L("多物种联合分析","Joint species analysis"),"atlas","ex-quiet",'id="ex-comparative"')}</div>
         <div class="ex-actions">${btn("plan",L("多物种 WGDI","Multi-species WGDI"),"projection","ex-quiet")}${btn("volumes",L("分卷索引","Volumes"),"copies")}${btn("history",L("任务历史","History"))}${btn("import-job",L("读入结果包","Import results"),"open","ex-quiet")}</div>
         <input type="file" id="ex-use-zip" accept=".zip" hidden></div>
         <div class="ex-line ex-dest">${select("ex-destination",[["",L("本机 · Windows 使用 WSL","Local · WSL on Windows")],...servers.map(p=>[p.id,"SSH · "+p.name])],"",L("运行位置","Run target"))}

@@ -3,6 +3,10 @@ name: PhytoFlow CI & Cross-Platform Desktop Build
 on:
   workflow_dispatch:
     inputs:
+      transport_certificate:
+        description: "Optional base64 DER public certificate for an encrypted transfer and fresh install checks"
+        required: false
+        type: string
       macos_intel_only:
         description: "Only build macOS Intel (x86_64) bundle"
         required: false
@@ -47,7 +51,10 @@ jobs:
     name: Test, build & verify (${{ matrix.name }})
     needs: plan
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 65
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -115,5 +122,121 @@ jobs:
           sudo apt-get install -y --no-install-recommends r-cran-wgcna
           PHYTOFLOW_TEST_WGCNA=native python -m pytest -q tests/test_coexpression.py -k test_r_engine
           echo "PHYTOFLOW_FROZEN_R=native" >> "$GITHUB_ENV"
-      - name: Verify workflows, recovery, 31 charts, six analyses and figure books in the extracted app
+      - name: Verify workflows, recovery, 60 charts, analyses and figure books in the extracted app
         run: python scripts/smoke_desktop.py build/release-check --ui --research
+      - name: Prepare packaging dependencies
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        run: python -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography>=46'
+      - name: Locate this attempt's public verification certificate
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        env:
+          TARGET: ${{ matrix.name }}
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/ci_handoff.py wait-cert
+      - uses: actions/download-artifact@v8
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        with:
+          name: receiver-${{ matrix.name }}-${{ github.run_attempt }}
+          path: recipient
+          digest-mismatch: error
+      - name: Encrypt the verified archive for both recipients
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        env:
+          TARGET: ${{ matrix.name }}
+          PUBLIC_CERTIFICATE: ${{ inputs.transport_certificate }}
+        run: python scripts/ci_handoff.py send
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+        with:
+          name: desktop-${{ matrix.name }}-${{ github.run_attempt }}
+          path: |
+            package.der
+            delivery.json
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+
+  clean:
+    name: Fresh install (${{ matrix.name }})
+    needs: plan
+    if: github.ref == 'refs/heads/codex/v092-desktop' && inputs.transport_certificate != '' && inputs.macos_arm64_recheck == ''
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 130
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PYTHONUTF8: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      TARGET: ${{ matrix.name }}
+    steps:
+      # Only the checker and independent format probes. No app source, build tree, data pack or Python environment.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ci_handoff.py
+            /scripts/verify_package.py
+            /scripts/smoke_atlas.cjs
+            /scripts/smoke_desks.cjs
+            /scripts/smoke_gallery.cjs
+            /tests/gallery_inputs.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare an ephemeral receiver on this host
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography>=46'
+          python scripts/ci_handoff.py init
+      - uses: actions/upload-artifact@v7
+        with:
+          name: receiver-${{ matrix.name }}-${{ github.run_attempt }}
+          path: verify.cer
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Provide system desktop libraries on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 libgtk-3-0t64 xauth xvfb fonts-noto-cjk
+      - name: Prepare only the browser driver and verify checkout isolation
+        run: |
+          python -c "from pathlib import Path; assert not any(Path(p).exists() for p in ['frontend', 'phytoflow', 'dist', 'build'])"
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium --only-shell
+      - name: Wait for the matching tested application
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/ci_handoff.py wait-package
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-${{ matrix.name }}-${{ github.run_attempt }}
+          path: incoming
+          digest-mismatch: error
+      - name: Verify archive identity, native window, interactive projects and all 60 charts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/ci_handoff.py receive
+          extension=zip
+          if [[ "$TARGET" == Linux-x64 ]]; then extension=tar.gz; fi
+          python scripts/verify_package.py "PhytoFlow-$TARGET.$extension" checked
+      - name: Encrypt screenshots and result ledgers
+        env:
+          PUBLIC_CERTIFICATE: ${{ inputs.transport_certificate }}
+        run: python scripts/ci_handoff.py evidence
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-${{ matrix.name }}-${{ github.run_attempt }}
+          path: evidence.der
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

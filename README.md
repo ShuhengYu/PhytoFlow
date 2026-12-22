@@ -1,12 +1,14 @@
 # PhytoFlow · Plant genomics workbench
 
-**0.9.1a1 开发预览**　通过「多物种联合分析」选择本机、WSL 或 SSH，先检查外部工具并查看安装提示，再提交项目。位点工作台可并列核对注释拷贝、独立测序深度、表达量和差异检验。基因证据支持锁定交集图和热图的选行。格式片段只用来核对输入。公开源码不附带植物研究数据包。
+**0.9.2a1 开发预览**　首页按基因组与比较进化、基因家族与泛基因家族、转录组组织工具。首次打开「比较进化」可离线操作[八物种真实示例](docs/EVOLUTION_ATLAS.md)。点树枝核对推断的家族增减，点颜色条查看标记，再切换到点图。带问号的视图可查看所缺输入。标记序位只反映样本内的相对顺序，不能代替物理坐标。
 
 [多物种与位点工作台](docs/COMPARATIVE.md) · [组装与注释评估](docs/GENOME_ASSESSMENT_zh.md) · [数据来源与限制](docs/PLANT_STUDIES.md) · [绘图工坊的 60 种图型与 270 个植物模板](docs/BIOCHART_PLANT_CASES_zh.md) · [WGCNA 统计说明](docs/RESEARCH_v0.7.0a3_zh.md)
 
-**Development preview 0.9.1a1** adds joint family and species workflows with tool diagnostics, original logs and checksum manifests. The [comparative guide](docs/COMPARATIVE.md) covers input formats, execution backends, copy evidence, gene expression and interpretation. Use your own inputs with the public source build. Validated plant study packs are optional and distributed separately where permitted.
+通过「运行工具」选择任务和执行环境，核对外部软件后再提交。泛基因组可读取进化项目的全量拷贝表与外类群。反向传表时，需确认各列分别代表不同物种，目标行没有缺测且记录的是拷贝数。家族成员联查使用所选物种的精确基因 ID。请先核对注释版本。绘图工坊默认打开图型和用途，模拟模板需手动选择。
 
-Use the Windows preview in its complete folder. Without an explicit PHYTOFLOW_DATA_DIR it uses PhytoFlow-preview-0.9.1a1, separate from stable projects. Source installations can process user data without the optional pack. Keep any supplied offline pack under build/plant_studies/ before packaging. No example files are fetched at startup. This preview has no public download.
+**Development preview 0.9.2a1** opens an editable [Brassicaceae worked project](docs/EVOLUTION_ATLAS.md) offline. Select a branch to inspect family changes, then compare gene counts and ordered markers. The three workbenches share the plot studio, reports and execution settings. Use the [comparative guide](docs/COMPARATIVE.md) for external tools and input formats.
+
+Keep the Windows preview in its complete folder. Without an explicit PHYTOFLOW_DATA_DIR it uses PhytoFlow-preview-0.9.2a1, separate from stable projects. The small, credited drawing inputs are included. The larger study packs are optional and have separate terms. No example files are fetched at startup. This preview has no public download.
 
 ## v0.8.0 正式版下载与首次启动
 

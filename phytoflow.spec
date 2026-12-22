@@ -14,10 +14,10 @@ from phytoflow import plant_studies
 from phytoflow.comparative import pack as comparative_pack
 
 # Package only the fixed, validated public files. Never glob research workspaces.
-example_data = []
+example_data = [(str(Path(SPECPATH) / "phytoflow/evolution/brassicaceae.pfatlas"), "phytoflow/evolution")]
 example_index = plant_studies.root() / "index.json"
 if os.environ.get("PHYTOFLOW_LOCAL_STUDY_PACK") == "1":
-    example_data = [(str(example_index), "plant_studies")]
+    example_data.append((str(example_index), "plant_studies"))
     example_data.extend(
         (str(plant_studies.asset(name)), "plant_studies")
         for name in sorted(plant_studies.verified_index())

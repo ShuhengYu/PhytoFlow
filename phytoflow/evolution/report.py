@@ -344,14 +344,14 @@ def metrics(s):
 
 
 def make_manifest(s):
-    from .reference import CITATION
+    from .reference import ATLAS, CITATION
     data = s.study
     aliases = {key: f"input_{i:03d}.txt" for i, key in enumerate(data.sources, 1)}
     return dict(
         schema=FORMAT,
         version=__version__,
         simulated=data.demo,
-        **({"study": CITATION} if data.public_study else {}),
+        **({"study": ATLAS if data.atlas else CITATION} if data.atlas or data.public_study else {}),
         project=remap(data.project, aliases),
         view=s.view.model_dump(mode="json"),
         sources={aliases[k]: dict(filename=v.name, sha256=digest(v.data)) for k, v in data.sources.items()},

@@ -59,9 +59,12 @@ window.Research = (() => {
     const dest=inEditor()?L("图表目录","Chart gallery"):prev?.name==="research"?title(prev.tab):
       prev&&document.querySelector('.nav-btn[data-view="'+prev.name+'"]')?.title;
     back.title=dest?t("back")+" · "+dest+" (Alt+←)":L("尚无上一个页面","No previous page");
-    const parent=Workspace.parent(kind);
-    const rootName=current==="research"?Workspace.section(parent):"PhytoFlow";
-    $("pf-route").textContent=rootName===key()?key():rootName+"   /   "+key();
+    const k=current==="research"?kind:current;
+    const rootName=Workspace.groupLabel(k);
+    const route=[rootName,key()];
+    if(inEditor()&&window.BioCharts?.chartTitle?.())route.push(window.BioCharts.chartTitle());
+    $("pf-route").textContent=[...new Set(route)].join("   /   ");
+    $("pf-route").title=$("pf-route").textContent;
   }
   function navigate(name,options){
     const tab=name==="research"?options.study||"quality":kind;
@@ -269,7 +272,7 @@ window.Research = (() => {
       d.busy=true;d.error="";paint();
       try{
         const {primary,exclude,demo}=await api("/api/evolution/"+encodeURIComponent(key)+"/pan");
-        d.data={...defaults(),primary,exclude};d.demo=demo;d.real=false;dirty(d);
+        d.data={...defaults(),primary,exclude};d.demo=demo;d.real=d.formatOnly=false;dirty(d);
         d.progress=L("已带入全表和外类群，请核对内群范围后计算。","Full table loaded. Verify ingroup and outgroups before running.");
       }catch(e){d.error=e.message;}
       finally{d.busy=false;if(visible(d))show();}
@@ -308,6 +311,7 @@ window.Research = (() => {
   const visible=d=>draft()===d&&current==="research";
   function dirty(d){
     d.rev++; d.started=true; d.result=null; d.error=""; d.mode=kind==="pan"&&d.data.matrix_type==="presence"?{chart:"pav",pav:true}:{};
+    if(kind==="family")d.reference="";
     if(visible(d))paint();
   }
   function paint(){
@@ -637,11 +641,15 @@ window.Research = (() => {
       ${L("条边已转入。度数及孤立节点仅代表导出子图。","edges transferred. Degree and isolates describe this subgraph only.")}</p>`:""}
       ${k==="network"?networkActions(d,p):`<div class="rs-actions">${b("studio",L("送入绘图工坊 · ","Studio · ")+chart)}
       ${plant?b("plant-plot",L("绘图工坊 · ","Studio · ")+plant.label):""}
-      ${k==="pan"&&!p.binary?b("to-pf",L("拷贝表与外类群 → 泛基因家族","Counts & outgroups → Pan-families")):""}
+      ${k==="pan"&&!p.binary?b("to-evolution",L("拷贝数 → 比较进化","Copy counts → Evolution"))+b("to-pf",L("拷贝表与外类群 → 泛基因家族","Counts & outgroups → Pan-families")):""}
       ${k==="family"?b("go-rna",L("与同版转录组联查","Join with matching RNA")):""}
       ${k==="rna"?b("wgcna",L("计数与分组 → WGCNA","Counts and design → WGCNA")):""}</div>`}
       ${k==="panfamily"?`<small>${L("按本页各行汇总全部内群，区分检出、未检出和未知。外类群不计入。","All ingroup materials per displayed row. Present, absent and unknown are kept separate. Outgroups excluded.")}</small>`:""}
-      ${k==="family"?`<small>${L("进入多处理比较后选择一份参考，按基因 ID 精确联查。","In Multiple treatments, select one reference to match exact gene IDs.")}</small>`:""}
+      ${k==="pan"?`<small>${p.binary?L("存在／缺失记录不能推断拷贝数。转入进化或家族分析需另提供实测拷贝表。","Presence alone cannot establish copy number. Supply measured counts to transfer."):
+        L("比较进化沿用目标同源群和外类群，传入完整行列。图中高亮类别只用于预览。","Evolution uses target group IDs and outgroups, with all columns. Class highlighting is for preview only.")}</small>`:""}
+      ${k==="family"?`<label class="rs-field"><span>${L("联查物种 · 按同版基因 ID 匹配","Reference for matching gene IDs")}</span>
+        <select id="rs-family-ref"><option value="">${L("稍后选择参考","Choose later")}</option>${options(p.species.filter(r=>r[2]>0).map(r=>r[0]))}</select></label>
+        <small>${L("保留成员及参考选择，在多处理比较中核对物种、注释版本和未匹配项。","Keep members and reference. Check the species, annotation release and unmatched genes in Multiple treatments.")}</small>`:""}
       ${k==="rna"?`<div class="rs-split">
         <label class="rs-field"><span>${L("比较 · 全局 BH","Contrast · global BH")}</span><select id="rs-contrast">${options(p.groups)}</select></label>
         <label class="rs-field"><span>${L("家族参考 · 可选","Family reference · optional")}</span><select id="rs-ref"><option value="">${L("仅差异结果","Fit only")}</option>${options(refs.map(r=>r[0]))}</select></label></div>
@@ -662,6 +670,29 @@ window.Research = (() => {
     };
     if(plant)bind("plant-plot",()=>window.BioCharts.openResearch(plant.id,plant.data(),plant.options,d.demo));
     bind("to-pf",usePan);
+    bind("to-evolution",async()=>{
+      const columns=p.totals.map(t=>t[0]);
+      const preview=columns.slice(0,8).join(", ")+(columns.length>8?" …":"");
+      const rows=Object.values(p.classes).reduce((s,n)=>s+n,0);
+      const ask=L("请确认每列代表一个不同物种，数值为实测基因拷贝数。同种材料请留在泛基因组工作台。","Confirm one distinct species per column and measured gene copies. Keep accessions of one species in Pan-genome.");
+      const replace=window.Evolution.inputs.E.result?L("将替换当前进化视图，未保存的改动会丢失。","This replaces the current evolution view, including unsaved edits."):"";
+      if(!confirm([ask,rows+" × "+columns.length+" · "+preview,replace].filter(Boolean).join("\n\n")))return;
+      d.busy=true;
+      try{
+        await window.Evolution.fromPan({...d.data,synthetic:d.demo,analysis:"pan",public_case:d.real?d.caseKey:""},()=>visible(d));
+      }finally{d.busy=false;}
+    });
+    if(k==="family"){
+      $("rs-family-ref").value=d.reference||"";
+      $("rs-family-ref").onchange=e=>{d.reference=e.target.value;};
+    }
+    if(k==="rna"){
+      const ref=$("rs-ref"),contrast=$("rs-contrast");
+      if(refs.some(r=>r[0]===f.reference))ref.value=f.reference;
+      ref.onchange=()=>{if(f&&refs.length)f.reference=ref.value;};
+      if(p.groups.includes(d.mode.contrast))contrast.value=d.mode.contrast;
+      contrast.onchange=()=>{d.mode.contrast=contrast.value;};
+    }
     bind("go-rna",()=>go("rna"));
     bind("wgcna",()=>{
       if(window.Coexpression.take(d.data,d.demo)){networkMode="fit";go("network");$("wc-panel").scrollIntoView({block:"start"});}

@@ -113,6 +113,25 @@ def _copy_table(inp, requested):
     return samples, inner, excluded, rows
 
 
+def species_copies(inp):
+    """Convert the selected pan rows to a strict GeneCount table, including outgroups."""
+    check(inp.analysis == "pan" and inp.fit_origin is None, "请使用泛基因组结果 / Expected a pan-genome table")
+    check(inp.matrix_type == "copies" and not inp.public_case,
+          "存在缺失不能替代拷贝数 / Presence calls cannot substitute for measured copy counts")
+    samples, _, excluded, rows = _copy_table(inp, identifiers(inp.subset))
+    check(2 <= len(samples) <= 128 and all(re.fullmatch(r"[A-Za-z0-9_.-]+", s) for s in samples),
+          "请核对 2–128 个物种 ID / Use 2–128 species IDs with letters, digits, dot, underscore or hyphen")
+    check(len(samples) * len(rows) <= 2_000_000, "请先筛选同源群 / Select at most two million copy cells")
+    out = ["\t".join(["Orthogroup", *samples])]
+    for gid, values in rows:
+        if None in values:
+            s = samples[values.index(None)]
+            raise ValueError(f"{gid} · {s} 缺少拷贝数，未转入 / Missing copy count. Review or select complete rows.")
+        check(all(v <= 999999 for v in values), f"{gid} · 拷贝数超出格式范围 / Use at most six digits per count")
+        out.append("\t".join([gid, *map(str, values)]))
+    return ("\n".join(out) + "\n").encode("utf8"), [s for s in samples if s in excluded], len(rows)
+
+
 def _occupancy(k, missing, n, threshold):
     if missing:
         return "uncertain"

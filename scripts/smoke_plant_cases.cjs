@@ -107,11 +107,13 @@ async function run(page, port) {
   await total(4);
   await click('[data-case-area=""]');
   await click('[data-lang="zh"]');
+  assert.equal(await page.locator("#bc-cards-grid [data-case-download]").count(),0);
+  assert.match(await page.locator(card("cis_track-b")+" .bc-card-title").innerText(),/顺式元件/);
+  const first = await render(()=>click(card("cis_track-b")));
   const tsv = await page.getAttribute('[data-case-download="cis_track-b"]',"href");
   const input = await page.request.get(new URL(tsv,page.url()).href);
   assert(input.ok());
   assert.match(await input.text(),/OsNAC/);
-  const first = await render(()=>click(card("cis_track-b")));
   assert.equal(first.stats.unscanned,1);
   assert.equal(first.stats.no_hits,1);
   assert.equal(await page.getAttribute("#bc-btn-template","data-case-download"),"cis_track-b");

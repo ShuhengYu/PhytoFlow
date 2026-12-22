@@ -303,6 +303,8 @@ def exercise():
         js("document.querySelector('[data-view=\"studio\"]').click()")
         wait(lambda:js("!!document.querySelector('[data-chart-id=\"volcano_plot\"]')"))
         js("document.querySelector('[data-chart-id=\"volcano_plot\"]').click()")
+        wait(lambda:js("!!document.getElementById('bc-preview-demo')"))
+        js("document.getElementById('bc-preview-demo').click()")
         wait(lambda:js("!!(document.getElementById('bc-dl-zip').href && document.getElementById('bc-canvas-img').naturalWidth)"))
         receipt['chart_preview']=True
         save()
@@ -346,6 +348,8 @@ def exercise():
         previous_table = js("document.getElementById('bc-dl-table').getAttribute('href')")
         js("document.getElementById('bc-btn-back').click()")
         js("document.querySelector('[data-chart-id=\"network_venn\"]').click()")
+        wait(lambda:js("!!document.getElementById('bc-preview-demo')"))
+        js("document.getElementById('bc-preview-demo').click()")
         wait(lambda:js("(()=>{const el=document.getElementById('bc-dl-table');return !el.hidden && "
                        "!!el.getAttribute('href') && el.getAttribute('href')!=="+json.dumps(previous_table)+"})()"),30)
         table=directory/'network_venn_plot_data.tsv'

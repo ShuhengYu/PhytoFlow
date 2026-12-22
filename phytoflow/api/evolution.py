@@ -32,7 +32,7 @@ from phytoflow.evolution.jobs import (
     kit,
     prepare,
 )
-from phytoflow.evolution.models import Export, NewProject, Receipt, View
+from phytoflow.evolution.models import Export, NewProject, Project, Receipt, View
 from phytoflow.evolution.remote import RemoteJobs, Server, Submission
 from phytoflow.evolution.report import MAX_PROJECT, remap, restore, save
 from phytoflow.evolution.study import Source, Study
@@ -40,6 +40,19 @@ from phytoflow.evolution.text import MAX_SOURCE, MAX_TOTAL, text
 
 
 ReadID = Annotated[str | None, Query(pattern="^[0-9a-f]{32}$")]
+
+
+def from_pan(raw):
+    """Keep the selected copy counts separate from any existing species tree."""
+    from phytoflow.research.genomes import species_copies
+    from phytoflow.research.tables import Inputs
+
+    inp = Inputs.model_validate_json(raw)
+    data, excluded, rows = species_copies(inp)
+    scope = f"Pan-genome · {rows} {'selected' if inp.subset.strip() else 'input'} groups · source SHA-256 {digest(inp.primary.encode('utf8'))}"
+    project = Project(name="Pan-genome · GeneCount", scope=scope, orthogroups="counts")
+    study = Study(project, {"counts": Source("pan.GeneCount.tsv", data)}, demo=inp.synthetic)
+    return study.analyse(View(chart="copies", outgroups=excluded))
 
 
 def coordinate_export(charts, req, fetch):
@@ -277,9 +290,29 @@ def install_evolution(app, charts, data_dir):
                 raise HTTPException(413, "拷贝表过大 / Table too large")
             return dict(primary=data, exclude="\n".join(excluded), demo=analysis.study.demo)
 
+    @router.post("/from-pan")
+    async def pan_copies(request: Request):
+        raw = await binary_input(request, 24 * 1024**2)
+
+        def prepare():
+            with cache.work, user_errors():
+                return cache.present(from_pan(raw), with_inputs=True)
+
+        return await run_in_threadpool(prepare)
+
     @router.post("/demo", include_in_schema=False)
     def retired():
         raise HTTPException(410, "Synthetic demo retired. Use the verified /reference endpoint.")
+
+    @router.post("/atlas")
+    def atlas():
+        from phytoflow.evolution.reference import atlas_bytes
+
+        with cache.work, user_errors():
+            analysis = restore(atlas_bytes())
+            if not analysis.study.atlas:
+                raise ValueError("请重新安装示例资源 / Unrecognized worked project.")
+            return cache.present(analysis, with_inputs=True)
 
     @router.post("/reference")
     def reference():

@@ -14,7 +14,7 @@ SOURCES = (
     *(f"phytoflow/charts/{s}.py" for s in (
         "__init__", "demo_data", "engine", "io_parser", "renderers_advanced",
         "renderers_basic", "renderers_omics", "specs", "style", "replay_files",
-        "schema", "categories", "layouts", "legacy/__init__", "studio_catalog", "studio_demo", "studio_common", "anchor_import",
+        "schema", "categories", "purposes", "layouts", "legacy/__init__", "studio_catalog", "studio_demo", "studio_common", "anchor_import",
         "synteny", "circos", "networks", "profiles", "table_check",
         "plant_catalog", "plant_art", "plant_common", "plant_family", "plant_import",
         "plant_genome", "plant_examples", "plant_omics", "plant_links", "plant_traits",

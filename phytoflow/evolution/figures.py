@@ -51,6 +51,32 @@ def swatches(fig, values, y, cols=8):
         fig.text(x + 23, yy, fit(name, cell - 27, 14), 14, hit=tag)
 
 
+def marker_lengths(s, name):
+    """Use the complete sampled order, including unpainted ends."""
+    if s.study.atlas:
+        for pair in s.study.pairs.values():
+            for side, taxon in enumerate((pair.left, pair.right)):
+                if name == taxon:
+                    return pair.lens[side]
+    return {c: rows[-1].end for c, rows in s.study.tracks[name].items()}
+
+
+def marker_summary(rows, limit, width):
+    """Only display an unambiguous majority of ALL ranks within a thumbnail bin."""
+    from collections import Counter
+
+    groups = {}
+    for row in rows:
+        for i in range(row.start, row.end + 1):
+            groups[i] = row.group
+    for start in range(1, limit + 1, width):
+        end = min(limit, start + width - 1)
+        counts = Counter(groups.get(i) for i in range(start, end + 1))
+        group, n = counts.most_common(1)[0]
+        if group and n * 2 > end - start + 1:
+            yield start, end, group, n
+
+
 def painted(fig, s, name, x, y, w, h, palette, stacked=False):
     """Draw a per-species, maximum-endpoint-normalized strip or full chromosome idiograms."""
     chroms = s.study.tracks.get(name)
@@ -60,14 +86,23 @@ def painted(fig, s, name, x, y, w, h, palette, stacked=False):
     count = len(chroms)
     step = w / count
     width = min(55 if stacked else 21, step * 0.77)
-    high = max(rows[-1].end for rows in chroms.values())
+    lengths = marker_lengths(s, name)
+    high = max(lengths.values())
     for i, (chrom, rows) in enumerate(chroms.items()):
         cx = x + step * (i + 0.5)
-        top = y if stacked else y + 0.5 * (1 - rows[-1].end / high) * h
-        length = rows[-1].end / high * h
-        detail = f"{name} · {chrom} · {rows[-1].end:,} {s.study.units[name]}"
+        limit = lengths[chrom]
+        top = y if stacked else y + 0.5 * (1 - limit / high) * h
+        length = limit / high * h
+        detail = f"{name} · {chrom} · {limit:,} {s.study.units[name]}"
         tag = fig.target("chromosome", name, detail)
         fig.rect(cx - width / 2, top, width, length, "#E6EDEF", min(width / 4, 4), tag)
+        if not stacked and s.study.atlas:
+            for a, b, group, n in marker_summary(rows, limit, max(1, math.ceil(high / 12))):
+                tip = f"{name} · {chrom} · {a}–{b} · {group} ({n}/{b-a+1} markers)"
+                action = fig.target("chromosome", name, tip)
+                fig.rect(cx - width / 2, top + (a - 1) / high * h, width,
+                         (b - a + 1) / high * h, palette[group], 0.55, action)
+            continue
         for run in rows:
             # Inclusive gene ranks. No painted length before the first annotated segment.
             off = max(0, run.start - 1)
@@ -120,10 +155,13 @@ def painted(fig, s, name, x, y, w, h, palette, stacked=False):
 def chromosomes(s):
     name = s.view.focus
     data = s.study.tracks[name]
-    high = max(r[-1].end for r in data.values())
+    high = max(marker_lengths(s, name).values())
     fig = Scene(1200, 680 + math.ceil(len(s.study.groups) / 8) * 25, TITLES["chromosomes"], s.study.demo)
     unit = "Gene order" if s.study.units[name] == "order" else "Position (bp)"
-    fig.heading(f"{short(s.study.display(name), 54)}   /   {len(data)} chromosomes   /   {unit}")
+    if s.study.atlas:
+        fig.heading(f"{s.study.display(name)}   /   {len(data)} sequence groups   /   Sampled marker ranks   /   At1–5")
+    else:
+        fig.heading(f"{short(s.study.display(name), 54)}   /   {len(data)} chromosomes   /   {unit}")
     for tick in ticks(high):
         y = 128 + tick / high * 420
         fig.text(96, y, f"{tick:,.0f}", 14, MUTED, False, "end")
@@ -192,6 +230,8 @@ def draw_tree(s, chart):
         models = {}
     height = bottom + 74 + index_height + event_height + track_height + (66 if profiles else 0)
     title = "Tree and reference painting" if projected and chart == "karyotype" else TITLES[chart]
+    if data.atlas and chart == "atlas":
+        title = "Brassicaceae  /  1,500 sampled root HOGs"
     fig = Scene(w, height, title, data.demo)
     unit = "Ma" if s.tree.unit == "Ma" else "input units"
     scope = "Ingroup" if v.ingroup_only else "Full tree"
@@ -206,6 +246,8 @@ def draw_tree(s, chart):
             if single
             else f"   /   {source}  increased & decreased families"
         )
+    if data.atlas and show_tracks and not projected:
+        sub += "   /   Marker order"
     if expanded:
         sub += "   /   R = displayed root"
     fig.heading(sub)
@@ -268,9 +310,10 @@ def draw_tree(s, chart):
         profiles.header(fig, profile_x)
     if show_tracks:
         fig.text(
-            karyo_x, 111, "REF.  " + fit(projected.ref, 184, 14) if projected else "KARYOTYPE", 14, MUTED, True
+            karyo_x, 111, "REF.  " + fit(projected.ref, 184, 14) if projected else
+            ("MARKERS  /  At1–5" if data.atlas else "KARYOTYPE"), 14, MUTED, True
         )
-        fig.text(w - 50, 111, "Seq." if projected else "Chr.", 14, MUTED, True, "end")
+        fig.text(w - 50, 111, "Seq." if projected or data.atlas else "Chr.", 14, MUTED, True, "end")
 
     if ci:
         for n in nodes:
@@ -371,7 +414,7 @@ def draw_tree(s, chart):
         fig.text(
             right + 20,
             y,
-            fit(data.display(n.name), 199, 17),
+            data.display(n.name) if data.atlas else fit(data.display(n.name), 199, 17),
             17,
             "#645287" if n.name in s.out else INK,
             False,
@@ -491,7 +534,9 @@ def draw_tree(s, chart):
     if projected:
         projected.legend(fig, y)
     elif show_tracks:
-        fig.text(38, y + 13, "SEGMENT KEY    /    LENGTH SCALED WITHIN EACH SPECIES", 13, MUTED, True)
+        label = ("MARKER RANKS    /    MAJORITY PER BIN (>50%)    /    GRAY = NO MAJORITY    /    SCALED WITHIN SPECIES"
+                 if data.atlas else "SEGMENT KEY    /    LENGTH SCALED WITHIN EACH SPECIES")
+        fig.text(38, y + 13, label, 13, MUTED, True)
         swatches(fig, tracks, y + 39)
     return fig
 

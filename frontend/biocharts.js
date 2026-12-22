@@ -92,7 +92,7 @@
   }
 
   function chartDesc(c) {
-    return isEn() ? c.desc_en : c.desc_zh;
+    return isEn() ? (c.purpose_en || c.desc_en) : (c.purpose_zh || c.desc_zh);
   }
 
   function chartSubcat(c) {
@@ -124,7 +124,12 @@
   const currentCase = () => allCases().find(item => item.id === bcState.dataset?.source_meta?.case_id &&
     item.chart_id === bcState.activeChart?.id);
   const caseUrl = id => chartFileUrl("/api/charts/file/case/" + encodeURIComponent(id));
-  const caseThumbnail = id => "/static/plant_cases/" + encodeURIComponent(id) + ".webp";
+  function caseThumbnail(item) {
+    if (bcState.catalog.case_previews?.includes(item.id))
+      return "/static/plant_cases/" + encodeURIComponent(item.id) + ".webp";
+    const spec=bcState.catalog.charts.find(c=>c.id===item.chart_id);
+    return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(spec.thumbnail_svg);
+  }
   const caseStudies = () => allCases().filter(c => c.step === 1);
   const inStudy = c => !bcState.caseStudy || (bcState.caseStudy === "single" ? !c.study : c.study === bcState.caseStudy);
 
@@ -253,12 +258,13 @@
       const img = document.createElement("img");
       img.loading = "lazy";
       img.alt = "";
-      img.src = caseThumbnail(item.id);
+      img.src = caseThumbnail(item);
       const content = document.createElement("span");
       content.className = "bc-case-body";
       const step = item.step ? String(item.step).padStart(2,"0")+"   ·   " : "";
-      for (const [cls, text] of [["bc-case-kicker",step+chartName(charts.get(item.chart_id))],
-        ["bc-card-title",caseLabel(item,"title")],["bc-card-desc",caseLabel(item,"tip")]]) {
+      const chart = charts.get(item.chart_id);
+      for (const [cls, text] of [["bc-card-title",chartName(chart)],["bc-card-desc",chartDesc(chart)],
+        ["bc-example-caption",step+(isEn() ? "Simulated · " : "模拟示例 · ")+caseLabel(item,"title")]]) {
         const line = document.createElement("span");
         line.className = cls;
         line.textContent = text;
@@ -272,12 +278,6 @@
       };
       const foot = document.createElement("div");
       foot.className = "bc-case-foot";
-      const data = document.createElement("a");
-      data.textContent = isEn() ? "Input TSV ↓" : "数据 TSV ↓";
-      data.href = caseUrl(item.id);
-      data.download = item.id + "_simulated.tsv";
-      data.dataset.caseDownload = item.id;
-      data.setAttribute("aria-label", data.textContent + " · " + caseLabel(item,"title"));
       if (item.study) {
         const series = document.createElement("button");
         series.type = "button";
@@ -289,8 +289,8 @@
           $("bc-gallery-screen").scrollIntoView({block:"start"});
           $("bc-study").focus({preventScroll:true});
         };
-        foot.append(series,data);
-      } else foot.append(caseLabel(item,"area"),data);
+        foot.append(series);
+      } else foot.append(caseLabel(item,"area"));
       card.append(b,foot);
       grid.append(card);
     }
@@ -373,7 +373,7 @@
       btn.setAttribute("aria-pressed",String(active?.id===item.id));
       const img = document.createElement("img");
       img.alt = "";
-      img.src = caseThumbnail(item.id);
+      img.src = caseThumbnail(item);
       btn.append(img, caseLabel(item,"title"));
       btn.onclick = () => openPlantCase(item);
       siblings.append(btn);
@@ -421,7 +421,7 @@
     if (!bcState.catalog) return;
     const charts = bcState.catalog.charts;
     $("bc-chart-library").innerHTML = (isEn() ? "Chart types" : "图型库") + " <span>" + charts.length + "</span>";
-    $("bc-case-library").innerHTML = (isEn() ? "Plant cases" : "植物科研案例库") + " <span>" + allCases().length + "</span>";
+    $("bc-case-library").innerHTML = (isEn() ? "Plant cases · simulated" : "示例检索") + " <span>" + allCases().length + "</span>";
     $("bc-chart-library").setAttribute("aria-pressed",String(!bcState.caseMode));
     $("bc-case-library").setAttribute("aria-pressed",String(bcState.caseMode));
     $("bc-study").hidden = !bcState.caseMode;
@@ -478,14 +478,14 @@
     const charts = bcState.catalog.charts.filter(c => {
       if (!inCategory(c)) return false;
       if (bcState.activeSubcategory && c.subcategory_en !== bcState.activeSubcategory) return false;
-      const terms = [c.id, c.name_zh, c.name_en, c.desc_zh, c.desc_en, c.subcategory_zh, c.subcategory_en, ...(c.tags || [])];
+      const terms = [c.id, c.name_zh, c.name_en, c.purpose_zh, c.purpose_en, c.desc_zh, c.desc_en, c.subcategory_zh, c.subcategory_en, ...(c.tags || [])];
       return !q || terms.join(" ").toLowerCase().includes(q);
     }).sort((a, b) => rank(a) - rank(b));
 
     const grid = $("bc-cards-grid");
     $("bc-case-summary").textContent = isEn()
-      ? charts.length + " chart types · browse plant cases for worked examples"
-      : charts.length + " 类图型 · 切换到案例库可按研究问题选图";
+      ? charts.length + " chart types · select a type, then import a table or try a template"
+      : charts.length + " 种图型 · 选择图型后可导入数据或试用模拟模板";
     if (!charts.length) {
       const empty = bcState.activeCategory === "favorites" && !favorites.size;
       const message = empty ? t("bc_empty_fav") : (isEn() ? "No matching charts found." : "未找到匹配的图表。");
@@ -514,7 +514,7 @@
     grid.querySelectorAll("[data-chart-id]").forEach(card => {
       card.onclick = () => {
         bcState.galleryScroll = window.scrollY;
-        openChartWorkbench(card.dataset.chartId, true);
+        openChartWorkbench(card.dataset.chartId);
       };
     });
     grid.querySelectorAll("[data-star]").forEach(star => {
@@ -534,7 +534,98 @@
 
   /* ---------------- WORKBENCH SCREEN ---------------- */
 
+  // One recoverable, memory-only draft. Never put an uploaded table in browser storage.
+  let draft = null;
+  function preserveDraft() {
+    const spec=bcState.activeChart, ds=bcState.dataset;
+    if (!spec) return;
+    const paste=$("bc-paste-area").value;
+    const pair=[$("bc-anchor-file").files,$("bc-loci-file").files];
+    if (ds ? ds.source_kind==="demo" && !bcState.restored : !paste && !pair.some(f=>f.length)) return;
+    draft={chart_id:spec.id, dataset:ds, mapping:collectMapping(), options:collectOptions(),
+      upload:bcState.lastUploadPayload, restored:bcState.restored, paste, pair,
+      format:$("bc-anchor-format").value, encoding:$("bc-encoding").value,
+      tab:document.querySelector("#bc-input-tabs .active")?.dataset.bcIn};
+  }
+
+  function resumeButton() {
+    const b=$("bc-resume");
+    const back=$("bc-draft-back");
+    back.hidden=b.hidden=!draft;
+    back.textContent=isEn()?"Resume draft":"返回草稿";
+    if (!draft) return;
+    const spec=bcState.catalog.charts.find(c=>c.id===draft.chart_id);
+    b.textContent=(isEn()?"Resume draft · ":"返回草稿 · ")+chartName(spec);
+  }
+
+  async function resumeDraft() {
+    const saved=draft;
+    if (!saved) return;
+    draft=null;
+    if (!await openChartWorkbench(saved.chart_id,false,true)) {
+      draft=saved; resumeButton(); return;
+    }
+    bcState.lastUploadPayload=saved.upload;
+    $("bc-encoding").value=saved.encoding;
+    $("bc-paste-area").value=saved.paste;
+    $("bc-anchor-format").value=saved.format;
+    ["bc-anchor-file","bc-loci-file"].forEach((id,i)=>{
+      if(saved.pair[i]?.length)$(id).files=saved.pair[i];
+    });
+    if(saved.dataset){
+      applyDataset(saved.dataset);
+      buildColumnMapper(bcState.activeChart,saved.dataset,saved.mapping);
+    }
+    restoreOptions(saved);
+    bcState.restored=saved.restored;
+    originNote();
+    switchInputTab(saved.tab==="demo" ? (saved.paste?"paste":"upload") : saved.tab||"upload");
+    if(saved.dataset) await renderCurrentChart();
+    else $("bc-canvas-empty").textContent=isEn()?"Review your input, then plot.":"检查草稿输入后绘图。";
+    resumeButton();
+  }
+
+  function emptyChart(spec) {
+    const area=$("bc-canvas-empty");
+    $("bc-source-pill").textContent=isEn()?"Awaiting data":"等待输入数据";
+    $("bc-canvas-status").textContent=isEn()?"Chart guide":"图型说明";
+    $("bc-btn-render").disabled=true;
+    area.style.display="block";
+    area.innerHTML=`<div class="bc-intro">
+      <div class="bc-intro-art" aria-hidden="true">${spec.thumbnail_svg||""}</div>
+      <strong>${esc(chartName(spec))}</strong>
+      <span class="bc-plan">${esc(chartDesc(spec))}</span>
+      <small>${isEn()?"Schematic · no data loaded":"图型示意 · 尚未载入数据"}</small>
+      <div class="header-actions">
+        <button type="button" class="btn primary small" id="bc-intro-file">${isEn()?"Select my file":"选择我的文件"}</button>
+        <button type="button" class="btn secondary small" id="bc-preview-demo">${isEn()?"Try a simulated table":"用模拟模板试画"}</button>
+      </div>
+    </div>`;
+    area.querySelector("#bc-intro-file").onclick=()=>{switchInputTab("upload");$("bc-file-input").click()};
+    area.querySelector("#bc-preview-demo").onclick=()=>{switchInputTab("demo");loadDemoAndRender()};
+  }
+
+  function restoreOptions(spec,plantCase=false) {
+    buildChartOptionsForm(bcState.activeChart,spec.options);
+    const legacy=!plantCase && spec.options.style_schema!==2;
+    const defaultPalette=["chrom_map","gene_structure_track","gwas_manhattan"].includes(spec.chart_id)
+      ? "plant_green" : styleDefaults.palette;
+    setPublicationStyle({palette:defaultPalette,...spec.options},legacy);
+    for(const [key,id] of Object.entries({dpi:"dpi",title:"title",xlabel:"xlabel",ylabel:"ylabel"})){
+      const el=$("bc-opt-"+id);
+      if(spec.options[key]==null) continue;
+      if(key==="dpi"&&![...el.options].some(o=>o.value===String(spec.options.dpi))){
+        const opt=new Option(spec.options.dpi+" DPI",String(spec.options.dpi));
+        opt.dataset.custom="1";
+        el.add(opt);
+      }
+      el.value=spec.options[key];
+    }
+  }
+
   function showGalleryScreen() {
+    preserveDraft();
+    resumeButton();
     clearTimeout(bcState.styleTimer);
     bcState.opening++;
     $("bc-zip-message").hidden = true;
@@ -547,7 +638,7 @@
     window.scrollTo(0, bcState.galleryScroll || 0);
   }
 
-  async function openChartWorkbench(chartId, autoLoadDemo = true) {
+  async function openChartWorkbench(chartId, autoLoadDemo = false, resuming = false) {
     clearTimeout(bcState.styleTimer);
     const opening = ++bcState.opening;
     await ensureInitialized();
@@ -555,7 +646,9 @@
     const spec = (bcState.catalog?.charts || []).find((c) => c.id === chartId);
     if (!spec) return toast(`Unknown chart: ${chartId}`);
 
+    if(!resuming)preserveDraft();
     bcState.activeChart = spec;
+    resumeButton();
     bcState.restored = null;
     $("bc-reopen-note").hidden = true;
     $("bc-zip-message").hidden = true;
@@ -585,7 +678,7 @@
     $("bc-mapping-form").innerHTML = "";
     $("bc-preview-table").innerHTML = "";
     $("bc-data-dims").textContent = "0 × 0";
-    $("bc-source-pill").textContent = isEn() ? "Loading..." : "载入中...";
+    $("bc-source-pill").textContent = isEn() ? "Awaiting data" : "等待输入数据";
     $("bc-warnings").style.display = "none";
     $("bc-sheet-select").innerHTML = "";
     $("bc-opt-title").value = "";
@@ -602,6 +695,8 @@
     $("bc-canvas-status").textContent = t("bc_canvas_ready");
     $("bc-stats-bar").textContent = "";
 
+    switchInputTab("upload");
+    emptyChart(spec);
     const opened = bcState.rev;
     await refreshJobArtifacts();
     if (opening !== bcState.opening || bcState.activeChart !== spec || bcState.rev !== opened) return;
@@ -618,6 +713,11 @@
     $("bc-wb-title").textContent = chartName(spec);
     $("bc-wb-subcat").textContent = chartSubcat(spec);
     $("bc-wb-desc").textContent = chartDesc(spec);
+    const required = spec.roles.filter(r=>r.required).map(r=>(isEn()?r.label_en:r.label_zh).replace(/\s*[(（]如.*$/,""));
+    $("bc-required").replaceChildren();
+    const head = document.createElement("b");
+    head.textContent=isEn()?"Required fields":"必需字段";
+    $("bc-required").append(head,required.join(" · ") || (isEn()?"See the input formats below":"按下方长表或宽表格式选择"));
     $("bc-guide").hidden = !spec.guide_zh;
     $("bc-guide").textContent = (isEn() ? spec.guide_en : spec.guide_zh) || "";
     $("bc-anchor-tab").hidden = spec.id !== "synteny_atlas";
@@ -1447,10 +1547,18 @@
   async function loadDemoAndRender() {
     if (!bcState.activeChart) return;
     const chartSnap = bcState.activeChart;
+    if ((bcState.dataset && bcState.dataset.source_kind !== "demo") || bcState.restored ||
+        $("bc-paste-area").value || $("bc-anchor-file").files.length || $("bc-loci-file").files.length) {
+      // Start with fresh titles, mapping and styling. The previous table remains in the session draft.
+      if (!await openChartWorkbench(chartSnap.id)) return;
+      switchInputTab("demo");
+    }
     const loadRev = replaceDataset();
     try {
       const ds = await api(`/api/charts/demo/${encodeURIComponent(chartSnap.id)}`, { method: "POST" });
       if (loadRev !== bcState.rev || bcState.activeChart?.id !== chartSnap.id) return;
+      $("bc-paste-area").value="";
+      bcState.lastUploadPayload=null;
       applyDataset(ds);
       await renderCurrentChart();
     } catch (err) {
@@ -1733,22 +1841,7 @@
     if (!await openChartWorkbench(spec.chart_id, false)) return;
     applyDataset(spec.dataset);
     buildColumnMapper(bcState.activeChart, spec.dataset, spec.mapping);
-    buildChartOptionsForm(bcState.activeChart, spec.options);
-    // An unversioned ZIP keeps its original palette and inch-based measurements.
-    const legacy = !plantCase && spec.options.style_schema !== 2;
-    const defaultPalette = ["chrom_map","gene_structure_track","gwas_manhattan"].includes(spec.chart_id)
-      ? "plant_green" : styleDefaults.palette;
-    setPublicationStyle({palette:defaultPalette, ...spec.options}, legacy);
-    for (const [key,id] of Object.entries({dpi:"dpi",title:"title",xlabel:"xlabel",ylabel:"ylabel"})) {
-      const el = $("bc-opt-"+id);
-      if (spec.options[key] == null) continue;
-      if (key === "dpi" && ![...el.options].some(o => o.value === String(spec.options.dpi))) {
-        const opt = new Option(spec.options.dpi+" DPI", String(spec.options.dpi));
-        opt.dataset.custom = "1";
-        el.add(opt);
-      }
-      el.value = spec.options[key];
-    }
+    restoreOptions(spec,plantCase);
     switchInputTab(plantCase || currentCase() ? "demo" : "upload");
     bcState.restored = plantCase ? null : {original:spec.original, edited:false};
     originNote();
@@ -1780,6 +1873,7 @@
   /* ---------------- EVENT BINDINGS ---------------- */
 
   function bindWorkbenchEvents() {
+    $("bc-draft-back").onclick = $("bc-resume").onclick = resumeDraft;
     $("bc-edit-tree").onclick = () => {
       if (!bcState.dataset?.tree_tsv) return;
       $("bc-paste-area").value = bcState.dataset.tree_tsv;
@@ -1912,6 +2006,7 @@
     renderGalleryControls();
     renderGalleryGrid();
     if (bcState.activeChart) {
+      resumeButton();
       if (bcState.dataset) sourceLabel(bcState.dataset);
       refreshStyleFields();
       if (bcState.renderedRev === bcState.rev) $("bc-canvas-status").textContent = t("bc_canvas_ready");
@@ -1920,6 +2015,7 @@
       updateWorkbenchHeader();
       if (bcState.dataset) buildColumnMapper(bcState.activeChart, bcState.dataset, prevMap);
       buildChartOptionsForm(bcState.activeChart, prevOpts);
+      if(!bcState.dataset && $("bc-canvas-empty").querySelector("#bc-preview-demo"))emptyChart(bcState.activeChart);
       if (bcState.renderedRev === bcState.rev && bcState.lastRender) {
         showStats(bcState.lastRender);
         showInspector(bcState.lastRender);
@@ -1928,9 +2024,17 @@
   }
 
   window.BioCharts = {
+    chartTitle: () => bcState.activeChart ? chartName(bcState.activeChart) : "",
     reopen,
-    canLeave: () => !bcState.dataset || $("bc-workbench-screen").style.display !== "block" ||
-      confirm(state.lang==="zh"?"用新图表示例替换绘图工坊中的当前草稿？":"Replace the open chart draft with a new demo?"),
+    canLeave: () => {
+      if(bcState.rendering){
+        toast(isEn()?"Please wait for the current chart.":"请等待当前图形绘制完成。");
+        return false;
+      }
+      if($("bc-workbench-screen").style.display!=="block")return true;
+      if(!bcState.dataset&&!$("bc-paste-area").value&&!$("bc-anchor-file").files.length&&!$("bc-loci-file").files.length)return true;
+      return confirm(isEn()?"Switch the open chart? Export any edits you want to keep.":"切换当前图表？需要长期保留的修改请先导出。");
+    },
     openResearch,
     openCaseById,
     ensureInitialized,

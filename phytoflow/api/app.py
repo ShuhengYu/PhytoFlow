@@ -392,7 +392,10 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
 
     @app.get("/api/charts/catalog")
     def charts_catalog() -> Dict[str, object]:
-        return chart_manager.get_catalog()
+        catalog = chart_manager.get_catalog()
+        folder = get_bundle_root() / "frontend" / "plant_cases"
+        catalog["case_previews"] = sorted(f.stem for f in folder.glob("*.webp") if f.is_file())
+        return catalog
 
     @app.post("/api/charts/demo/{chart_id}")
     def charts_load_demo(chart_id: str) -> Dict[str, object]:
