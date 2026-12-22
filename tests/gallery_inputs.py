@@ -130,7 +130,7 @@ def probes():
     add("nested_treemap", "parent item weight",
         ((g, f"X{i}{j}", signal(i,j)) for (i,g),j in product(enumerate(groups),range(4))))
     add("effect_concordance", "gene_id effect_a effect_b padj_a padj_b",
-        ((f"X{i}", math.sin(i)*2, math.cos(i)*2, (i%3+1)/40, (i%4+1)/40) for i in range(35)))
+        ((f"X{i}", round(math.sin(i)*2, 10), round(math.cos(i)*2, 10), (i%3+1)/40, (i%4+1)/40) for i in range(35)))
     add("forest_interval", "label estimate low high group",
         ((f"T{i}", i, i-1.5, i+1.7, groups[i%3]) for i in range(1,8)))
     add("paired_change", "pair_id condition value",

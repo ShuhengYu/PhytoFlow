@@ -290,7 +290,8 @@ def locus_plot(s):
     state = s.locus
     colors = PALETTES[s.view.palette]
     rows = state.visible
-    fig = Scene(1210, max(483, 260 + len(rows) * 126), "Local synteny  /  aligned neighborhoods", s.study.demo)
+    title = "Local marker order  /  sampled HOGs" if s.study.atlas else "Local synteny  /  aligned neighborhoods"
+    fig = Scene(1210, max(483, 260 + len(rows) * 126), title, s.study.demo)
     ref = f"{state.species}   {state.chrom} : {state.rank or '—'}"
     fig.heading(
         fit(f"{ref}    /    {state.gene or 'Gene order'}    /    ± {state.radius} rank positions", 1110, 15)

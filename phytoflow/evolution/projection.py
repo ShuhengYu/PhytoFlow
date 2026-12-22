@@ -354,12 +354,14 @@ def projection_plot(s):
     top = 144
     end = top + row_h * len(entries)
     title = "Reference segment projection" if p.named else "Reference chromosome painting"
+    if s.study.atlas:
+        title = "Reference marker projection"
     fig = Scene(width, end + 188 + math.ceil(len(colors) / 9) * 27, title, s.study.demo)
     role = "Outgroup reference" if ref in s.out else "Reference"
     method = (
         f"runs of ≥{s.view.paint_min} anchors   /   steps ≤{s.view.paint_gap} ranks"
         if p.named
-        else "filtered block spans in gene order"
+        else "sampled marker spans" if s.study.atlas else "filtered block spans in gene order"
     )
     subtitle = f"{role}   /   {fit(s.study.display(ref), 335)}   /   all taxa   /   {method}"
     if p.selected:
@@ -369,7 +371,8 @@ def projection_plot(s):
     if s.tree:
         fig.text(37, 115, "TOPOLOGY", 14, MUTED, True)
     fig.text(x_name, 115, "TAXON   /   COMPARISON", 14, MUTED, True)
-    fig.text(x_start, 115, "TARGET CHROMOSOMES   /   NORMALIZED WITHIN ROW", 14, MUTED, True)
+    axes = "TARGET SEQUENCES" if s.study.atlas else "TARGET CHROMOSOMES"
+    fig.text(x_start, 115, axes + "   /   NORMALIZED WITHIN ROW", 14, MUTED, True)
     for x, text in ((1278, "Single"), (1355, "Multi")):
         fig.text(x, 115, text, 14, MUTED, True, "middle")
     centers = defaultdict(list)
@@ -448,7 +451,7 @@ def projection_plot(s):
     if s.tree:
         topology(fig, s, {t: mean(rows) for t, rows in centers.items()})
     fig.line(35, end + 10, width - 35, end + 10)
-    unit = "group" if p.named else "chromosome"
+    unit = "group" if p.named else "sequence" if s.study.atlas else "chromosome"
     fig.text(37, end + 36, "REFERENCE " + unit.upper(), 14, MUTED, True)
     for x, c, desc in ((430, MIXED, f"Multiple reference {unit}s"), (823, EMPTY, "Uncovered")):
         fig.rect(x, end + 28, 21, 15, c, 2)
@@ -484,6 +487,8 @@ def projection_plot(s):
     note = (
         "* Observed extent only. No lens supplied for this axis."
         if any(x["estimated"] for x in p.rows) or p.estimated
+        else "Sequence lengths use the number of ordered markers in this sample."
+        if s.study.atlas
         else "Chromosome lengths follow the supplied gene counts."
     )
     if hidden:

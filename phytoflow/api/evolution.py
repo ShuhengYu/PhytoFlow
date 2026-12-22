@@ -160,7 +160,13 @@ class Workspace:
         while len(self.results) > 5 or (
             len(self.results) > 1 and sum(x.study.weight for x in self.results.values()) > 1_200_000
         ):
-            self.results.popitem(last=False)
+            # Keep the last active view of each project as long as the same
+            # size and weight limits allow. Otherwise one busy window can
+            # evict another window's live project in just five view changes.
+            newest = {id(item.study): k for k, item in self.results.items()}
+            oldest = next(iter(self.results))
+            stale = next((k for k, item in self.results.items() if newest[id(item.study)] != k), oldest)
+            del self.results[stale]
         if self.pending and self.pending[0] not in self.results:
             self.pending = None
         return values

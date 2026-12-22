@@ -450,8 +450,8 @@
         if(v.paint_detail)first+=select("ex-boundary",m.edges.map(r=>[String(r.id),r.chrom+" · "+r.left+" / "+r.right+"  ("+number(r.count)+")"]),
           String(m.selected.id),L("参考上的相邻区块","Reference neighbors"));
       }
-      if(s.projection&&!v.paint_detail)first+=select("ex-paint-chr",[["",s.projection.named?L("全部区块组","All groups"):L("全部染色体","All chromosomes")],
-        ...s.projection.keys],v.paint_chr,s.projection.named?L("参考区块组","Reference group"):L("参考染色体","Reference chromosome"));
+      if(s.projection&&!v.paint_detail)first+=select("ex-paint-chr",[["",s.projection.named?L("全部区块组","All groups"):s.atlas?L("全部序列组","All sequences"):L("全部染色体","All chromosomes")],
+        ...s.projection.keys],v.paint_chr,s.projection.named?L("参考区块组","Reference group"):s.atlas?L("参考序列组","Reference sequence"):L("参考染色体","Reference chromosome"));
     }else{
       first=select("ex-compare",s.series.filter(p=>v.chart==="ks"?p.n:p.raw).map(p=>p.name),v.comparison,L("比较","Comparison"));
       if(s.block_selection){
@@ -541,6 +541,7 @@
     if(V().chart==="locus")return L("点锚点换中心，点连线回到原始区块。深色为中心，右侧标明区块方向。","Click an anchor to recenter or a link for its original block. Dark marks show the center. The direction is given for each block.");
     if(V().chart==="atlas"&&V().tree_ks)return L("点小直方图看该物种自比，点染色体查投影或核型。各行峰高独立缩放，横轴一致。","Open a self run or inspect a chromosome. Histograms share a horizontal scale. Heights are normalized within rows.");
     if(S().tree_paint==="reference")return L("树旁颜色来自现生参考染色体。点色带查看支持区块，点参考染色体单独追踪。","Colors show extant chromosome projections. Select a band to inspect blocks or a reference chromosome to highlight it.");
+    if(s.atlas&&V().chart==="chromosomes")return L("点色带锁定序位，点灰底查看整条序列。可用方向键切换标记。","Select a band to inspect its ranks, or the gray track for a whole sequence. Use arrow keys to move between markers.");
     if(s.atlas&&isTree())return L("选择分支核对增减方向，点色带查看标记序位。颜色来自拟南芥的单拷贝成员。","Select a branch to inspect directional changes or a track for marker ranks colored by Arabidopsis chromosome.");
     if(isTree())return L("点分支查看家族变化，点色带查加倍假说，点核型放大染色体。","Select a branch, an event band or a painted chromosome to inspect it.");
     if(V().chart==="topology")return L("点击任一树的内部分支，可同时高亮两边对应的物种。","Select an internal edge to highlight its taxa across both trees.");
@@ -557,7 +558,7 @@
     if(V().chart==="outgroups")return L("点参考名看染色体投影，点色带查共线点图。空白表示缺少比较或参考不兼容。","Select a reference for its painting or a bar for the dot plot. Blanks indicate missing or incompatible runs.");
     if(V().chart==="projection"&&V().paint_detail)return L("点行内锚点定位到共线点图。方向以参考为准，点击上方色块可回到全基因组投影。","Click a row for its dot plot. Select a reference label to return to the overview.");
     if(V().chart==="projection")return L("点参考色带单独追踪，点目标色带查看区块与锚点。","Select a reference band or click a target interval to inspect its supporting blocks.");
-    if(isBlock())return L("点区块或连线，切换点图和圈图时保留选择。下方可按区块、染色体或基因名搜索。","Select a block across views. Search below by ID, chromosome or gene.");
+    if(isBlock())return L("点序列名按长度依次查看区块。也可直接点锚点或连线，切换点图和圈图时保留选择。","Select a sequence label to cycle through blocks by length. A selected point or link stays active across views.");
     return L("选择物种查看已有分段。未覆盖位置留灰。","Switch species to review supplied segments. Uncovered positions are gray.");
   }
 
@@ -1005,7 +1006,8 @@
       (t.fitted?"":muted(L("未纳入 A 的拟合，仅作成员对照。","Outside fit A. Members are shown for comparison.")))+
       dataRow(L("定位 / 预期成员","Placed / expected"),number(t.placed)+" / "+number(t.expected))+
       dataRow(L("涉及家族","Families mapped"),number(t.families))+
-      (t.origin==="anchors"?notice(L("只有锚点位置。可在比较中补入规范坐标表。","Anchor positions only. Add a coordinate table to the comparison.")):
+      (t.origin==="marker_order"?muted(L("按样本内标记序位定位。无法确定次序的成员保留在分母中。序位不表示碱基距离。","Positions use marker order within this sample. The denominator includes unplaced members. Ranks do not measure physical distance.")):
+        t.origin==="anchors"?notice(L("只有锚点位置。可在比较中补入规范坐标表。","Anchor positions only. Add a coordinate table to the comparison.")):
         muted(L("按物种和成员 ID 精确匹配。预期成员数取自通过筛选的 N0 家族。","Exact taxon and gene matches. The expected count comes from eligible N0 families.")))+
       field(L("图与成员共用的家族范围","Family set for map and list"),select("ex-loc-gate",gates,q.gate,L("家族筛选","Family set")))+
       (q.gate==="bh"?notice(L("BH 调整针对全家族，不表示特定分支显著。","BH applies to family-level tests across the full tree.")):"")+
@@ -1045,7 +1047,7 @@
       muted(L("分母为各物种在当前家族集合中的全部成员。灰色行保留未能定位的原因。","Denominators include all observed members per taxon in the current family set. Unmapped taxa retain the reason."))+
       d.taxa.map(t=>t.problem?muted(t.taxon+" · "+labels[t.problem]+" · "+number(t.expected)):
         stepCard(t.taxon+(t.out?L(" · 外群"," · OUT"):"")+"　"+number(t.placed)+" / "+number(t.expected),
-          (t.origin==="anchors"?L("仅锚点","Anchors"):L("坐标表","Coordinates"))+"　"+L("扩张 ","Expanded ")+number(t.gain)+"　"+L("收缩 ","Contracted ")+number(t.loss),
+          (t.origin==="marker_order"?L("标记序位","Marker order"):t.origin==="anchors"?L("仅锚点","Anchors"):L("坐标表","Coordinates"))+"　"+L("扩张 ","Expanded ")+number(t.gain)+"　"+L("收缩 ","Contracted ")+number(t.loss),
           "loc-species",t.taxon)).join(""));
   }
   function locationGene(i){
@@ -1558,7 +1560,8 @@
         (a.raw?btn("see-dots",L("定位到区块","Locate blocks"),"dots","ex-stretch ex-primary"):"")+
         (a.left===a.right&&s.branches.length?btn("add-event",L("记录为假说","Add hypothesis"),"add","ex-stretch"):""));
     }else if(isBlock()){
-      out+=panel(subhead(L("共线性区块","Syntenic blocks"))+tag(a.source)+
+      out+=panel(subhead(s.atlas?L("标记顺序区块","Marker runs"):L("共线性区块","Syntenic blocks"))+
+        (s.atlas?muted(L("来自成对单拷贝标记。每段至少 5 对，邻近标记相隔最多 5 个序位。范围仅覆盖取样的家族。","Each run has at least five single-copy pairs with steps of at most five ranks. Coverage is limited to sampled families.")):tag(a.source))+
         dataRow(L("筛选后 / 原始","Filtered / total"),number(a.blocks)+" / "+number(a.raw))+
         (a.sampled?dataRow(L("其中参与 Ks 抽样","Sampled for Ks"),number(a.in_sample)):"")+
         dataRow(L("锚点行数","Anchor rows"),number(a.anchors))+
@@ -1573,7 +1576,7 @@
         dataRow(b.reciprocal_count?L("筛选 P 上限","Maximum P"):"P",val(b.p))+
         (b.reciprocal_count?muted([[b.id,b.raw_p],...b.reciprocals].map(([id,p])=>"#"+id+"  P = "+val(p)).join(" · ")+(b.reciprocal_count>12?" …":"")):"")+
         (b.points?.length?btn("detail",L("局部放大","Anchor detail"),"wide","ex-stretch"):""));
-      else out+=panel(subhead(L("区块定位","Select a block"))+muted(L("点图上的点或下方区块表可联动高亮。","Use the plot or the block table to highlight an alignment.")));
+      else out+=panel(subhead(L("区块定位","Select a block"))+muted(L("点序列名，从该序列最长的区块开始查看。再次点击查看下一段。也可以点图中的连线、锚点或下方区块表。","Select a sequence name to see its longest block, then select it again for the next. You can also pick a link, an anchor or a row in the table.")));
     }else if(v.chart==="chains"){
       const d=v.prior_clock?s.prior:s.diagnostics,r=d.rows.find(i=>i.name===v.parameter);
       out+=panel(subhead(L("节点时间参数","Node time")+" · "+r.name)+
@@ -1606,11 +1609,11 @@
     }else if(v.chart==="projection"){
       const p=s.projection;
       if(v.paint_detail)out+=boundaryPanel(p.junctions);
-      out+=panel(subhead(L("参考染色体投影","Reference painting"))+
+      out+=panel(subhead(s.atlas?L("参考标记投影","Reference marker projection"):L("参考染色体投影","Reference painting"))+
         tag(v.reference+(v.paint_chr?" · "+v.paint_chr:""),v.outgroups.includes(v.reference)?"ex-violet":"")+
         paintMode(s,v)+(v.paint_detail?muted(L("锚点数含两段全长。P 值为原始区块值，未做多重校正。","Counts cover full runs. Block P values are unadjusted.")):
-        (`<label class="ex-check"><input type="checkbox" id="ex-paint-natural" ${v.paint_natural?"checked":""}>${L("染色体按数字顺序","Natural chromosome order")}</label>`+
-        muted(L("每行按基因序号缩放。深灰表示多个来源重叠，浅灰表示缺少支持。保留全树对照，不按 Ks 区间筛选。","Rows scale by rank. Dark gray marks multiple sources, pale gray means no support. Includes all taxa without Ks selection."))))+
+        (`<label class="ex-check"><input type="checkbox" id="ex-paint-natural" ${v.paint_natural?"checked":""}>${s.atlas?L("序列组按数字顺序","Natural sequence order"):L("染色体按数字顺序","Natural chromosome order")}</label>`+
+        muted(s.atlas?L("每行按样本内标记数缩放。深灰表示多个来源重叠，浅灰表示缺少支持。","Rows scale by sampled marker count. Dark gray indicates overlapping sources and pale gray missing support."):L("每行按基因序号缩放。深灰表示多个来源重叠，浅灰表示缺少支持。保留全树对照，不按 Ks 区间筛选。","Rows scale by rank. Dark gray marks multiple sources, pale gray means no support. Includes all taxa without Ks selection."))))+
         ((p.estimated||p.rows.some(r=>r.estimated))?notice(L("星号标记由观测区块估算的范围。","Asterisks mark inferred extents.")):"")+
         notice(L("参考为现生物种。此图不能确定祖先核型或亚基因组归属。","The reference is extant. Ancestry and subgenome assignments are not inferred."))+
         btn("depth",L("切换到参考深度","See coverage depth"),"depth","ex-stretch"));
@@ -1632,16 +1635,18 @@
     }else if(v.chart==="depth"){
       out+=panel(subhead(L("参考区间","Reference spans"))+
         tag(s.depth.reference,v.outgroups.includes(v.reference)?"ex-violet":"")+
-        dataRow(L("参考基因序号","Reference ranks"),number(s.depth.total))+
+        dataRow(s.atlas?L("参考标记数","Reference markers"):L("参考基因序号","Reference ranks"),number(s.depth.total))+
         (s.depth.estimated?notice(L("无完整 lens，分母仅为观察到的范围。","No complete lens. Denominator limited to observed spans.")):"")+
-        muted(L("按区块跨度统计参考区间对应的不同目标染色体数。同一染色体上重叠的区块只计一次。仅应用长度和 P 值筛选。","Counts distinct partner chromosomes spanning each reference position. Length and P filters only."))+
+        muted(s.atlas?L("逐个参考标记统计配对序列组。同一序列组上的重叠区块只计一次，分母包含未覆盖标记。","Count distinct partner sequences per reference rank. Overlaps on one sequence count once. Uncovered markers stay in the denominator."):
+          L("按区块跨度统计参考区间对应的不同目标染色体数。同一染色体上重叠的区块只计一次。仅应用长度和 P 值筛选。","Counts distinct partner chromosomes spanning each reference position. Length and P filters only."))+
         notice(L("不能将此图直接解释为拷贝数或多倍化次数。","This is not a copy number or ploidy estimate.")));
       out+=panel(subhead(L("覆盖比例 ≥ 3","Coverage ≥ 3"))+s.depth.rows.map(r=>
         stepCard(r.name,(r.triple/s.depth.total*100).toFixed(1)+"% · "+number(r.blocks)+L(" 个区块"," blocks"),"depth-pair",r.name)).join(""));
     }else{
-      out+=panel(subhead(L("染色体数","Chromosomes"))+
-        s.tips.filter(i=>i.chromosomes).map(i=>stepCard(i.label,number(i.chromosomes)+" chr","paint",i.id,i.id===v.focus?"is-current":"")).join("")+
-        muted(L("颜色来自输入的核型分段。未推断祖先染色体。","Uses the supplied segments. No ancestral reconstruction inferred.")));
+      out+=panel(subhead(s.atlas?L("序列组数","Sequence groups"):L("染色体数","Chromosomes"))+
+        s.tips.filter(i=>i.chromosomes).map(i=>stepCard(i.label,number(i.chromosomes)+(s.atlas?L(" 组"," groups"):" chr"),"paint",i.id,i.id===v.focus?"is-current":"")).join("")+
+        muted(s.atlas?L("颜色对应拟南芥单拷贝成员所在的染色体。序列组包括连锁群与支架，纵轴按样本内编号排序。","Colors show the chromosome of a single Arabidopsis member. Groups include scaffolds and linkage groups. The vertical scale uses sampled marker ranks."):
+          L("颜色来自输入的核型分段。未推断祖先染色体。","Uses the supplied segments. No ancestral reconstruction inferred.")));
     }
     $("ex-inspector").innerHTML=out;
   }
@@ -2149,6 +2154,18 @@
       const [j,x]=key.split(":").map(Number);
       return locationChange({chromosome:S().locations.chromosomes[j],start:x,direction:"all",query:""});
     }
+    case "marker-clear":{
+      const node=$("ex-picture").querySelector(".ex-band-picked");
+      clearMarker();
+      node?.focus();
+      return;
+    }
+    case "marker-locate":{
+      const item=E.result.targets[key];
+      if(V().chart!=="chromosomes"||!S().atlas||item?.[0]!=="marker-run")return;
+      const [species,chromosome,start,,group]=item[1];
+      return locationChange({species,chromosome,start:group?start:0,size:0,direction:"all",gate:"all",query:""});
+    }
     case "loc-options":return locationDialog();
     case "loc-style":return locationChange({separate:$("ex-loc-scale").value==="1",natural:$("ex-loc-order").value==="1",size:+$("ex-loc-size").value,start:0});
     case "loc-find":return dialog(L("按基因或家族检索","Find a gene or family"),
@@ -2476,9 +2493,73 @@
     default:return window.EvolutionInputs?.handle(k,key,el);
     }
   }
+  function clearMarker(){
+    const picked=$("ex-picture").querySelector(".ex-band-picked");
+    if(picked){
+      picked.classList.remove("ex-band-picked");
+      picked.setAttribute("aria-pressed","false");
+    }
+    $("ex-pin")?.remove();
+  }
+  function selectMarker(node){
+    if(E.processing||!node?.classList.contains("ex-marker"))return;
+    const key=node.dataset.target;
+    const [type,[species,chrom,start,end,group]]=E.result.targets[key];
+    if(type!=="marker-run"||species!==V().focus||!S().atlas)return;
+    clearMarker();
+    const first=$("ex-picture").querySelector('.ex-marker[tabindex="0"]');
+    if(first)first.setAttribute("tabindex","-1");
+    node.setAttribute("tabindex","0");
+    node.setAttribute("aria-pressed","true");
+    node.classList.add("ex-band-picked");
+    if(E.wide)showSide(true);
+    const box=$("ex-inspector"),card=document.createElement("div");
+    card.id="ex-pin";
+    const extent=start===end?number(start):number(start)+"–"+number(end);
+    card.innerHTML=panel(subhead(group?L("选中色带","Selected band"):L("选中序列","Selected sequence"),
+        btn("marker-clear",L("取消","Clear"),"","ex-quiet ex-small"))+
+      muted(species+" · "+chrom)+dataRow(L("标记序位","Marker ranks"),extent)+
+      (group?dataRow(L("拟南芥染色体","A. thaliana chromosome"),group):"")+
+      btn("marker-locate",group?L("查看起点所在区间","Inspect start bin"):L("查看该序列成员","View sequence members"),"locations","ex-primary",`data-key="${attr(key)}"`));
+    box.prepend(card);
+    box.scrollTop=0;
+    const rect=card.getBoundingClientRect();
+    if(rect.top>window.innerHeight-60||rect.bottom<60)card.scrollIntoView({block:"nearest"});
+  }
+  function bindMarkers(svg,find){
+    const marks=[...svg.querySelectorAll("[data-target]")].filter(node=>find(node)?.[0]==="marker-run");
+    if(!marks.length)return;
+    $("ex-picture").setAttribute("role","group");
+    const first=Math.max(0,marks.findIndex(node=>find(node)[1][4]));
+    for(const [i,node] of marks.entries()){
+      node.classList.add("ex-marker");
+      node.setAttribute("tabindex",i===first?"0":"-1");
+      node.setAttribute("role","button");
+      node.setAttribute("aria-pressed","false");
+      node.setAttribute("aria-label",find(node)[2]);
+    }
+    svg.onkeydown=ev=>{
+      if(E.processing||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+      const i=marks.indexOf(ev.target);
+      if(i<0)return;
+      let j=i;
+      switch(ev.key){
+      case "ArrowLeft":case "ArrowUp":j=Math.max(0,i-1);break;
+      case "ArrowRight":case "ArrowDown":j=Math.min(marks.length-1,i+1);break;
+      case "Home":j=0;break;
+      case "End":j=marks.length-1;break;
+      case "Enter":case " ":break;
+      default:return;
+      }
+      ev.preventDefault();
+      marks[j].focus();
+      selectMarker(marks[j]);
+    };
+  }
   function bindChart(){
     const svg=$("ex-picture").firstElementChild, tip=$("ex-tip");
     const find=el=>E.result.targets[el.closest("[data-target]")?.dataset.target];
+    if(S().atlas&&V().chart==="chromosomes")bindMarkers(svg,find);
     if(isTree()||V().chart==="topology"){
       $("ex-picture").setAttribute("role","group");
       for(const node of svg.querySelectorAll('line[data-target][opacity="0.001"]')){
@@ -2587,6 +2668,7 @@
       const item=find(ev.target);
       if(skipped||!item||item[0]==="group"||item[0]==="axis")return;
       tip.hidden=true;
+      if(item[0]==="marker-run")return selectMarker(ev.target.closest("[data-target]"));
       busy(()=>act(item[0]==="event"?"evidence":item[0],item[1]));
     };
   }

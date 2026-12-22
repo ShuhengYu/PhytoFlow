@@ -128,7 +128,8 @@ def tree_plot(s):
     if not paired:
         fig.text(825, 197, "N0 FAMILY", 14, MUTED, True)
         fig.text(1109, 197, "ROLE", 14, MUTED, True)
-        fig.text(1331, 197, "SEQ.   /   GENE RANK", 14, MUTED, True)
+        rank_title = "SEQ.   /   MARKER RANK" if s.study.atlas else "SEQ.   /   GENE RANK"
+        fig.text(1331, 197, rank_title, 14, MUTED, True)
     else:
         fig.text(WIDTH / 2, 197, "SAME MEMBER", 14, MUTED, True, "middle")
     fig.line(36, 217, WIDTH - 36, 217)
@@ -325,6 +326,11 @@ def tree_plot(s):
         ),
         "Topology and synteny alone cannot establish orthology or assign the cause and date of duplication. Reconciliation may depend on the species tree.",
     ]
+    if s.study.atlas:
+        if not paired:
+            notes[1] = "Ranks use the sampled markers. Missing anchor support or an unresolved ID can leave a blank position."
+        notes[2] = notes[2].replace("collinear anchors", "ordered marker pairs")
+        notes[3] = "Marker order and topology alone cannot establish orthology, the cause of duplication or its date."
     for j, line in enumerate(notes):
         fig.text(37, y + 30 + j * 26, line, 15, MUTED if j < 3 else INK, j == 3)
     filt = p.cohort.filtered

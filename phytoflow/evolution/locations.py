@@ -21,7 +21,7 @@ COLUMNS = 152
 
 
 def _coordinates(study, taxon):
-    """Use a whole rank table when supplied. Otherwise, only explicit anchor IDs."""
+    """Use supplied ranks or explicit anchors. Only the fingerprinted atlas has a known ordinal convention."""
     axes = []
     lengths = {}
     supplied = {}
@@ -46,6 +46,16 @@ def _coordinates(study, taxon):
         table = gene_ranks(raw)
         check(table and (ix is None or table == ix), "coordinates")
         ix = table
+    atlas = getattr(study, "atlas", False)
+    if atlas:
+        # The complete sampled rank order also includes paralogous members.
+        # A pairwise single-copy anchor subset cannot represent such families.
+        from .reference import atlas_ranks
+        ix = atlas_ranks(study.observed, taxon)
+        totals = {}
+        for c, _ in ix.values():
+            totals[c] = totals.get(c, 0) + 1
+        check(totals == supplied, "lens")
     use_table = bool(ix)
     if ix is None:
         ix = {}
@@ -75,7 +85,8 @@ def _coordinates(study, taxon):
     if supplied:
         check(all(n <= supplied.get(c, 0) for c, n in lengths.items()), "lens")
         lengths = supplied
-    return lengths, ix, "coordinates" if use_table else "anchors", bool(supplied)
+    origin = "marker_order" if atlas else ("coordinates" if use_table else "anchors")
+    return lengths, ix, origin, bool(supplied)
 
 
 @dataclass(slots=True)
@@ -430,7 +441,9 @@ def location_plot(s):
     y0 = 250
     end = y0 + len(m.visible) * step
     zero = q.gate == "bh" and s.study.matrix.test_info["reported_zero"]
-    fig = Scene(1270, end + (176 if zero else 150), "Chromosomal distribution of family members", s.study.demo)
+    marker_order = m.axis.origin == "marker_order"
+    title = "Distribution of family members by marker order" if marker_order else "Chromosomal distribution of family members"
+    fig = Scene(1270, end + (176 if zero else 150), title, s.study.demo)
     node = s.tree.bykey[q.branch]
     tip = ", ".join(node.tips)
     gate = {
@@ -468,7 +481,8 @@ def location_plot(s):
         if q.separate
         else f"Shared scale    0–{m.scale:,} members"
     )
-    fig.text(x0, 198, f"Gene order    /    {m.width:,} ranks per bin    /    {limits}", 14, MUTED, True)
+    label = "Marker order" if marker_order else "Gene order"
+    fig.text(x0, 198, f"{label}    /    {m.width:,} ranks per bin    /    {limits}", 14, MUTED, True)
     for x, color, label in ((1028, gain, "EXP."), (1110, loss, "CON."), (1191, INK, "ALL")):
         fig.text(x, 198, label, 13, color, True, "middle")
     marks = sorted({int(k) for k in ticks(m.longest) if k >= 2} | {1})
@@ -480,7 +494,8 @@ def location_plot(s):
         y = y0 + (j + 0.5) * step
         selected = q.chromosome == c
         idx = m.seq_page * SEQUENCES + j
-        seq = fig.target("loc-chr", idx, c + "   /   " + str(m.axis.lengths[c]) + " gene ranks")
+        unit = " marker ranks" if marker_order else " gene ranks"
+        seq = fig.target("loc-chr", idx, c + "   /   " + str(m.axis.lengths[c]) + unit)
         if selected:
             fig.rect(29, y - step / 2, 1210, step, tint(gain, 0.06), 4, hit=seq)
         fig.text(36, y, fit(c, 155, 15), 15, gain if selected else INK, True, hit=seq)
@@ -521,7 +536,7 @@ def location_plot(s):
     fig.text(
         1234,
         end + 43,
-        "Anchor IDs only" if m.axis.origin == "anchors" else "Supplied coordinates",
+        "Sampled marker order" if marker_order else ("Anchor IDs only" if m.axis.origin == "anchors" else "Supplied coordinates"),
         14,
         INK,
         True,
@@ -542,6 +557,8 @@ def location_plot(s):
         MUTED,
     )
     note = "Full rank spans from lens." if m.axis.declared else "Rank spans inferred from available records."
+    if marker_order:
+        note = "Ranks from sampled marker IDs, not bp."
     note += " Counts ignore block and Ks filters. "
     note += (
         "Bar heights are not comparable across directions."

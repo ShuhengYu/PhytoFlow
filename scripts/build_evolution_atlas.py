@@ -13,6 +13,8 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
+from phytoflow.evolution.reference import ATLAS_TAXA as TAXA, atlas_position as position
+
 # None of the downloaded archives or sequence files are desktop assets.
 FILES = {
     "proteomes_longest_isoform.zip": (24296595, "7a94fbe12f4786d4ced95529f51a9804ea8040a8b4cde8d4c2bd944205bf9c20"),
@@ -20,18 +22,6 @@ FILES = {
     "orthofinder_results.zip": (24296595, "b0788d01f8ed2c302af8cac16ec3175aa964e7950330a8b6da4a855462d61629"),
     "node_divergence_times.txt": (24765900, "a3fa7bcc7a82afd6c62c26ff3211629849f0c0e2fdd82eae95e3662c0059295f"),
     "annotations_denovo.zip": (22137464, "7f8bf6fb44b18022a624ed6fe8e7245eb97ba205961f221f0170d3df00305d17"),
-}
-# Protein identifier -> sequence group and ordinal number. Check against separate
-# deposited annotations before projecting any marker. No bp positions are imputed.
-TAXA = {
-    "BrapaFPsc": ("Brassica rapa", r"Brara\.([A-J])(\d+)", "A{:02d}", 10),
-    "Boleracea": ("Brassica oleracea", r"Bo([1-9])g(\d+)", "C{}", 9),
-    "TarvensevarMN106": ("Thlaspi arvense", r"TaMN106\.([1-7])G(\d+)", "Chr{:02d}", 7),
-    "Athaliana": ("Arabidopsis thaliana", r"AT([1-5])G(\d+)", "Chr{}", 5),
-    "Alyrata": ("Arabidopsis lyrata", r"AL([1-8])G(\d+)", "scaffold_{}", 8),
-    "Ahalleri": ("Arabidopsis halleri", r"Ah([1-8])G(\d+)", "chr{}", 8),
-    "Cneglecta": ("Camelina neglecta", r"Cne0([1-6])g(\d+)", "Chr{}", 6),
-    "Aarabicum": ("Aethionema arabicum", r"Aa31LG(\d+)G(\d+)", "LG-{}", 11),
 }
 REF = "Athaliana"
 N = 1500
@@ -123,17 +113,6 @@ def hogs(home, out):
         write(out / file, counts)
         print(file, len(counts) - 1, "of", len(eligible), "complete families")
     return members
-
-
-def position(taxon, gene):
-    _, pattern, sequence, limit = TAXA[taxon]
-    match = re.match(pattern + r"(?:\.|$)", gene)
-    if match:
-        seq = match[1]
-        idx = int(seq) if seq.isdigit() else ord(seq) - ord("A") + 1
-        if 1 <= idx <= limit:
-            return sequence.format(idx), int(match[2])
-    return None
 
 
 def check_order(home):

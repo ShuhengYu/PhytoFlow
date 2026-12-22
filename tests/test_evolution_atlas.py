@@ -46,6 +46,34 @@ def test_offline_scope_and_all_views(atlas):
     assert "10.5281/zenodo.24765900" in report.review.methods(atlas)
 
 
+def test_atlas_member_map_includes_multicopy_families(atlas):
+    d = atlas.study
+    view = atlas.view.model_copy(deep=True, update={"chart": "locations"})
+    result = d.analyse(view)
+    detail = result.summary()["locations"]
+    taxa = detail["taxa"]
+    assert len(taxa) == 8 and all(t["origin"] == "marker_order" for t in taxa)
+    assert [sum(t[k] for t in taxa) for k in ("placed", "expected", "unplaced")] == [19224, 19687, 463]
+    assert detail["total"] == 1780 and detail["rows"]
+    assert all(row["change"] for row in detail["rows"])
+    assert any(not row["anchored"] for row in detail["rows"])
+    assert "marker order" in report.draw(result).svg()
+    view.chart = "chromosomes"
+    figure = report.draw(d.analyse(view))
+    runs = [value for key, value, _ in figure.targets if key == "marker-run"]
+    assert sum(bool(r[-1]) for r in runs) == 841
+    assert sum(not r[-1] for r in runs) == 10
+    species, seq, start, end, group = next(r for r in runs if r[-1])
+    assert (species, seq, start, end, group) == ("BrapaFPsc", "A01", 4, 4, "At4")
+    view.chart = "locations"
+    view.locations = view.locations.model_copy(update={
+        "species": species, "chromosome": seq, "start": start, "direction": "all",
+    })
+    selected = d.analyse(view).summary()["locations"]
+    assert all(r["chromosome"] == seq for r in selected["rows"])
+    assert any(r["rank"] == start for r in selected["rows"])
+
+
 def test_example_contains_only_reviewed_inputs(atlas):
     with zipfile.ZipFile(io.BytesIO(reference.atlas_bytes())) as z:
         m = json.loads(z.read("project.json"))
@@ -69,6 +97,36 @@ def test_damaged_example_is_not_substituted(monkeypatch, tmp_path):
     (tmp_path / "brassicaceae.pfatlas").write_bytes(b"broken")
     with pytest.raises(ValueError, match="integrity"):
         reference.atlas_bytes()
+
+
+@pytest.mark.parametrize("chart", ["circle", "dots"])
+def test_sequence_labels_cycle_matching_blocks_and_wrap(atlas, chart):
+    view = atlas.view.model_copy(deep=True, update={"chart": chart})
+    result = atlas.study.analyse(view)
+    expected = [b.id for b in sorted(result.current.blocks.values(), key=lambda b: -b.n) if b.c1 == "Chr1"]
+    assert expected[:2] == ["4", "20"]
+    for current, wanted in [("", expected[0]), (expected[0], expected[1]), (expected[-1], expected[0])]:
+        view.block = current
+        fig = report.draw(atlas.study.analyse(view))
+        node = next(t for t in fromstring(fig.svg(True)).iter() if t.text == "Chr1" and "data-target" in t.attrib)
+        assert fig.targets[int(node.attrib["data-target"])][:2] == ["block", wanted]
+
+
+def test_two_projects_keep_current_view_within_cache_limits(atlas):
+    from phytoflow.api.evolution import Workspace
+
+    cache = Workspace()
+    other = report.restore(reference.atlas_bytes())
+    first = cache.present(atlas, with_inputs=True)
+    stale = cache.present(other, with_inputs=True)
+    for chart in ("atlas", "families", "dots", "chromosomes", "copies", "locations", "refit"):
+        active = other.study.analyse(other.view.model_copy(deep=True, update={"chart": chart}))
+        last = cache.present(active)
+        assert len(cache.results) <= 5
+        assert sum(x.study.weight for x in cache.results.values()) <= 1_200_000
+    assert stale["id"] not in cache.results
+    assert cache.result(first["id"]) is atlas
+    assert cache.result(last["id"]) is active
 
 
 def test_marker_coordinates_never_create_physical_lengths():

@@ -44,9 +44,13 @@ def suffix(label, width, size):
 def prepare(s, chart):
     smp = s.current
     pair = smp.pair
-    fig = Scene(1190, 782, TITLES[chart], s.study.demo)
+    title, source = TITLES[chart], pair.source
+    if s.study.atlas:
+        title = "Single-copy marker pairs" if chart == "dots" else "Runs of ordered markers"
+        source = "sampled HOGs"
+    fig = Scene(1190, 782, title, s.study.demo)
     fig.heading(
-        f"{short(pair.name, 44)}    /    {len(smp.blocks):,} blocks    /    {smp.anchors:,} anchors    /    {pair.source}"
+        f"{short(pair.name, 44)}    /    {len(smp.blocks):,} blocks    /    {smp.anchors:,} anchors    /    {source}"
     )
     palette = PALETTES[s.view.palette]
     return smp, pair, fig, palette
@@ -66,9 +70,11 @@ def info(s, fig, smp, palette, note):
     fig.line(825, 115, 825, 724)
     fig.text(x, 144, "COMPARISON", 13, MUTED, True)
     fig.text(x, 182, fit(pair.left + "  ×  " + pair.right, 297, 21), 21, INK, True)
-    fig.text(x, 219, f"{len(pair.lens[0])} × {len(pair.lens[1])} chromosomes", 16, MUTED)
+    unit = "sequence groups" if s.study.atlas else "chromosomes"
+    fig.text(x, 219, f"{len(pair.lens[0])} × {len(pair.lens[1])} {unit}", 16, MUTED)
     extent = "Observed span only" if "inferred_extent" in pair.warnings else "Lengths from lens"
-    fig.text(x, 247, extent + "   /   gene order", 14, MUTED)
+    scale = "Ranks within sampled markers" if s.study.atlas else extent + "   /   gene order"
+    fig.text(x, 247, scale, 14, MUTED)
     for k, (color, name) in enumerate(
         [(palette[0], "Forward"), (palette[2], "Reverse"), ("#BD325F", "Selected block")]
     ):
@@ -101,8 +107,31 @@ def info(s, fig, smp, palette, note):
     fig.text(38, 755, note, 14, MUTED)
 
 
+def axis_targets(fig, smp, selected, *, shared=False):
+    """Walk filtered blocks on a sequence, longest first, with a separate index per side."""
+    groups = {}
+    for block in sorted(smp.blocks.values(), key=lambda b: -b.n):
+        groups.setdefault((0, block.c1), []).append(block)
+        if not shared or block.c1 != block.c2:
+            groups.setdefault((0 if shared else 1, block.c2), []).append(block)
+
+    def link(side, name):
+        label = (smp.pair.left, smp.pair.right)[side] + " · " + name
+        rows = groups.get((side, name))
+        if not rows:
+            return fig.target("axis", name, label + " · no matching blocks")
+        current = next((i for i, row in enumerate(rows) if row.id == selected), -1)
+        rank = (current + 1) % len(rows)
+        row = rows[rank]
+        tip = f"{label} · #{row.id} · {rank+1}/{len(rows)} · n={row.n}"
+        return fig.target("block", row.id, tip)
+
+    return link
+
+
 def dotplot(s):
     smp, pair, fig, palette = prepare(s, "dots")
+    link = axis_targets(fig, smp, s.view.block)
     x0, y0, w, height = 115, 148, 630, 530
     xaxis, yaxis = Axis(pair.lens[1], x0, w), Axis(pair.lens[0], y0, height)
     horizontal = axis_labels(xaxis.items, pair.right)
@@ -112,7 +141,7 @@ def dotplot(s):
         fig.line(a, y0, a, y0 + height)
         if (a + b) / 2 - last >= 31:
             last = (a + b) / 2
-            tag = fig.target("axis", c, pair.right + " · " + c)
+            tag = link(1, c)
             label = horizontal[c]
             rotate = fit(label, max(30, b - a - 2), 14) != label
             fig.text(
@@ -131,7 +160,7 @@ def dotplot(s):
         fig.line(x0, a, x0 + w, a)
         if (a + b) / 2 - last >= 17:
             last = (a + b) / 2
-            tag = fig.target("axis", c, pair.left + " · " + c)
+            tag = link(0, c)
             fig.text(x0 - 9, last, suffix(vertical[c], 69, 14), 14, MUTED, False, "end", hit=tag)
     fig.line(x0 + w, y0, x0 + w, y0 + height)
     fig.line(x0, y0 + height, x0 + w, y0 + height)
@@ -182,6 +211,7 @@ def dotplot(s):
 
 def circle(s):
     smp, pair, fig, palette = prepare(s, "circle")
+    link = axis_targets(fig, smp, s.view.block, shared=pair.self_pair)
     cx, cy, radius = 420, 421, 261
     number = len(pair.lens[0]) + (0 if pair.self_pair else len(pair.lens[1]))
     gap = min(0.033, 1.05 / number)
@@ -204,7 +234,7 @@ def circle(s):
             color = palette[(1 if side == 0 else 3) if not pair.self_pair else i % len(palette)]
             count = max(3, round((b - a) * 62))
             arc = [pt(a + (b - a) * k / count, radius) for k in range(count + 1)]
-            tag = fig.target("axis", name, f"{[pair.left, pair.right][side]} · {name}")
+            tag = link(side, name)
             fig.path(arc, color, 17, hit=tag)
             for j in range(1, int((b - a) / 0.06)):
                 ang = a + j * 0.06

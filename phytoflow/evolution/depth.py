@@ -124,12 +124,14 @@ class Depth:
 def depth_plot(s):
     d = s.depth
     h = max(510, 333 + len(d.rows) * 86)
-    fig = Scene(1280, h, "Syntenic coverage by reference", s.study.demo)
+    title = "Marker coverage by reference" if s.study.atlas else "Syntenic coverage by reference"
+    fig = Scene(1280, h, title, s.study.demo)
     pal = PALETTES[s.view.palette]
     shades = ["#E6ECEF", tint(pal[0], 0.48), pal[0], pal[1], pal[3]]
     role = "Outgroup reference" if d.reference in s.out else "Reference"
     base = "observed span only" if d.estimated else "shared lens" if d.shared else "lens"
-    fig.heading(f"{role}   /   {fit(s.study.display(d.reference), 300)}   /   {d.total:,} gene ranks ({base})")
+    ranks = "sampled marker ranks" if s.study.atlas else f"gene ranks ({base})"
+    fig.heading(f"{role}   /   {fit(s.study.display(d.reference), 300)}   /   {d.total:,} {ranks}")
     start, end = 231, 965
     gap = min(5, 100 / len(d.lens))
     scale = (end - start - gap * (len(d.lens) - 1)) / d.total
@@ -168,7 +170,8 @@ def depth_plot(s):
         for j, count in enumerate(("covered", "multi", "triple")):
             fig.text(1020 + j * 90, y, f"{row[count] / d.total:.1%}", 17, INK, True, "middle", hit=tag)
         fig.line(35, y + 43, 1245, y + 43)
-    fig.text(36, h - 104, "DISTINCT PARTNER CHROMOSOMES", 14, MUTED, True)
+    level_label = "DISTINCT PARTNER SEQUENCES" if s.study.atlas else "DISTINCT PARTNER CHROMOSOMES"
+    fig.text(36, h - 104, level_label, 14, MUTED, True)
     for j, shade in enumerate(shades):
         x = 355 + 100 * j
         fig.rect(x, h - 114, 27, 19, shade, 3)
@@ -176,7 +179,9 @@ def depth_plot(s):
     fig.text(
         36,
         h - 62,
-        "Coverage of block spans, not ploidy. Shared target chromosomes count once. All passing blocks, without Ks selection.",
+        "Coverage of marker runs. Overlapping runs on the same target sequence count once. Ploidy is not estimated."
+        if s.study.atlas
+        else "Coverage of block spans, not ploidy. Shared target chromosomes count once. All passing blocks, without Ks selection.",
         15,
         MUTED,
     )
@@ -185,6 +190,8 @@ def depth_plot(s):
         h - 33,
         "Tiny bands hidden in the overview. Exact counts in the TSV."
         if simplified
+        else "Percentages include uncovered ranks in the sampled reference markers."
+        if s.study.atlas
         else "Percentages include uncovered reference ranks. Chromosome order follows the reference file.",
         14,
         MUTED,

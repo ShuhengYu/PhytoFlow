@@ -99,6 +99,12 @@ body:has(#view-evolution.ex-expanded.active),body:has(#ex-dialog[open]) { overfl
 #ex-picture .ex-branch-hit { stroke-linecap:round; outline:none; stroke:#07817c; }
 #ex-picture .ex-branch-hit:is(:hover,:focus-visible,.is-active) { opacity:.22; }
 #ex-picture .ex-branch-hit:focus-visible { opacity:.4; }
+#ex-picture .ex-marker:is(.ex-band-picked,:focus-visible) {
+  stroke:#0c3840; stroke-width:2px; vector-effect:non-scaling-stroke;
+  outline:1px solid #fff; outline-offset:1px;
+}
+#ex-pin { min-width:0; overflow-wrap:anywhere; }
+#ex-pin .ex-line { flex-wrap:wrap; }
 @container (max-width:850px){
   .ex-menu { grid-template-columns:87px minmax(0,1fr); }
   .ex-menu>span { font-size:11.5px; margin-right:10px; }

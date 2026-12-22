@@ -192,6 +192,8 @@ def verify(args):
                 report = read_json(dest / f"{key}.json")
                 if key == "atlas":
                     require(report["views"] >= 15 and report["restored"] == "dots", "Atlas failed replay")
+                    require(report["markers"] == dict(placed=19224, expected=19687, rows=1780, linked=True),
+                            "Atlas member map or marker-to-interval link failed")
                 if key == "desks":
                     require(report["pan"]["selected"] == 4 and report["family"]["matched"] == 1, "Handoff failed")
                     receipt["inventory"] = preflight(port)

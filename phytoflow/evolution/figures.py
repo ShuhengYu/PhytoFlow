@@ -94,7 +94,12 @@ def painted(fig, s, name, x, y, w, h, palette, stacked=False):
         top = y if stacked else y + 0.5 * (1 - limit / high) * h
         length = limit / high * h
         detail = f"{name} · {chrom} · {limit:,} {s.study.units[name]}"
-        tag = fig.target("chromosome", name, detail)
+        if s.study.atlas and stacked:
+            detail = f"{name} · {chrom} · {limit:,} sampled markers"
+        if s.study.atlas and stacked:
+            tag = fig.target("marker-run", [name, chrom, 1, limit, ""], detail)
+        else:
+            tag = fig.target("chromosome", name, detail)
         fig.rect(cx - width / 2, top, width, length, "#E6EDEF", min(width / 4, 4), tag)
         if not stacked and s.study.atlas:
             for a, b, group, n in marker_summary(rows, limit, max(1, math.ceil(high / 12))):
@@ -113,7 +118,10 @@ def painted(fig, s, name, x, y, w, h, palette, stacked=False):
                 tip += f" · class {run.weight}"
             if run.secondary is not None:
                 tip += f" · order {run.secondary}"
-            action = fig.target("chromosome", name, tip)
+            if stacked and s.study.atlas:
+                action = fig.target("marker-run", [name, chrom, run.start, run.end, run.group], tip)
+            else:
+                action = fig.target("chromosome", name, tip)
             band = span / high * h
             fig.rect(
                 cx - width / 2,
@@ -156,7 +164,8 @@ def chromosomes(s):
     name = s.view.focus
     data = s.study.tracks[name]
     high = max(marker_lengths(s, name).values())
-    fig = Scene(1200, 680 + math.ceil(len(s.study.groups) / 8) * 25, TITLES["chromosomes"], s.study.demo)
+    title = "Ordered markers by sequence" if s.study.atlas else TITLES["chromosomes"]
+    fig = Scene(1200, 680 + math.ceil(len(s.study.groups) / 8) * 25, title, s.study.demo)
     unit = "Gene order" if s.study.units[name] == "order" else "Position (bp)"
     if s.study.atlas:
         fig.heading(f"{s.study.display(name)}   /   {len(data)} sequence groups   /   Sampled marker ranks   /   At1–5")

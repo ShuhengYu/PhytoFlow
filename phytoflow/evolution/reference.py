@@ -1,6 +1,7 @@
 """Content-based source attribution shared with the independent project viewer."""
 
 import hashlib
+import re
 
 NCBI = "https://www.ncbi.nlm.nih.gov/datasets/genome/"
 TAIR = NCBI + "GCF_000001735.4/"
@@ -34,6 +35,55 @@ ATLAS = {
     "en": "1,500 complete root HOGs sampled by ID digest. Branch counts show directions without significance tests. Tracks use marker ranks colored by the single Arabidopsis thaliana member's chromosome. Ranks can differ from physical order.",
     "methods": "Species tree pruned with corrected node ages. Two CAFE5 5.1.0 fits (1,500 HOGs and a 1,175-HOG subset). MAFFT 7.490 and IQ-TREE 2.0.7 (LG+G4) on 24 single-copy and 8 multi-copy loci. Order runs join at least five pairwise single-copy markers, with rank steps up to five. No bp lengths or Ks are provided. No independent dating was performed.",
 }
+
+
+# Protein identifier -> sequence group and ordinal number. Check against separate
+# deposited annotations before projecting any marker. No bp positions are imputed.
+ATLAS_TAXA = {
+    "BrapaFPsc": ("Brassica rapa", r"Brara\.([A-J])(\d+)", "A{:02d}", 10),
+    "Boleracea": ("Brassica oleracea", r"Bo([1-9])g(\d+)", "C{}", 9),
+    "TarvensevarMN106": ("Thlaspi arvense", r"TaMN106\.([1-7])G(\d+)", "Chr{:02d}", 7),
+    "Athaliana": ("Arabidopsis thaliana", r"AT([1-5])G(\d+)", "Chr{}", 5),
+    "Alyrata": ("Arabidopsis lyrata", r"AL([1-8])G(\d+)", "scaffold_{}", 8),
+    "Ahalleri": ("Arabidopsis halleri", r"Ah([1-8])G(\d+)", "chr{}", 8),
+    "Cneglecta": ("Camelina neglecta", r"Cne0([1-6])g(\d+)", "Chr{}", 6),
+    "Aarabicum": ("Aethionema arabicum", r"Aa31LG(\d+)G(\d+)", "LG-{}", 11),
+}
+
+
+def atlas_position(taxon, gene):
+    _, pattern, sequence, limit = ATLAS_TAXA[taxon]
+    match = re.match(pattern + r"(?:\.|$)", gene)
+    if match:
+        seq = match[1]
+        idx = int(seq) if seq.isdigit() else ord(seq) - ord("A") + 1
+        if 1 <= idx <= limit:
+            return sequence.format(idx), int(match[2])
+    return None
+
+
+def atlas_ranks(observed, taxon):
+    """Repeat the builder's ordering on the credited member IDs, with no imputation."""
+    groups = {}
+    column = observed.index[taxon]
+    for row in observed.cells:
+        for member in row.split("\t")[column].split(","):
+            gene = member.strip()
+            match = atlas_position(taxon, gene)
+            if match:
+                seq, number = match
+                groups.setdefault(seq, []).append((number, gene))
+    if len(groups) != ATLAS_TAXA[taxon][3]:
+        raise ValueError("Missing marker sequence group in the worked project.")
+    result = {}
+    for seq, markers in groups.items():
+        if len({n for n, _ in markers}) != len(markers):
+            raise ValueError("Ambiguous marker order in the worked project.")
+        for rank, (_, gene) in enumerate(sorted(markers), 1):
+            if gene in result:
+                raise ValueError("Duplicate marker in the worked project.")
+            result[gene] = seq, rank
+    return result
 
 
 ATLAS_SHA256 = "371a564822a12dfa73996e9b94a5b76e008d398ff3c7dfd7347fa47d231e065a"
