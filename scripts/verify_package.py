@@ -197,6 +197,8 @@ def verify(args):
                             "Atlas member map or marker-to-interval link failed")
                 if key == "desks":
                     require(report["pan"]["selected"] == 4 and report["family"]["matched"] == 1, "Handoff failed")
+                    require(report["referenceRetry"] and report["expression"] == [1, 1],
+                            "Failed to recover from a mismatched reference or lost a terminal blank cell")
                     receipt["inventory"] = preflight(port)
                 if key == "gallery":
                     require(len(report) == len({r["chart"] for r in report}) == 60

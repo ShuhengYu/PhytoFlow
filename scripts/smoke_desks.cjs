@@ -101,7 +101,7 @@ async function checkDesks(p,port,folder){
     assert.match(await el(".rs-flow").textContent(),/存在／缺失/);
     report.guards=["cancel","no substitution","binary blocked"];
     await find("多物种","family");
-    await field("primary").fill("species\tgene_id\tlength_aa\nA\t0001\t200\nB\t0002\t300\nB\tmissing_id\t71");
+    await field("primary").fill("species\tgene_id\tlength_aa\nA\t0001\t200\nB\t0002\t300\nB\tmissing_id\t71\nC\tunmatched\t150");
     await run();
     await field("family-ref").selectOption("B");
     await click("#rs-go-rna");
@@ -111,6 +111,17 @@ async function checkDesks(p,port,folder){
     await run();
     assert.equal(await field("ref").inputValue(),"B");
     await field("contrast").selectOption("T");
+    await field("ref").selectOption("C");
+    const failure=p.waitForResponse(r=>r.url().endsWith("/research-transfer/evidence"));
+    await click("#rs-evidence");
+    assert.equal((await failure).status(),422);
+    const message=el(".rs-flow [role=status]");
+    await p.waitForSelector(".rs-flow [role=status]:not(:empty),#rs-status.rs-error");
+    assert.match((await message.textContent())+(await field("status").textContent()),/Zero exact gene ID matches|完全不匹配/);
+    assert.equal(await p.locator("#view-evidence.active").count(),0);
+    await field("ref").selectOption("B");
+    assert.equal(await message.textContent(),"");
+    assert.equal(await field("status").textContent(),"");
     await field("evidence").scrollIntoViewIfNeeded();
     await snap("rna");
     const response=p.waitForResponse(r=>r.url().endsWith("/research-transfer/evidence"));
@@ -125,8 +136,30 @@ async function checkDesks(p,port,folder){
     await click("#pf-back");
     assert.equal(await field("ref").inputValue(),"B");
     assert.equal(await field("contrast").inputValue(),"T");
+    assert.equal(await message.textContent(),"");
+    assert.equal(await field("status").textContent(),"");
+    report.referenceRetry=true;
     await click("#pf-back");
     assert.equal(await field("family-ref").inputValue(),"B");
+    await find("泛基因家族","panfamily");
+    const panel="#rs-comparative ";
+    await click(panel+'button[data-choice="upload"]');
+    const raw="accession\tlocus_id\tgene_id\tsubgenome\ttissue\tcondition\tunit\texpression\n"+
+      "A\tl\tg\tA\tleaf\tT\tTPM\t0\nB\tl\th\tA\tleaf\tT\tTPM\t\r\n";
+    await el(panel+'[data-tsv=expression]').setInputFiles({
+      name:"probe.tsv",mimeType:"text/tab-separated-values",buffer:Buffer.from(raw)
+    });
+    await p.waitForSelector(panel+"[data-loaded=expression]:not(:empty)");
+    const analysis=p.waitForResponse(r=>r.url().endsWith("/api/comparative/loci"));
+    await click(panel+"[data-cv=analyze]");
+    const res=await analysis;
+    assert.equal(res.status(),200);
+    const {summary,tables,sources}=await res.json();
+    assert.equal(sources.expression,require("node:crypto").createHash("sha256").update(raw).digest("hex"));
+    assert.deepEqual(tables.expression.map(r=>r.expression),[0,null]);
+    report.expression=[summary.expression.measured_zero,summary.expression.missing];
+    assert.deepEqual(report.expression,[1,1]);
+    await p.waitForSelector(panel+"[data-cv=export]:visible");
     await click("[data-lang=en]");
     assert.match(await el("#pf-route").textContent(),/Gene & pan-gene families/);
     await nav("home");

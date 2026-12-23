@@ -24,6 +24,28 @@ def analyze(**tables):
     return d.analyze(d.Analysis(inputs=tables))
 
 
+@pytest.mark.parametrize("end", ["", "\n", "\r\n"])
+def test_last_blank_expression_is_missing_and_survives_export(end):
+    # A terminal tab is a field separator, including at the very end of a TSV.
+    raw = RNA + "\nA\tl\tg\tA\ts1\tleaf\tt\tTPM\t0\nB\tl\th\tA\ts2\tleaf\tt\tTPM\t" + end
+    res = analyze(expression=raw)
+    assert [r["expression"] for r in res["tables"]["expression"]] == [0, None]
+    assert res["summary"]["expression"]["measured_zero"] == res["summary"]["expression"]["missing"] == 1
+    with zipfile.ZipFile(io.BytesIO(export_loci(res).body)) as z:
+        assert z.read("inputs/expression.tsv") == raw.encode()
+        assert json.loads(z.read("analysis.json"))["sha256"]["inputs/expression.tsv"] == hashlib.sha256(raw.encode()).hexdigest()
+    with pytest.raises(ValueError, match="TSV row"):
+        analyze(expression=raw.rstrip())
+
+
+def test_preserve_unresolved_final_depth_without_filling_in_a_baseline():
+    raw = DNA + "\nA\tl\tg\tA\tsource\t0\t0\nB\tl\th\tA\tsource\t\t\n"
+    a, b = analyze(depth=raw)["tables"]["depth"]
+    assert a["copy_number"] == a["depth_ratio"] == 0
+    assert b["copy_number"] is b["depth_ratio"] is None
+    assert b["evidence"] == "unverified" and b["call_basis"] == "unresolved"
+
+
 def test_group_membership_is_not_direct_identification():
     raw = "gene_id\tprotein_D\tprotein_G\na\tx\tx\nb\ty\tNA\nc\tNA\tz\nd\tNA\tNA\ne\tr\ts"
     res = analyze(members=raw)

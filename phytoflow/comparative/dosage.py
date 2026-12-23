@@ -8,8 +8,9 @@ import io
 import json
 import math
 import re
+from typing import Annotated
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 from phytoflow.evolution.models import Model
 from .contracts import LOCUS_FORMATS
 from .pack import asset
@@ -29,7 +30,8 @@ EXAMPLES = {
 
 
 class Analysis(Model):
-    inputs: dict[str,str] = Field(default_factory=dict, max_length=5)
+    # A final tab represents an observed row with an empty last field. Strip only parsed cells.
+    inputs: dict[str, Annotated[str, StringConstraints(strip_whitespace=False)]] = Field(default_factory=dict, max_length=5)
     example: str = Field(default="", max_length=16)
     alpha: float = Field(default=.05, gt=0, le=1)
     lfc: float = Field(default=1, ge=0, le=100)

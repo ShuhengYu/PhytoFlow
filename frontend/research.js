@@ -689,9 +689,11 @@ window.Research = (() => {
     if(k==="rna"){
       const ref=$("rs-ref"),contrast=$("rs-contrast");
       if(refs.some(r=>r[0]===f.reference))ref.value=f.reference;
-      ref.onchange=()=>{if(f&&refs.length)f.reference=ref.value;};
+      const clearMessage=()=>{el.querySelector("[role=status]").textContent="";};
+      ref.disabled=contrast.disabled=!!d.busy;
+      ref.onchange=()=>{clearMessage();if(f&&refs.length)f.reference=ref.value;};
       if(p.groups.includes(d.mode.contrast))contrast.value=d.mode.contrast;
-      contrast.onchange=()=>{d.mode.contrast=contrast.value;};
+      contrast.onchange=()=>{clearMessage();d.mode.contrast=contrast.value;};
     }
     bind("go-rna",()=>go("rna"));
     bind("wgcna",()=>{
@@ -702,14 +704,23 @@ window.Research = (() => {
       const payload={rna:{...d.data,synthetic:d.demo},condition,species:reference};
       if(reference)payload.family={...f.data,synthetic:f.demo};
       const cfg={condition,reference,control:d.data.control,alpha:d.data.alpha,effect:d.data.effect,demo:d.demo};
-      d.busy=true;d.progress=L("按全部比较重算 BH 并核对基因…","Recomputing all comparisons and checking IDs…");repaint(d);
+      // A family draft or reference can change in another workspace while the request runs.
+      const revision=f?.rev;
+      const currentSelection=()=>visible(d)&&(!reference||
+        (drafts.get("family")===f&&f.rev===revision&&f.reference===reference));
+      let failure="";
+      d.busy=true;d.error="";d.progress=L("按全部比较重算 BH 并核对基因…","Recomputing all comparisons and checking IDs…");repaint(d);
       try{
         const data=await api("/api/research-transfer/evidence",{method:"POST",body:JSON.stringify(payload)});
-        if(!visible(d))return;
+        if(!currentSelection())return;
         if(data.family&&data.total!==data.matched&&!confirm(L("只匹配到 ","Matched ")+data.matched+" / "+data.total+L(" 个成员，仍按精确 ID 继续？"," members. Continue with exact IDs?")))return;
         await window.Evidence.openResearch(data,cfg);
-      }catch(e){d.error=e.message;}
-      finally{d.busy=false;d.progress="";repaint(d);}
+      }catch(e){failure=e.message;}
+      finally{
+        d.busy=false;d.progress="";repaint(d);
+        // Repaint replaces the action row. Keep this diagnostic next to the relevant controls.
+        if(failure&&currentSelection())$("rs-output").querySelector(".rs-flow [role=status]").textContent=failure;
+      }
     });
     if(k==="network"){
       const count=$("rs-top-edges");
