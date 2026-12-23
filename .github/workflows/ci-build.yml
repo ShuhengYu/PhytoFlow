@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
         if: (inputs.macos_arm64_recheck != '' || inputs.ubuntu_2204_recheck != '') && inputs.transport_certificate != ''
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - id: plan
         shell: bash
@@ -65,11 +65,13 @@ jobs:
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
             [[ "$INTEL_ONLY" != true && "$revision" =~ ^[0-9a-f]{40}$ ]]
             # A transfer on a recheck may only build the same software as this
-            # workflow. The parent and the dispatch commit must differ in CI alone.
+            # workflow. Both workflow commits must differ in CI alone.
             if [[ "$ENCRYPTED" == true ]]; then
               [[ "$GITHUB_REF" == refs/heads/codex/v092-ubuntu22 ]]
               [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-              [[ "$(git rev-parse HEAD^)" == "$revision" ]]
+              [[ "$(git rev-parse HEAD^)" == 2861e1cb988095c188682505c96b8b5f41266733 ]]
+              [[ "$(git rev-parse HEAD^^)" == "$revision" ]]
+              [[ "$(git diff --name-only "$revision" HEAD^)" == .github/workflows/ci-build.yml ]]
               [[ "$(git diff --name-only "$revision" HEAD)" == .github/workflows/ci-build.yml ]]
             fi
             if [[ -n "$UBUNTU_RECHECK" ]]; then
@@ -224,7 +226,28 @@ jobs:
       - name: Exercise optional WGCNA on Linux after freezing the app
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y --no-install-recommends r-cran-wgcna
+          if [[ "$(getconf GNU_LIBC_VERSION)" == 'glibc 2.35' ]]; then
+            # Use one Ubuntu release for R and all compiled dependencies. This is
+            # after packaging, on the disposable hosted test machine only.
+            test "$GITHUB_ACTIONS" = true
+            test "$RUNNER_OS" = Linux
+            test "$GITHUB_REF" = refs/heads/codex/v092-ubuntu22
+            sudo apt-get install -y --no-remove --allow-downgrades --no-install-recommends \
+              r-base-core/jammy r-base/jammy r-recommended/jammy \
+              r-cran-boot/jammy r-cran-class/jammy r-cran-cluster/jammy \
+              r-cran-codetools/jammy r-cran-foreign/jammy r-cran-kernsmooth/jammy \
+              r-cran-lattice/jammy r-cran-mass/jammy r-cran-matrix/jammy \
+              r-cran-mgcv/jammy r-cran-nlme/jammy r-cran-nnet/jammy \
+              r-cran-rpart/jammy r-cran-spatial/jammy r-cran-survival/jammy \
+              r-cran-bit/jammy r-cran-wgcna/jammy
+            export R_LIBS_SITE=/usr/lib/R/site-library
+            export R_LIBS_USER="$RUNNER_TEMP/empty-r-libraries"
+            echo "R_LIBS_SITE=$R_LIBS_SITE" >> "$GITHUB_ENV"
+            echo "R_LIBS_USER=$R_LIBS_USER" >> "$GITHUB_ENV"
+            Rscript --vanilla -e 'stopifnot(getRversion() == "4.1.2"); library(bit); library(WGCNA); print(sessionInfo())'
+          else
+            sudo apt-get install -y --no-install-recommends r-cran-wgcna
+          fi
           PHYTOFLOW_TEST_WGCNA=native python -m pytest -q tests/test_coexpression.py -k test_r_engine
           echo "PHYTOFLOW_FROZEN_R=native" >> "$GITHUB_ENV"
       - name: Verify workflows, recovery, 60 charts, analyses and figure books in the extracted app
