@@ -1,0 +1,77 @@
+{
+  "contourpy": {
+    "version": "1.3.3",
+    "wheels": {
+      "contourpy-1.3.3-cp311-cp311-macosx_10_9_x86_64.whl": "709a48ef9a690e1343202916450bc48b9e51c049b089c7f79a267b46cffcdaa1",
+      "contourpy-1.3.3-cp311-cp311-macosx_11_0_arm64.whl": "23416f38bfd74d5d28ab8429cc4d63fa67d5068bd711a85edb1c3fb0c3e2f381"
+    }
+  },
+  "fonttools": {
+    "version": "4.69.1",
+    "wheels": {
+      "fonttools-4.69.1-cp311-cp311-macosx_10_9_universal2.whl": "1b7a214d39cd38e9904c4302ef3f3987c72c1a36577d91c04efa718cb61252b2"
+    }
+  },
+  "kiwisolver": {
+    "version": "1.5.1",
+    "wheels": {
+      "kiwisolver-1.5.1-cp311-cp311-macosx_10_9_universal2.whl": "b3d78f7bb2b9d9a30345be1474b9aaa8685430b54afb51ba3639b5c6c11e9ed6"
+    }
+  },
+  "markupsafe": {
+    "version": "3.0.4",
+    "wheels": {
+      "markupsafe-3.0.4-cp311-cp311-macosx_10_9_x86_64.whl": "9e25feb9e330b63edb0278a0acdf85e50d0cb0fbf49c3084abbe4e24ae195346",
+      "markupsafe-3.0.4-cp311-cp311-macosx_11_0_arm64.whl": "7d3391b2188d18737cb2fa147028b1096236eaa7e156446c650a489fa2cadc91"
+    }
+  },
+  "matplotlib": {
+    "version": "3.11.2",
+    "wheels": {
+      "matplotlib-3.11.2-cp311-cp311-macosx_10_12_x86_64.whl": "5e1e923a3fc3326b99ec0a6ff1ab1338ac6c6cc62ad9d8a9c944197c7f8c6221",
+      "matplotlib-3.11.2-cp311-cp311-macosx_11_0_arm64.whl": "c27e577ece613ea12a0790e00b4eb80d901c59a3e16cad474f31d8b1529690b9"
+    }
+  },
+  "numpy": {
+    "version": "2.4.6",
+    "wheels": {
+      "numpy-2.4.6-cp311-cp311-macosx_14_0_x86_64.whl": "8155154c7c691289fe18f510b5d4657c68c67989f293f0535a91360392ff6538",
+      "numpy-2.4.6-cp311-cp311-macosx_14_0_arm64.whl": "4cfe66903cc32a9921a6733d96b19bb6abf310397581bbad89c228f5abaf0ee8"
+    }
+  },
+  "pandas": {
+    "version": "3.1.2",
+    "wheels": {
+      "pandas-3.1.2-cp311-cp311-macosx_10_9_x86_64.whl": "85cbe4d138db8270bc8dfbe25876aa5a5e2651e61f333e18f87ce1b582cc887b",
+      "pandas-3.1.2-cp311-cp311-macosx_11_0_arm64.whl": "2f3e8dfbf4d71b4a149fbe0a3a1b9ce36f37b516da96fb48fe10ed519ab64e9d"
+    }
+  },
+  "pillow": {
+    "version": "13.0.0",
+    "wheels": {
+      "pillow-13.0.0-cp311-cp311-macosx_10_10_x86_64.whl": "6f38f3f885a09cafc93fd667b1173a92f379e43785d635e7983c893f0da319fb",
+      "pillow-13.0.0-cp311-cp311-macosx_11_0_arm64.whl": "37290fbef0c73e2d51d594eb78fded7dc7170d1c3ad0a890269e6fd8c8c4e061"
+    }
+  },
+  "pydantic-core": {
+    "version": "2.50.5",
+    "wheels": {
+      "pydantic_core-2.50.5-cp311-cp311-macosx_10_12_x86_64.whl": "bcc830e4f48499fd30a870f07c30752273ae2ddccce34d65d51c9fc880c380ab",
+      "pydantic_core-2.50.5-cp311-cp311-macosx_11_0_arm64.whl": "40d5da89a632e6c6c938f93fdf54c534882d258a80f51ccfe1650cdedc12e82c"
+    }
+  },
+  "pyyaml": {
+    "version": "6.0.5",
+    "wheels": {
+      "pyyaml-6.0.5-cp311-cp311-macosx_10_15_x86_64.whl": "890ee49b130b8df5afe1a7864b6fa931e5fba236299a8cff995ede44b845e2b3",
+      "pyyaml-6.0.5-cp311-cp311-macosx_11_0_arm64.whl": "20923b6b33608f3d296a1ad81f123046fd7a75bdc0fd2e6f5e91919e501dff54"
+    }
+  },
+  "scipy": {
+    "version": "1.17.1",
+    "wheels": {
+      "scipy-1.17.1-cp311-cp311-macosx_14_0_x86_64.whl": "766e0dc5a616d026a3a1cffa379af959671729083882f50307e18175797b3dfd",
+      "scipy-1.17.1-cp311-cp311-macosx_14_0_arm64.whl": "a3472cfbca0a54177d0faa68f697d8ba4c80bbdc19908c3465556d9f7efce9ee"
+    }
+  }
+}
