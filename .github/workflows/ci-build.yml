@@ -73,7 +73,7 @@ jobs:
   desktop:
     name: Test, build & verify (macOS-universal2)
     needs: plan
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
