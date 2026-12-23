@@ -25,6 +25,7 @@ on:
           - macos-15
           - macos-26
           - xcode-27
+          - macos-latest
 
 permissions:
   contents: read
@@ -65,7 +66,7 @@ jobs:
               [[ "$(git diff --name-only "$ARM_RECHECK" HEAD)" == .github/workflows/ci-build.yml ]]
             fi
             host=${ARM_RUNNER:-macos-15}
-            [[ "$host" == macos-15 || "$host" == macos-26 || "$host" == xcode-27 ]]
+            [[ "$host" == macos-15 || "$host" == macos-26 || "$host" == xcode-27 || "$host" == macos-latest ]]
             printf -v targets '[{"os":"%s","name":"macOS-arm64","arch":"arm64"}]' "$host"
             echo "recheck_sha=$ARM_RECHECK" >> "$GITHUB_OUTPUT"
           elif [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
@@ -98,6 +99,7 @@ jobs:
           EXPECTED_SHA: ${{ needs.plan.outputs.recheck_sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(uname -m)" = arm64
           echo "Verified source revision $EXPECTED_SHA"
       - uses: actions/setup-python@v5
         if: runner.os != 'Linux'
@@ -220,6 +222,7 @@ jobs:
           EXPECTED_SHA: ${{ needs.plan.outputs.recheck_sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(uname -m)" = arm64
           echo "Verified checker revision $EXPECTED_SHA"
       - uses: actions/setup-python@v5
         with:
