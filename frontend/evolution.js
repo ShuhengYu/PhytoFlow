@@ -540,8 +540,9 @@
     if(V().chart==="retention")return L("点统计卡或染色体筛选。点右图的基因查看局部共线，点连线回到原始区块。","Filter by a total or chromosome. Select a gene to inspect its neighborhood or a link to see its original block.");
     if(V().chart==="locus")return L("点锚点换中心，点连线回到原始区块。深色为中心，右侧标明区块方向。","Click an anchor to recenter or a link for its original block. Dark marks show the center. The direction is given for each block.");
     if(V().chart==="atlas"&&V().tree_ks)return L("点小直方图看该物种自比，点染色体查投影或核型。各行峰高独立缩放，横轴一致。","Open a self run or inspect a chromosome. Histograms share a horizontal scale. Heights are normalized within rows.");
-    if(S().tree_paint==="reference")return L("树旁颜色来自现生参考染色体。点色带查看支持区块，点参考染色体单独追踪。","Colors show extant chromosome projections. Select a band to inspect blocks or a reference chromosome to highlight it.");
     if(s.atlas&&V().chart==="chromosomes")return L("点色带锁定序位，点灰底查看整条序列。可用方向键切换标记。","Select a band to inspect its ranks, or the gray track for a whole sequence. Use arrow keys to move between markers.");
+    if(V().chart==="chromosomes")return L("点色带查看输入区间与分组，点染色体编号核对末段终点。用方向键切换。","Select a band for its input interval and group, or a chromosome label for its last annotated end. Move with the arrow keys.");
+    if(S().tree_paint==="reference")return L("树旁颜色来自现生参考染色体。点色带查看支持区块，点参考染色体单独追踪。","Colors show extant chromosome projections. Select a band to inspect blocks or a reference chromosome to highlight it.");
     if(s.atlas&&isTree())return L("选择分支核对增减方向，点色带查看标记序位。颜色来自拟南芥的单拷贝成员。","Select a branch to inspect directional changes or a track for marker ranks colored by Arabidopsis chromosome.");
     if(isTree())return L("点分支查看家族变化，点色带查加倍假说，点核型放大染色体。","Select a branch, an event band or a painted chromosome to inspect it.");
     if(V().chart==="topology")return L("点击任一树的内部分支，可同时高亮两边对应的物种。","Select an internal edge to highlight its taxa across both trees.");
@@ -2504,8 +2505,9 @@
   function selectMarker(node){
     if(E.processing||!node?.classList.contains("ex-marker"))return;
     const key=node.dataset.target;
-    const [type,[species,chrom,start,end,group]]=E.result.targets[key];
-    if(type!=="marker-run"||species!==V().focus||!S().atlas)return;
+    const [type,[species,chrom,start,end,group,unit,category,order]]=E.result.targets[key];
+    const atlas=!!S().atlas;
+    if(type!==(atlas?"marker-run":"track-run")||species!==V().focus||V().chart!=="chromosomes")return;
     clearMarker();
     const first=$("ex-picture").querySelector('.ex-marker[tabindex="0"]');
     if(first)first.setAttribute("tabindex","-1");
@@ -2515,19 +2517,31 @@
     if(E.wide)showSide(true);
     const box=$("ex-inspector"),card=document.createElement("div");
     card.id="ex-pin";
-    const extent=start===end?number(start):number(start)+"–"+number(end);
-    card.innerHTML=panel(subhead(group?L("选中色带","Selected band"):L("选中序列","Selected sequence"),
-        btn("marker-clear",L("取消","Clear"),"","ex-quiet ex-small"))+
-      muted(species+" · "+chrom)+dataRow(L("标记序位","Marker ranks"),extent)+
-      (group?dataRow(L("拟南芥染色体","A. thaliana chromosome"),group):"")+
-      btn("marker-locate",group?L("查看起点所在区间","Inspect start bin"):L("查看该序列成员","View sequence members"),"locations","ex-primary",`data-key="${attr(key)}"`));
+    const clear=btn("marker-clear",L("取消","Clear"),"","ex-quiet ex-small");
+    const extent=start==null||start===end?number(end):number(start)+"–"+number(end);
+    if(atlas){
+      card.innerHTML=panel(subhead(group?L("选中色带","Selected band"):L("选中序列","Selected sequence"),clear)+
+        muted(species+" · "+chrom)+dataRow(L("标记序位","Marker ranks"),extent)+
+        (group?dataRow(L("拟南芥染色体","A. thaliana chromosome"),group):"")+
+        btn("marker-locate",group?L("查看起点所在区间","Inspect start bin"):L("查看该序列成员","View sequence members"),"locations","ex-primary",`data-key="${attr(key)}"`));
+    }else{
+      const axis=unit==="bp"?L("位置 (bp)","Position (bp)"):L("基因序位","Gene order");
+      card.innerHTML=panel(subhead(group?L("选中的核型分段","Selected segment"):L("染色体标注","Chromosome annotation"),clear)+
+        dataRow(L("物种","Species"),species)+dataRow(L("染色体","Chromosome"),chrom)+
+        dataRow(group?axis:L("末段终点","Last annotated end")+" · "+axis,extent)+
+        (group?dataRow(L("分组","Group"),group):muted(L("末段终点取自输入标注，不代表染色体全长。","The last annotation may end before the chromosome does.")))+
+        (category==null?"":dataRow(L("类别","Class"),number(category)))+
+        (order==null?"":dataRow(L("次序","Order"),number(order))));
+    }
     box.prepend(card);
     box.scrollTop=0;
     const rect=card.getBoundingClientRect();
     if(rect.top>window.innerHeight-60||rect.bottom<60)card.scrollIntoView({block:"nearest"});
   }
   function bindMarkers(svg,find){
-    const marks=[...svg.querySelectorAll("[data-target]")].filter(node=>find(node)?.[0]==="marker-run");
+    // The text drawn over a band shares the rectangle's target. Expose one focus stop per band.
+    const kind=S().atlas?"marker-run":"track-run";
+    const marks=[...svg.querySelectorAll("rect[data-target]")].filter(node=>find(node)?.[0]===kind);
     if(!marks.length)return;
     $("ex-picture").setAttribute("role","group");
     const first=Math.max(0,marks.findIndex(node=>find(node)[1][4]));
@@ -2555,11 +2569,12 @@
       marks[j].focus();
       selectMarker(marks[j]);
     };
+    return new Map(marks.map(node=>[node.dataset.target,node]));
   }
   function bindChart(){
     const svg=$("ex-picture").firstElementChild, tip=$("ex-tip");
     const find=el=>E.result.targets[el.closest("[data-target]")?.dataset.target];
-    if(S().atlas&&V().chart==="chromosomes")bindMarkers(svg,find);
+    const bands=V().chart==="chromosomes"?bindMarkers(svg,find):null;
     if(isTree()||V().chart==="topology"){
       $("ex-picture").setAttribute("role","group");
       for(const node of svg.querySelectorAll('line[data-target][opacity="0.001"]')){
@@ -2668,7 +2683,9 @@
       const item=find(ev.target);
       if(skipped||!item||item[0]==="group"||item[0]==="axis")return;
       tip.hidden=true;
-      if(item[0]==="marker-run")return selectMarker(ev.target.closest("[data-target]"));
+      if(item[0]==="marker-run"||item[0]==="track-run"){
+        return selectMarker(bands?.get(ev.target.closest("[data-target]").dataset.target));
+      }
       busy(()=>act(item[0]==="event"?"evidence":item[0],item[1]));
     };
   }

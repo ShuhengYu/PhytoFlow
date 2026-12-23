@@ -144,11 +144,41 @@ async function checkAtlas(page,port,folder){
   await loc('[data-view="evolution"]').click();
   await idle();
   assert.equal((await summary()).view.chart,"dots");
+  // An independent input with just one track cannot be explored by switching taxa.
+  // Check label/rectangle correspondence, zero-valued fields and an unspecified class.
+  await action("new");
+  await action("add-track");
+  await page.selectOption('.ex-track [data-field="unit"]',"bp");
+  await loc('.ex-track [data-slot="file"] input').setInputFiles({
+    name:"segments.tsv",mimeType:"text/plain",
+    buffer:Buffer.from("A\tc1\t0\t40\tT\t0\t7\nA\tc1\t52\t90\tU\n")
+  });
+  await action("analyse");
+  assert.equal((await summary()).view.chart,"chromosomes");
+  assert.equal(await page.locator("#ex-picture .ex-marker").count(),3);
+  const band=loc('#ex-picture .ex-marker[tabindex="0"]');
+  await page.locator('#ex-picture text[data-target]').filter({hasText:/^T$/}).first().click();
+  const facts=()=>page.locator("#ex-pin .ex-fact b").allTextContents();
+  assert.deepEqual(await facts(),["A","c1","0–40","T","0","7"]);
+  assert.match(await loc("#ex-pin").innerText(),/bp/);
+  assert.equal(await page.locator('#ex-pin [data-ex="marker-locate"]').count(),0);
+  assert.equal(await band.getAttribute("aria-pressed"),"true");
+  await band.focus();await page.keyboard.press("ArrowDown");
+  assert.deepEqual(await facts(),["A","c1","52–90","U"]);
+  await page.keyboard.press("Home");
+  assert.deepEqual(await facts(),["A","c1","90"]);
+  await action("marker-clear");
+  assert.equal(await page.locator("#ex-pin").count(),0);
+  await page.keyboard.press("End");
+  assert.deepEqual(await facts(),["A","c1","52–90","U"]);
+  await load(zip,true);
+  assert.equal((await summary()).view.chart,"dots");
+  assert.equal(await page.locator("#ex-pin").count(),0);
   assert.equal(requests.filter(u=>u.endsWith("/api/evolution/atlas")).length,1);
   assert(!requests.some(u=>u.endsWith("/api/evolution/reference")||u.endsWith("/api/evolution/demo")));
   assert(!requests.some(u=>/^https?:/.test(u)&&new URL(u).hostname!=="127.0.0.1"));
   assert.deepEqual(errors,[]);
-  const result={ms,interactive,markers,shots,views:s.charts.length,zip:zip.length,restored:reopened.view.chart};
+  const result={ms,interactive,markers,shots,views:s.charts.length,zip:zip.length,restored:reopened.view.chart,trackInput:true};
   if(folder)await fs.writeFile(path.join(folder,"atlas.json"),JSON.stringify(result,null,2));
   console.log("Offline evolution passed",JSON.stringify(result));
 }

@@ -93,11 +93,15 @@ def painted(fig, s, name, x, y, w, h, palette, stacked=False):
         limit = lengths[chrom]
         top = y if stacked else y + 0.5 * (1 - limit / high) * h
         length = limit / high * h
-        detail = f"{name} · {chrom} · {limit:,} {s.study.units[name]}"
+        unit = s.study.units[name]
+        detail = f"{name} · {chrom} · {limit:,} {unit}"
         if s.study.atlas and stacked:
             detail = f"{name} · {chrom} · {limit:,} sampled markers"
-        if s.study.atlas and stacked:
             tag = fig.target("marker-run", [name, chrom, 1, limit, ""], detail)
+        elif stacked:
+            # Track extent is only the last annotated endpoint, not assembly length.
+            detail = f"{name} · {chrom} · last annotated end {limit:,} {unit}"
+            tag = fig.target("track-run", [name, chrom, None, limit, "", unit, None, None], detail)
         else:
             tag = fig.target("chromosome", name, detail)
         fig.rect(cx - width / 2, top, width, length, "#E6EDEF", min(width / 4, 4), tag)
@@ -120,6 +124,9 @@ def painted(fig, s, name, x, y, w, h, palette, stacked=False):
                 tip += f" · order {run.secondary}"
             if stacked and s.study.atlas:
                 action = fig.target("marker-run", [name, chrom, run.start, run.end, run.group], tip)
+            elif stacked:
+                segment = [name, chrom, run.start, run.end, run.group, unit, run.weight, run.secondary]
+                action = fig.target("track-run", segment, tip)
             else:
                 action = fig.target("chromosome", name, tip)
             band = span / high * h

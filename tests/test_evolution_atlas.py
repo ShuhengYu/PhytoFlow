@@ -74,6 +74,36 @@ def test_atlas_member_map_includes_multicopy_families(atlas):
     assert any(r["rank"] == start for r in selected["rows"])
 
 
+@pytest.mark.parametrize("unit", ["order", "bp"])
+def test_imported_track_segments_keep_input_coordinates(unit):
+    from phytoflow.evolution.models import Project, Track
+    from phytoflow.evolution.study import Study
+
+    raw = b"c1\t0\t40\tT\t0\t7\nc1\t52\t90\tU\n"
+    study = Study(Project(tracks=[Track(file="t", species="A", unit=unit)]), {"t": Source("bands.tsv", raw)})
+    analysis = study.analyse()
+    assert analysis.view.chart == "chromosomes"
+    figure = report.draw(analysis)
+    bands = [value for key, value, _ in figure.targets if key == "track-run"]
+    assert bands == [
+        ["A", "c1", None, 90, "", unit, None, None],
+        ["A", "c1", 0, 40, "T", unit, 0, 7],
+        ["A", "c1", 52, 90, "U", unit, None, None],
+    ]
+    assert not any(key == "marker-run" for key, *_ in figure.targets)
+    exported = list(report.tracks(analysis))
+    assert exported[1:] == [["A", unit, "c1", 0, 40, "T", 0, 7], ["A", unit, "c1", 52, 90, "U", None, None]]
+    # The visible letter and its band must refer to the same selection.
+    root = fromstring(figure.svg(True))
+    keys = [
+        node.attrib["data-target"] for node in root.iter()
+        if node.text == "T" and "data-target" in node.attrib
+        and figure.targets[int(node.attrib["data-target"])][0] == "track-run"
+    ]
+    assert len(keys) == 1 and figure.targets[int(keys[0])][1] == bands[1]
+    assert any(node.tag.endswith("rect") and node.attrib.get("data-target") == keys[0] for node in root.iter())
+
+
 def test_example_contains_only_reviewed_inputs(atlas):
     with zipfile.ZipFile(io.BytesIO(reference.atlas_bytes())) as z:
         m = json.loads(z.read("project.json"))
