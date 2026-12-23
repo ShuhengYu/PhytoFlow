@@ -1,31 +1,20 @@
-name: PhytoFlow CI & Cross-Platform Desktop Build
+name: Universal macOS package verification
 
 on:
   workflow_dispatch:
     inputs:
       transport_certificate:
-        description: "Optional base64 DER public certificate for an encrypted transfer and fresh install checks"
-        required: false
+        description: "Public DER certificate in base64 for the encrypted handoff"
+        required: true
         type: string
-      macos_intel_only:
-        description: "Only build macOS Intel (x86_64) bundle"
-        required: false
-        default: false
-        type: boolean
-      ubuntu_2204_recheck:
-        description: "Optional full commit SHA for a glibc 2.35 build and clean Ubuntu 22.04 verification"
-        required: false
-        type: string
-      macos_arm64_recheck:
-        description: "Optional full commit SHA for an ARM64-only recheck (branch dispatch only)"
-        required: false
-        type: string
-      macos_arm64_runner:
-        description: "Standard host for an ARM64-only recheck"
-        required: false
+      check_host:
+        description: "Standard macOS host used to test the extracted application"
         type: choice
-        default: macos-15
+        required: true
+        default: macos-15-intel
         options:
+          - macos-15-intel
+          - macos-26-intel
           - macos-15
           - macos-26
           - xcode-27
@@ -33,184 +22,87 @@ on:
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  APPLICATION: "330ac25765e5cbc11bea48f9f9b582deec142808"
+  TARGET: macOS-universal2
+  PYTHONUTF8: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
 
 jobs:
   plan:
     name: Select desktop targets
+    if: github.ref == 'refs/heads/codex/v092-exact-mac' && inputs.transport_certificate != ''
     runs-on: ubuntu-latest
     outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-      recheck_sha: ${{ steps.plan.outputs.recheck_sha }}
+      check_host: ${{ steps.host.outputs.check_host }}
+      check_cpu: ${{ steps.host.outputs.check_cpu }}
     steps:
       - uses: actions/checkout@v4
-        if: (inputs.macos_arm64_recheck != '' || inputs.ubuntu_2204_recheck != '') && inputs.transport_certificate != ''
         with:
-          fetch-depth: 1
           persist-credentials: false
-      - id: plan
+          fetch-depth: 0
+      - id: host
+        name: Select a standard verifier and expected CPU
         shell: bash
         env:
-          INTEL_ONLY: ${{ inputs.macos_intel_only }}
-          ARM_RECHECK: ${{ inputs.macos_arm64_recheck }}
-          UBUNTU_RECHECK: ${{ inputs.ubuntu_2204_recheck }}
-          ARM_RUNNER: ${{ inputs.macos_arm64_runner }}
-          ENCRYPTED: ${{ inputs.transport_certificate != '' }}
+          CHECK_HOST: ${{ inputs.check_host }}
         run: |
           set -euo pipefail
-          # Keep the Linux bundle and Playwright browser on the same Ubuntu LTS baseline.
-          targets='[{"os":"windows-latest","name":"Windows-x64","arch":"x86_64"},{"os":"ubuntu-24.04","name":"Linux-x64","arch":"x86_64"},{"os":"macos-26","name":"macOS-arm64","arch":"arm64"},{"os":"macos-15-intel","name":"macOS-x86_64","arch":"x86_64"}]'
-          revision=${ARM_RECHECK:-$UBUNTU_RECHECK}
-          if [[ -n "$revision" ]]; then
-            [[ -z "$ARM_RECHECK" || -z "$UBUNTU_RECHECK" ]]
-            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
-            [[ "$INTEL_ONLY" != true && "$revision" =~ ^[0-9a-f]{40}$ ]]
-            # The builder and verifier must use the dispatch revision.
-            [[ "$ENCRYPTED" == true ]]
-            [[ "$GITHUB_REF" == refs/heads/codex/v092-exact ]]
-            [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-            [[ "$GITHUB_SHA" == "$revision" ]]
-            if [[ -n "$UBUNTU_RECHECK" ]]; then
-              [[ "$ENCRYPTED" == true ]]
-              targets='[{"os":"ubuntu-22.04","name":"Linux-x64","arch":"x86_64"}]'
-            else
-              host=${ARM_RUNNER:-macos-15}
-              [[ "$host" == macos-15 || "$host" == macos-26 || "$host" == xcode-27 || "$host" == macos-latest ]]
-              printf -v targets '[{"os":"%s","name":"macOS-arm64","arch":"arm64"}]' "$host"
-            fi
-            echo "recheck_sha=$revision" >> "$GITHUB_OUTPUT"
-          elif [[ "$INTEL_ONLY" == true && "$GITHUB_REF" != refs/tags/* ]]; then
-            targets=$(jq -c '[.[] | select(.os=="macos-15-intel")]' <<< "$targets")
-          fi
-          echo "matrix={\"include\":$targets}" >> "$GITHUB_OUTPUT"
+          case "$CHECK_HOST" in
+            macos-15-intel|macos-26-intel) cpu=x86_64 ;;
+            macos-15|macos-26|xcode-27|macos-latest) cpu=arm64 ;;
+            *) exit 1 ;;
+          esac
+          echo "check_host=$CHECK_HOST" >> "$GITHUB_OUTPUT"
+          echo "check_cpu=$cpu" >> "$GITHUB_OUTPUT"
+      - name: Check that changes are restricted to packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$APPLICATION" "$GITHUB_SHA"
+          git diff --name-only "$APPLICATION" "$GITHUB_SHA" | LC_ALL=C sort > "$RUNNER_TEMP/changes"
+          printf '%s\n' .github/macos/{constraints.txt,transfer.py,universal.py,wheels.json} \
+            .github/workflows/ci-build.yml | LC_ALL=C sort > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/changes"
+          echo "Verified application revision $APPLICATION"
 
   desktop:
-    name: Test, build & verify (${{ matrix.name }})
+    name: Test, build & verify (macOS-universal2)
     needs: plan
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-26-intel
     timeout-minutes: 100
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      PYTHONUTF8: "1"
-      OPENBLAS_NUM_THREADS: "1"
-      OMP_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.plan.outputs.recheck_sha }}
           persist-credentials: false
-      - name: Verify the requested application revision
-        if: needs.plan.outputs.recheck_sha != ''
-        env:
-          EXPECTED_SHA: ${{ needs.plan.outputs.recheck_sha }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          if [[ "$(uname -s)" == Darwin ]]; then
-            test "$(uname -m)" = arm64
-            test "$(sysctl -n hw.optional.arm64)" = 1
-          else
-            test "$(uname -s)" = Linux
-            test "$(uname -m)" = x86_64
-            test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.35'
-          fi
-          echo "Verified source revision $EXPECTED_SHA"
       - uses: actions/setup-python@v5
-        if: runner.os != 'Linux'
         with:
           python-version: "3.11"
-      - uses: actions/setup-python@v5
-        if: matrix.os == 'ubuntu-22.04'
-        with:
-          python-version: "3.12"
-      - name: Build bindings against Ubuntu 22.04 system libraries
-        if: matrix.os == 'ubuntu-22.04'
+      - name: Create a disposable build environment
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libgirepository1.0-dev libcairo2-dev pkg-config gir1.2-gtk-3.0 gir1.2-webkit2-4.1
-          python -m pip install 'pycairo==1.29.2' 'PyGObject==3.48.2'
-          python - <<'PY'
-          import hashlib
-          import io
-          import tarfile
-          from pathlib import Path
-          from urllib.request import urlopen
-
-          # Some wheels omit the notices. Preserve the exact upstream texts with this build.
-          sources = {
-              "pygobject-3.48.2": {
-                  "url": "https://files.pythonhosted.org/packages/f9/9e/6bab1ed3bd878f0912d9a0600c21f3d88bab0e8a8d4c3ce50f5cf336faaf/pygobject-3.48.2.tar.gz",
-                  "size": 715243,
-                  "sha256": "c3c0a7afbe5b2c1c64dc0530109b4dd571085153dbedfbccb8ec7c5ad233f977",
-                  "files": {
-                      "COPYING": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
-                  }
-              },
-              "pycairo-1.29.2": {
-                  "url": "https://files.pythonhosted.org/packages/bb/5e/19ab2572981a996ce96b853a189d2dcced40506b67d9555a7568457abcf2/pycairo-1.29.2.tar.gz",
-                  "size": 666308,
-                  "sha256": "3e69fff74fe64f5ba2dfa31f67c6bdf26413342574047437d2ac520d35e9a489",
-                  "files": {
-                      "COPYING": "360b9a526d47c51a7cab7f1ec49ca5893050562d639b742d588934ff84823a72",
-                      "COPYING-LGPL-2.1": "d80c9d084ebfb50ea1ed91bfbc2410d6ce542097a32c43b00781b83adcb8c77f",
-                      "COPYING-MPL-1.1": "53692a2ed6c6a2c6ec9b32dd0b820dfae91e0a1fcdf625ca9ed0bdf8705fcc4f"
-                  }
-              }
-          }
-          for project, asset in sources.items():
-              with urlopen(asset["url"], timeout=90) as stream:
-                  raw = stream.read(asset["size"] + 1)
-              if len(raw) != asset["size"] or hashlib.sha256(raw).hexdigest() != asset["sha256"]:
-                  raise ValueError(f"Unexpected source archive for {project}")
-              destination = Path("scripts/license_texts") / project
-              destination.mkdir(exist_ok=True)
-              with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
-                  for filename, expected in asset["files"].items():
-                      item = archive.getmember(f"{project}/{filename}")
-                      if not item.isfile() or not 0 < item.size < 200000:
-                          raise ValueError(f"Invalid notice for {project}")
-                      text = archive.extractfile(item).read()
-                      if hashlib.sha256(text).hexdigest() != expected:
-                          raise ValueError(f"Unexpected notice for {project}")
-                      (destination / (filename + ".txt")).write_bytes(text)
-              print("Verified notices for", project, len(asset["files"]))
-          PY
-          python -c 'import gi, cairo; gi.require_version("WebKit2", "4.1"); from gi.repository import WebKit2'
-      - name: Include native WebKitGTK bindings on Linux
-        if: matrix.os == 'ubuntu-24.04'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1
-          /usr/bin/python3 -m venv .native
-          # Expose only the two Ubuntu bindings needed by WebKitGTK.
-          site=$(.native/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
-          for binding in gi cairo; do
-            test -d "/usr/lib/python3/dist-packages/$binding"
-            ln -s "/usr/lib/python3/dist-packages/$binding" "$site/$binding"
-          done
-          # PyInstaller resolves the system PyGObject version via importlib.metadata.
-          for info in /usr/lib/python3/dist-packages/{PyGObject,pygobject,pycairo}*.{egg,dist}-info; do
-            if test -e "$info"; then ln -s "$info" "$site/"; fi
-          done
-          .native/bin/python -c 'from importlib.metadata import version; import gi, cairo; print(version("PyGObject"))'
-          echo "$PWD/.native/bin" >> "$GITHUB_PATH"
-      - name: Install dependencies
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(uname -m)" = x86_64
+          python -m venv "$RUNNER_TEMP/mac-build"
+          echo "$RUNNER_TEMP/mac-build/bin" >> "$GITHUB_PATH"
+      - name: Install matching dependencies for both architectures
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyinstaller
+          python -m pip install -c .github/macos/constraints.txt -r requirements.txt pyinstaller
+          python .github/macos/universal.py prepare
       - name: Stage the verified historical test fixture
         run: python tests/prepare_fit_fixture.py --download
       - name: Build the gallery from the chart templates
         run: python scripts/build_plant_cases.py --previews-only --out build/gallery --thumbnails frontend/plant_cases --dpi 120
-      - name: Unit and local pipeline tests
+      - name: Unit and local pipeline tests on the Intel host
         run: python -m pytest -q --tb=short
-      - name: Build desktop package
-        run: python -m PyInstaller --clean --noconfirm phytoflow.spec
-      - name: Archive, extract and verify architecture
-        run: python scripts/package_desktop.py ${{ matrix.arch }}
+      - name: Build with PyInstaller targeting universal2
+        run: python .github/macos/universal.py freeze
+      - name: Audit both CPU slices and signatures after extraction
+        run: python .github/macos/universal.py archive
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -218,96 +110,27 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium --only-shell
-      - name: Exercise optional WGCNA on Linux after freezing the app
-        if: runner.os == 'Linux'
-        run: |
-          if [[ "$(getconf GNU_LIBC_VERSION)" == 'glibc 2.35' ]]; then
-            # Use one Ubuntu release for R and all compiled dependencies. This is
-            # after packaging, on the disposable hosted test machine only.
-            test "$GITHUB_ACTIONS" = true
-            test "$RUNNER_OS" = Linux
-            test "$GITHUB_REF" = refs/heads/codex/v092-exact
-            sudo apt-get install -y --no-remove --allow-downgrades --no-install-recommends \
-              r-base-core/jammy r-base/jammy r-recommended/jammy \
-              r-cran-boot/jammy r-cran-class/jammy r-cran-cluster/jammy \
-              r-cran-codetools/jammy r-cran-foreign/jammy r-cran-kernsmooth/jammy \
-              r-cran-lattice/jammy r-cran-mass/jammy r-cran-matrix/jammy \
-              r-cran-mgcv/jammy r-cran-nlme/jammy r-cran-nnet/jammy \
-              r-cran-rpart/jammy r-cran-spatial/jammy r-cran-survival/jammy \
-              r-cran-bit/jammy r-cran-wgcna/jammy
-            export R_LIBS_SITE=/usr/lib/R/site-library
-            export R_LIBS_USER="$RUNNER_TEMP/empty-r-libraries"
-            echo "R_LIBS_SITE=$R_LIBS_SITE" >> "$GITHUB_ENV"
-            echo "R_LIBS_USER=$R_LIBS_USER" >> "$GITHUB_ENV"
-            Rscript --vanilla -e 'stopifnot(getRversion() == "4.1.2"); library(bit); library(WGCNA); print(sessionInfo())'
-          else
-            sudo apt-get install -y --no-install-recommends r-cran-wgcna
-          fi
-          PHYTOFLOW_TEST_WGCNA=native python -m pytest -q tests/test_coexpression.py -k test_r_engine
-          echo "PHYTOFLOW_FROZEN_R=native" >> "$GITHUB_ENV"
-      - name: Check CJK font coverage before testing report layout
-        if: matrix.os == 'ubuntu-22.04'
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$GITHUB_ACTIONS" = true
-          test "$RUNNER_OS" = Linux
-          test "$GITHUB_REF" = refs/heads/codex/v092-exact
-          measure_cjk_text() {
-            node <<'JS'
-          const {chromium} = require('playwright');
-          (async () => {
-            const browser = await chromium.launch();
-            try {
-              const page = await browser.newPage();
-              const width = await page.evaluate(() => {
-                const ctx = document.createElement('canvas').getContext('2d');
-                ctx.font = '450 28px "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
-                return ctx.measureText('网络'.repeat(150)).width;
-              });
-              console.log('CJK sample width at 28 px:', width);
-              if (process.env.REQUIRE_CJK === '1' && !(width > 6000)) {
-                throw new Error('Missing CJK font coverage for the report check');
-              }
-            } finally {
-              await browser.close();
-            }
-          })().catch(error => { console.error(error); process.exitCode = 1; });
-          JS
-          }
-          measure_cjk_text
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
-          fc-match 'sans-serif:lang=zh-cn'
-          export REQUIRE_CJK=1
-          measure_cjk_text
-      - name: Verify workflows, recovery, 60 charts, analyses and figure books in the extracted app
+      - name: Verify workflows, recovery, 60 charts and figure books on Intel
         run: python scripts/smoke_desktop.py build/release-check --ui --research
       - name: Prepare packaging dependencies
-        if: github.ref == 'refs/heads/codex/v092-exact' && inputs.transport_certificate != ''
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography>=46'
       - name: Locate this attempt's public verification certificate
-        if: github.ref == 'refs/heads/codex/v092-exact' && inputs.transport_certificate != ''
         env:
-          TARGET: ${{ matrix.name }}
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/ci_handoff.py wait-cert
+        run: python .github/macos/transfer.py wait-cert
       - uses: actions/download-artifact@v8
-        if: github.ref == 'refs/heads/codex/v092-exact' && inputs.transport_certificate != ''
         with:
-          name: receiver-${{ matrix.name }}-${{ github.run_attempt }}
+          name: receiver-${{ env.TARGET }}-${{ github.run_attempt }}
           path: recipient
           digest-mismatch: error
-      - name: Encrypt the verified archive for both recipients
-        if: github.ref == 'refs/heads/codex/v092-exact' && inputs.transport_certificate != ''
+      - name: Encrypt the verified universal package
         env:
-          TARGET: ${{ matrix.name }}
           PUBLIC_CERTIFICATE: ${{ inputs.transport_certificate }}
-        run: python scripts/ci_handoff.py send
+        run: python .github/macos/transfer.py send
       - uses: actions/upload-artifact@v7
-        if: github.ref == 'refs/heads/codex/v092-exact' && inputs.transport_certificate != ''
         with:
-          name: desktop-${{ matrix.name }}-${{ github.run_attempt }}
+          name: desktop-${{ env.TARGET }}-${{ github.run_attempt }}
           path: |
             package.der
             delivery.json
@@ -316,105 +139,83 @@ jobs:
           compression-level: 0
 
   clean:
-    name: Fresh install (${{ matrix.name }})
+    name: Fresh install (macOS-universal2)
     needs: plan
-    if: github.ref == 'refs/heads/codex/v092-exact' && inputs.transport_certificate != ''
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.plan.outputs.check_host }}
     timeout-minutes: 130
-    permissions:
-      actions: read
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      PYTHONUTF8: "1"
-      OPENBLAS_NUM_THREADS: "1"
-      OMP_NUM_THREADS: "1"
-      TARGET: ${{ matrix.name }}
+      CHECK_CPU: ${{ needs.plan.outputs.check_cpu }}
     steps:
-      # Only the checker and independent format probes. No app source, build tree, data pack or Python environment.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.plan.outputs.recheck_sha }}
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /.github/macos/transfer.py
             /scripts/ci_handoff.py
             /scripts/verify_package.py
             /scripts/smoke_atlas.cjs
             /scripts/smoke_desks.cjs
             /scripts/smoke_gallery.cjs
             /tests/gallery_inputs.py
-      - name: Verify the requested checker revision
-        if: needs.plan.outputs.recheck_sha != ''
-        env:
-          EXPECTED_SHA: ${{ needs.plan.outputs.recheck_sha }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          if [[ "$(uname -s)" == Darwin ]]; then
-            test "$(uname -m)" = arm64
-            test "$(sysctl -n hw.optional.arm64)" = 1
-          else
-            test "$(uname -s)" = Linux
-            test "$(uname -m)" = x86_64
-            test "$(getconf GNU_LIBC_VERSION)" = 'glibc 2.35'
-          fi
-          echo "Verified checker revision $EXPECTED_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Prepare an ephemeral receiver on this host
+      - name: Verify native architecture and prepare an ephemeral receiver
+        shell: bash
         run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(uname -m)" = "$CHECK_CPU"
+          test "$(python -c 'import platform; print(platform.machine())')" = "$CHECK_CPU"
+          echo "Verified native checker CPU $CHECK_CPU"
           python -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography>=46'
-          python scripts/ci_handoff.py init
+          python .github/macos/transfer.py init
       - uses: actions/upload-artifact@v7
         with:
-          name: receiver-${{ matrix.name }}-${{ github.run_attempt }}
+          name: receiver-${{ env.TARGET }}-${{ github.run_attempt }}
           path: verify.cer
           if-no-files-found: error
           retention-days: 1
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Provide system desktop libraries on Linux
-        if: runner.os == 'Linux'
+      - name: Prepare only a browser driver and check isolation
         run: |
-          sudo apt-get update -qq
-          gtk=libgtk-3-0t64
-          if [[ "$(getconf GNU_LIBC_VERSION)" == 'glibc 2.35' ]]; then gtk=libgtk-3-0; fi
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 "$gtk" xauth xvfb fonts-noto-cjk
-      - name: Prepare only the browser driver and verify checkout isolation
-        run: |
-          python -c "from pathlib import Path; assert not any(Path(p).exists() for p in ['frontend', 'phytoflow', 'dist', 'build'])"
+          python -c "from pathlib import Path; assert not any(Path(p).exists() for p in ['frontend','phytoflow','dist','build','plugins'])"
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium --only-shell
       - name: Wait for the matching tested application
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/ci_handoff.py wait-package
+        run: python .github/macos/transfer.py wait-package
       - uses: actions/download-artifact@v8
         with:
-          name: desktop-${{ matrix.name }}-${{ github.run_attempt }}
+          name: desktop-${{ env.TARGET }}-${{ github.run_attempt }}
           path: incoming
           digest-mismatch: error
-      - name: Verify archive identity, native window, interactive projects and all 60 charts
+      - name: Verify archive identity and exercise the native slice in an empty environment
         shell: bash
-        env:
-          PHYTOFLOW_CAPTURE_CHARTS: "1"
         run: |
           set -euo pipefail
-          python scripts/ci_handoff.py receive
-          extension=zip
-          if [[ "$TARGET" == Linux-x64 ]]; then extension=tar.gz; fi
-          python scripts/verify_package.py "PhytoFlow-$TARGET.$extension" checked
+          python .github/macos/transfer.py receive
+          export PHYTOFLOW_CAPTURE_CHARTS=1
+          python scripts/verify_package.py "PhytoFlow-$TARGET.zip" checked
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          receipt = json.loads(Path("checked/clean.json").read_bytes())
+          if receipt["machine"] != os.environ["CHECK_CPU"] or not receipt["window"]["native"]:
+              raise RuntimeError("The native application was not verified on the requested CPU")
+          print("Verified clean application CPU", receipt["machine"])
+          PY
       - name: Encrypt screenshots and result ledgers
         env:
           PUBLIC_CERTIFICATE: ${{ inputs.transport_certificate }}
-        run: python scripts/ci_handoff.py evidence
+        run: python .github/macos/transfer.py evidence
       - uses: actions/upload-artifact@v7
         with:
-          name: verified-${{ matrix.name }}-${{ github.run_attempt }}
+          name: verified-${{ env.TARGET }}-${{ github.run_attempt }}
           path: evidence.der
           if-no-files-found: error
           retention-days: 1
