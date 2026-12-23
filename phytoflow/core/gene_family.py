@@ -17,6 +17,7 @@ import math
 import platform
 import re
 from collections import Counter, defaultdict
+from fractions import Fraction
 from pathlib import Path
 
 from phytoflow.core import worker_contract as contract
@@ -157,16 +158,20 @@ def compute_physicochemical_properties(seq: str) -> Dict[str, Any]:
             "charged_neg": 0,
             "hydrophilic": True,
         }
-    mw_da = sum(AA_WEIGHTS[a] for a in clean) + 18.01528
-    gravy = sum(KD_HYDROPATHY[a] for a in clean) / n
+    # Use the decimal precision of the tables. Summing floats can change
+    # exact midpoint rounding or the sign of a zero mean across runtimes.
     c = Counter(clean)
-    aliphatic = 100.0 * (c["A"] + 2.9 * c["V"] + 3.9 * (c["I"] + c["L"])) / n
+    mass_units = sum(round(AA_WEIGHTS[aa] * 10_000) * count for aa, count in c.items())
+    mw_kda = Fraction(10 * mass_units + 1_801_528, 100_000_000)  # add 18.01528 Da of water
+    hydro_units = sum(round(KD_HYDROPATHY[aa] * 10) * count for aa, count in c.items())
+    gravy = Fraction(hydro_units, 10 * n)
+    aliphatic = Fraction(10 * (10 * c["A"] + 29 * c["V"] + 39 * (c["I"] + c["L"])), n)
     return {
         "length_aa": n,
-        "mw_kda": round(mw_da / 1000.0, 2),
+        "mw_kda": float(round(mw_kda, 2)),
         "pi": compute_isoelectric_point(clean),
-        "gravy": round(gravy, 3),
-        "aliphatic_index": round(aliphatic, 2),
+        "gravy": float(round(gravy, 3)),
+        "aliphatic_index": float(round(aliphatic, 2)),
         "charged_pos": c["K"] + c["R"],
         "charged_neg": c["D"] + c["E"],
         "hydrophilic": gravy < 0,

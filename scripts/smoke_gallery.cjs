@@ -125,6 +125,17 @@ async function exercise(p,port,folder,ids){
         results[fmt]=payload;
         rec[fmt]=sha(payload);
       }
+      if(folder&&process.env.PHYTOFLOW_CAPTURE_CHARTS==="1"){
+        // Only the synthetic reference render. Never include a project, source file or path.
+        assert.match(chart,/^[a-z0-9_]+$/);
+        const out=path.join(folder,"exports");
+        await fs.mkdir(out,{recursive:true});
+        const snapshot={};
+        for(const fmt of ["svg","png","pdf","table"]){
+          if(results[fmt])snapshot[fmt]=results[fmt].toString("base64");
+        }
+        await fs.writeFile(path.join(out,chart+".json"),JSON.stringify(snapshot),{flag:"wx"});
+      }
       if(folder&&process.env.PHYTOFLOW_VALIDATE_EXPORTS){
         const out=path.join(folder,"charts",chart);
         await fs.mkdir(out,{recursive:true});

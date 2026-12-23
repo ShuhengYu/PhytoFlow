@@ -33,6 +33,39 @@ def test_expasy_physicochemical_properties() -> None:
     assert props["aliphatic_index"] > 30
 
 
+def test_hydropathy_rounds_exact_midpoints_to_even_in_both_directions() -> None:
+    # Synthetic compositions exercise the positive and negative half steps.
+    for seq, expected in [
+        ("G" * 7 + "K", -0.838),
+        ("P" + "T" * 7, -0.812),
+        ("R" * 3 + "F" * 5, 0.062),
+        ("A" * 5 + "N" * 2 + "Y", 0.088),
+    ]:
+        for value in (seq, seq[::-1], seq.lower() * 34):
+            props = compute_physicochemical_properties(value)
+            assert props["gravy"] == expected
+            assert props["hydrophilic"] is (expected < 0)
+
+
+def test_hydropathy_classifies_by_unrounded_sum_and_ignores_unknowns() -> None:
+    # 7 x -0.4 + 2.8 is exactly zero. An extremely small negative mean
+    # can also print as zero but has a different sign before rounding.
+    balanced = "G" * 7 + "F"
+    props = compute_physicochemical_properties(balanced + "X*-")
+    assert props["length_aa"] == 8 and props["gravy"] == 0
+    assert props["hydrophilic"] is False
+    tiny = compute_physicochemical_properties(balanced * 120 + "G")
+    assert tiny["gravy"] == 0 and tiny["hydrophilic"] is True
+
+
+def test_weight_and_aliphatic_index_do_not_depend_on_residue_order() -> None:
+    for seq, index in [("V" + "G" * 15, 18.12), ("V" * 3 + "G" * 13, 54.38)]:
+        props = compute_physicochemical_properties(seq)
+        assert props == compute_physicochemical_properties(seq[::-1])
+        assert props["aliphatic_index"] == index
+    assert compute_physicochemical_properties("V" + "G" * 15)["mw_kda"] == 0.97
+
+
 def test_nei_gojobori_kaks_pure_synonymous_and_purifying() -> None:
     # 20 identical amino acids with 4 synonymous 3rd-base mutations -> Ka == 0, Ks > 0
     prot = "M" + "G" * 19
