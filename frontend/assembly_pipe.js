@@ -75,7 +75,7 @@ window.AssemblyPipe = (() => {
         ${numeric(params,"ploidy",L("倍性","Ploidy"),1,64)}
         ${field(params,"purge_level",L("重复清理等级 · -l","Purge level · -l"),"select",[
           ["0",L("0 · 关闭","0 · Off")],["1","1"],["2","2"],["3",L("3 · 默认","3 · Default")]])}
-        </div><small>${L("单倍体请设为 0。预计大小用于资源估计和 NGx，片段数据不能代表整个基因组。","Use 0 for haploids. Estimated size informs resources and NGx. A subset cannot represent the entire genome.")}</small>`:""}
+        </div><small>${L("单倍体的重复清理等级（-l）请设为 0。预计大小用于资源估计和 NGx，片段数据不能代表整个基因组。","Set purge level (-l) to 0 for haploids. Estimated size informs resources and NGx. A subset cannot represent the entire genome.")}</small>`:""}
       ${field(params,"liftoff",L("用 Liftoff 迁移参考注释","Transfer reference models with Liftoff"),"check")}
       ${params.liftoff?`<div class="ap-grid">${fileBox("reference")}${fileBox("annotation")}</div>
         <div class="ap-grid">${numeric(params,"min_coverage",L("最低覆盖率 · -a","Min. coverage · -a"),0,1,0.01)}
@@ -92,7 +92,7 @@ window.AssemblyPipe = (() => {
         ${numeric(params,"threads",L("线程上限","Thread limit"),1,8)}
         ${field(params,"lineage",L("BUSCO 离线谱系","Offline BUSCO lineage"),"text",[],"required")}
       </div>
-      ${field(params,"bin_dirs",L("可信 Linux 工具目录 · 多个 bin 路径用逗号隔开","Trusted Linux bin directories · comma-separated"),"text",[],'placeholder="/opt/phytoflow_asm/bin"')}
+      ${field(params,"bin_dirs",L("可信 Linux 工具目录 · 多个 bin 路径用逗号隔开","Trusted Linux bin directories · comma-separated"),"text",[],ssh?'placeholder="/work/envs/phytoflow_asm/bin"':'placeholder="/opt/phytoflow_asm/bin"')}
       <p>${L("工作根目录或工具环境目录下需已有 busco_downloads/lineages/谱系名。预检只检测工具和资源，不安装依赖。","Stage busco_downloads/lineages/LINEAGE under the job root or environment prefix. Preflight checks tools and resources without installing them.")}</p>
       <small>${ssh?L("SSH 预检传输检测程序和输入摘要。提交后传输所选序列及注释，在配置目录保留作业。工具目录限工作根目录或同级 envs。","SSH preflight sends the probe and input digests. Submission sends selected sequences and annotations. Jobs persist under the configured root. Use its bin directories or its sibling envs."):
        L("本地预检暂存文件并核对格式。提交后，计算端会保留输入、日志和结果。","Preflight stages and validates files locally. The compute environment retains inputs, logs and results after submission.")}</small>

@@ -340,6 +340,8 @@ class Jobs:
             if "target_cds" in audit:
                 note += (f" · Missing CDS phase (reference) {audit['reference_missing_phase']}/{audit['reference_cds']}"
                          f" (target) {audit['target_missing_phase']}/{audit['target_cds']}")
+            if audit.get("boundary_changes") is not None:
+                note += f" · Self-transfer gene coordinate or strand changes {audit['boundary_changes']}"
         options = Options(label=f"PhytoFlow · {settings['task']} · {key[-8:]}", source=note,
                           expected_bp=settings["expected_bp"])
         result = assess(files, session.out, options, progress=session.progress)

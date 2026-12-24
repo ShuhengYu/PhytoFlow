@@ -106,6 +106,7 @@ def native_window(exe, parent, version):
     require(receipt.is_file(), f"Native window did not finish (exit {proc.returncode})")
     result = read_json(receipt)
     require(proc.returncode == 0 and result["native"] and result["version"] == version
+            and result["rna_modes"] == 3 and result["assembly_panel"] and result["locus_project"]
             and result["branches"] == 14 and result["branch_selected"] and result["views"] == 24
             and result["second_view"] == "dots" and result["gallery"] == 60 and result["editor"] == "pca_score",
             f"Window test failed: {result.get('error', 'check version and renderer')}")
@@ -163,7 +164,9 @@ def preflight(port):
         time.sleep(.5)
     require(row["status"] == "complete", "Preflight failed to return a report")
     pf = row["preflight"]
-    require(pf["backend"] == "native" and len(pf["tools"]) >= 16 and "tblastn" in pf["tools"],
+    required = {"tblastn", "miniprot", "samtools", "bedtools", "mosdepth", "quast", "busco", "liftoff",
+                "minimap2", "hifiasm"}
+    require(pf["backend"] == "native" and len(pf["tools"]) == 25 and required <= set(pf["tools"]),
             "Missing native tool inventory or BLAST+ review probe")
     # No paths, command lines, profiles or credentials in the portable report.
     return {"native_check_only": {k: v["state"] for k, v in pf["tools"].items()},
@@ -221,5 +224,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("results", type=Path)
-    parser.add_argument("--version", default="0.9.3a2")
+    parser.add_argument("--version", default="0.9.4a1")
     verify(parser.parse_args())

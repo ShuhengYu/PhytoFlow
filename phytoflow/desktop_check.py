@@ -37,6 +37,30 @@ def run(webview, window, url: str, profile: Path) -> None:
             wait_until("home", "document.querySelectorAll('.ws-topic').length === 3 && !!window.pywebview?.api")
             result["renderer"] = str(getattr(webview, "renderer", "platform"))
             result["desks"] = 3
+            click(".ws-topic [data-go=rna_analysis]")
+            wait_until("ranked enrichment", """!!document.querySelector('#ra-run')
+                && document.querySelectorAll('[data-ra-mode]').length === 3""")
+            click("[data-ra-mode=design]")
+            wait_until("raw count confirmation", "!!document.querySelector('#ra-raw')")
+            click("[data-ra-mode=trends]")
+            wait_until("time trends", """document.querySelector('[data-ra-mode=trends]')
+                ?.getAttribute('aria-pressed') === 'true'""")
+            result["rna_modes"] = 3
+            click(".nav-btn[data-view=research]")
+            wait_until("assembly panel", "!!document.querySelector('#qc-assembly-pipe .ap-shell > summary')")
+            click("#qc-assembly-pipe .ap-shell > summary")
+            click("[data-ap-tab=asm_hifi]")
+            wait_until("HiFi input", "!!document.querySelector('input[data-ap-role=reads]')")
+            click("[data-ap-tab=scripts]")
+            wait_until("offline templates", "!!document.querySelector('[data-ap-field=scheduler]')")
+            result["assembly_panel"] = True
+            click(".nav-btn[data-view=panfamily]")
+            wait_until("depth inputs", """!!document.querySelector('[data-dp=panel] [data-dp=batch]')
+                && !!document.querySelector('[data-cv=review]')""")
+            click("[data-cv=review]")
+            wait_until("locus project", """!!document.querySelector('[data-project-wizard] [data-pb=preview]')
+                && document.querySelector('[data-task]')?.value === 'absence'""")
+            result["locus_project"] = True
             click(".nav-btn[data-view=evolution]")
             wait_until("tree", """document.querySelectorAll('#ex-picture .ex-branch-hit').length === 14
                 && document.querySelector('#ex-picture svg').getBoundingClientRect().height > 60

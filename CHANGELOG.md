@@ -2,6 +2,14 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v0.9.4a1] · Development preview
+
+- Evaluate existing assemblies or run small HiFi jobs with hifiasm, QUAST and offline BUSCO. Transfer reference annotations with Liftoff, review low support, missing genes and CDS phase, then import verified outputs into genome assessment. [Assembly guide](docs/ASSEMBLY_PIPELINE.md)
+- Generate Bash and Slurm bundles for YaHS, EDTA, BRAKER3 and eggNOG-mapper with input checks and restart records. Generation alone does not run these programs.
+- Build locus, microsynteny, haplotype and structural variant projects from local files. Compare miniprot and tblastn evidence side by side. Compute target and reference depth with samtools, bedtools or mosdepth and review unresolved dosage records. [Project guide](docs/LOCUS_PROJECTS.md)
+- Run seeded pre-ranked GSEA, send a selected set to the plot studio, inspect additive batch and condition models, and cluster time profiles. [RNA analysis guide](docs/RNA_ANALYSIS.md)
+- Add eight input formats and nine tool probes. Bound remote assembly and comparative jobs by the saved thread and load limits and coordinate them with a shared job lock.
+
 ## [v0.9.3a2] · Development preview
 
 - Compare resolved alleles of anchored genes. Inspect coding and promoter variation, sequence groups, nucleotide diversity, Tajima’s D and optional trait comparisons. Scan only user-sourced motif definitions.

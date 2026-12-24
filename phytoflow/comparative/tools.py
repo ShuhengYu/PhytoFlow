@@ -164,6 +164,9 @@ def detect(key, env, folder, backend):
     elif key in {"miniprot", "samtools", "bedtools", "mosdepth"}:
         item["repair"] = (f"Install in the selected environment / 请在目标环境安装并复检 · "
                           f"conda install -c conda-forge -c bioconda {key} · {key} --version")
+    elif key in {"hifiasm", "minimap2", "quast", "busco", "liftoff"}:
+        item["repair"] = (f"Install in the assembly environment / 请在组装环境安装并复检 · "
+                          f"conda install -c conda-forge -c bioconda {package} · {aliases[0]} {flags[0]}")
     if not found:
         return item
     p = Path(found).absolute()

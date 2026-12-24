@@ -1,6 +1,6 @@
 # 单倍型、启动子与结构变异 · Haplotypes, promoters and structural variants
 
-适用于 0.9.3a2。English instructions follow the Chinese guide.
+适用于 0.9.4a1。English instructions follow the Chinese guide.
 
 ## 选择入口
 

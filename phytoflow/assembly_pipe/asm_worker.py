@@ -24,9 +24,10 @@ else:
     from tools import REQUIRES, SPECS, Recorder, environment, hash_file, inventory, need, save
 
 GIB = 1024**3
-INSTALL = ("Install selected tools in one isolated environment and stage an offline BUSCO lineage. "
-           "Example / 隔离环境安装示例: micromamba create -n phytoflow_asm -c conda-forge -c bioconda "
-           "quast busco miniprot hmmer minimap2 liftoff hifiasm")
+INSTALL = ("From the job root's parent directory, create an isolated environment and stage a BUSCO lineage. "
+           "在任务根目录的上一级准备独立环境和离线谱系。安装示例 "
+           'micromamba create -p "$PWD/envs/phytoflow_asm" --override-channels '
+           "-c conda-forge -c bioconda --strict-channel-priority quast busco miniprot hmmer minimap2 liftoff hifiasm")
 
 
 def required(settings):
@@ -102,6 +103,12 @@ def _check_bins(root, settings):
         need(Path(name).is_dir(), "Check the selected Linux bin directory / 指定的工具目录不存在")
 
 
+def needs_stats_opt_out(version):
+    # BUSCO introduced usage reporting in 5.6. --offline controls downloads only.
+    release = re.match(r"^(\d+)\.(\d+)", version)
+    return not release or tuple(map(int, release.groups())) >= (5, 6)
+
+
 def _busco_options(work, settings, tool):
     """Only enable supported flags. Never fall back to a network-enabled run."""
     env = environment(settings["bin_dirs"], settings["threads"])
@@ -115,9 +122,8 @@ def _busco_options(work, settings, tool):
     flags = set(re.findall(rb"--[a-zA-Z0-9_-]+", call.stdout))
     need(call.returncode == 0 and {b"--offline", b"--miniprot", b"--download_path"} <= flags,
          "BUSCO requires offline Miniprot support / 需要支持离线 Miniprot 的 BUSCO")
-    version = tuple(map(int, tool["version"].split(".")[:2]))
     tool["opt_out"] = b"--opt-out-run-stats" in flags
-    need(tool["opt_out"] or version < (6, 1),
+    need(tool["opt_out"] or not needs_stats_opt_out(tool["version"]),
          "BUSCO telemetry opt-out unavailable / 无法核实 BUSCO 匿名统计关闭选项")
 
 

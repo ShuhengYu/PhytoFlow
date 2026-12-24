@@ -35,7 +35,9 @@ def test_liftoff_multiline_version_and_exit_status(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("version,advertises,blocked", [
-    ("5.8.3", False, False), ("5.8.3", True, False), ("6.1.0", False, True), ("6.1.0", True, False)
+    ("5.5.0", False, False), ("5.6.0", False, True), ("5.6.0", True, False),
+    ("5.8.3", False, True), ("5.8.3", True, False), ("6.0.0", False, True),
+    ("6.1.0", False, True), ("6.1.0", True, False)
 ])
 def test_busco_help_and_opt_out(monkeypatch, tmp_path, version, advertises, blocked):
     (tmp_path / "probe").mkdir()

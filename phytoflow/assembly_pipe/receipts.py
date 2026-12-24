@@ -10,7 +10,7 @@ from phytoflow.comparative.tools import hash_file, need
 from phytoflow.genome_qc.evidence import read_evidence
 from phytoflow.genome_qc.model import Options, Sequence, Study
 from .asm_analysis import _stats, convert_gfa, quast_report
-from .asm_worker import required
+from .asm_worker import needs_stats_opt_out, required
 from .inputs import inspect_file
 
 M1 = {"assembly": "assembly.fa", "quast": "report.tsv",
@@ -46,6 +46,7 @@ def verify(work, state):
         if item["tool"] == "busco":
             args = item["argv"]
             need("--offline" in args and "--miniprot" in args and stats["busco"]["offline"]
+                 and (tool["opt_out"] or not needs_stats_opt_out(tool["version"]))
                  and ("--opt-out-run-stats" in args) == tool["opt_out"] == stats["busco"]["opt_out"],
                  "BUSCO offline or privacy option mismatch / BUSCO 离线或匿名统计选项不符")
         for key in ("stdout", "stderr"):
