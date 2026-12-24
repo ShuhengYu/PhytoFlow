@@ -53,6 +53,8 @@ def export_loci(result):
 
 
 def install_comparative(app, data_dir):
+    from .comparative_depth import install_depth
+    install_depth(app, data_dir)
     router = APIRouter(prefix="/api/comparative", tags=["Comparative workflows"])
     jobs = Jobs(data_dir, app.state.profile_store)
     app.state.comparative = jobs
@@ -70,6 +72,16 @@ def install_comparative(app, data_dir):
         with user_errors():
             return jobs.submit(req)
 
+    @router.post("/project-builder/preview")
+    async def preview_project(request: Request, task: str, promoter_bp: int = 1000,
+                              sv_flank_bp: int = 2000, sv_min_dp: int = 0, sv_min_gq: int = 0):
+        from phytoflow.comparative.project_builder import preview
+        with user_errors():
+            req = Submission(source="upload", task=task, promoter_bp=promoter_bp, sv_flank_bp=sv_flank_bp,
+                             sv_min_dp=sv_min_dp, sv_min_gq=sv_min_gq)
+            data = await binary_input(request, 512 * 1024**2)
+            return await run_in_threadpool(preview, jobs.root, req.portable(), data)
+
     @router.post("/upload")
     async def uploaded(request: Request):
         with user_errors():
@@ -78,6 +90,10 @@ def install_comparative(app, data_dir):
             req = Submission.model_validate_json(unquote(cfg))
             need(req.source == "upload", "Select uploaded inputs")
             data = await binary_input(request, 512 * 1024**2)
+            digest = request.headers.get("X-PhytoFlow-Preview")
+            if digest is not None:
+                need(digest == hashlib.sha256(data).hexdigest(),
+                     "Project changed, preview again / 预览后项目有改动，请重新校验")
             return await run_in_threadpool(jobs.submit, req, data)
 
     @router.get("/jobs")

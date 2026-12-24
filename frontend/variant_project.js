@@ -69,9 +69,9 @@ traits.tsv → code  trait  unit  value  source</pre>
       const txt=(k,label)=>field(label,`<input data-vin="${k}" type="text" maxlength="256">`);
       const pick=(k,label,formats=".tsv,.txt")=>field(label,`<input data-vin="${k}" type="file" accept="${formats}">`);
       root.innerHTML=`<details data-build>
-        <summary>${L("从单个文件建立本地项目","Build a local project from individual files")}</summary>
+        <summary>${L("简表模式 · 直接生成输入 ZIP","Compact form · build input ZIP directly")}</summary>
         <p class="cv-caption">${sv?L("组装版本须与 VCF 的 ##reference 一致。请使用完全相同的序列和基因标识。","Match VCF ##reference and use identical sequence and gene identifiers."):
-          L("简表模式使用 code 作为材料名，所有材料共用物种、组装及注释的版本说明。各材料版本不同或从基因组提取时请上传带 project.json 的 ZIP。","Here code is the accession name and versions are shared. For individual versions or genome extraction upload a ZIP with project.json.")}</p>
+          L("简表模式使用 code 作为材料名，所有材料共用物种、组装及注释的版本说明。各材料版本不同或从基因组提取时请使用材料向导。","Here code is the accession name and versions are shared. Use the project wizard for individual versions or genomic extraction.")}</p>
         <div class="cv-fields">${sv?pick("variants",L("变异 · VCF / BED","Variants · VCF / BED"),".vcf,.bed,.gz")+pick("annotation",L("参考注释 · GFF3","Reference · GFF3"),".gff,.gff3,.gz"):
           pick("sequences",L("编码序列表","Coding sequences"))+txt("reference",L("参考材料代码","Reference code"))+txt("species",L("物种","Species"))+txt("version",L("注释版本","Annotation version"))}
           ${txt("assembly",L("参考组装版本","Assembly version"))}${txt("source",L("数据来源","Data source"))}</div>
@@ -127,5 +127,5 @@ traits.tsv → code  trait  unit  value  source</pre>
     }
     return {setTask,reset};
   }
-  return {help,summary,mount};
+  return {help,summary,mount,archive};
 })();

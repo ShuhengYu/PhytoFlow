@@ -5,7 +5,7 @@
   const tasks=()=>({
     family:L("联合家族鉴定、建树、共线性与 Ka/Ks","Joint family, trees, synteny & Ka/Ks"),
     family_tree:L("联合家族与树 · 互为最佳命中 Ka/Ks","Joint family & trees · reciprocal Ka/Ks"),
-    absence:L("缺失位点核查 · tblastn","Locus review · tblastn"),
+    absence:L("缺失位点核查 · tblastn / miniprot","Locus review · tblastn / miniprot"),
     micro:L("多材料微共线性 · 侧翼锚定","Multi-accession micro-synteny"),
     haplotype:L("编码单倍型与启动子变异","Coding haplotypes & promoter variation"),
     sv:L("结构变异 × 基因与表达","Structural variants × genes & expression"),
@@ -24,6 +24,7 @@
       model.values.sv_allow_unfiltered=false;
     }
     model.file=file;
+    model.fromWizard=false;
   }
   function open(task="species"){
     if(projectKind(model.task)!==projectKind(task))setProject(null);
@@ -31,6 +32,7 @@
   }
   let mountNo=0;
   async function mount(root){
+    if(model.fromWizard)setProject(null);
     const mountID=++mountNo,alive=()=>mountID===mountNo&&root.isConnected;
     root.className="cv";
     root.innerHTML=`<div class="cv-panel" role="status">${L("读取执行设置…","Reading execution settings…")}</div>`;
@@ -63,10 +65,12 @@
         ${number("flank_support",L("每侧最少有序同源对","Min ordered pairs per side"),1,25)}
       </div><p class="cv-caption">${L("按基因顺序比较，单独标出缺失的同源标签和序列边界。","Comparison uses gene order. Unmapped genes and contig edges remain distinct.")}</p></div>
       <div data-search><div class="cv-fields">
+        ${field(L("核查方式","Review mode"),`<select data-param="absence_backend">${choices({tblastn:"tblastn",miniprot:L("miniprot · 剪接感知","miniprot · splice aware"),both:L("双后端 · 逐位点并列","Both · compare by locus")},defaults.absence_backend)}</select>`)}
         ${number("min_coverage",L("最低查询覆盖比例","Min query coverage"),.5,1,"any")}
         ${number("min_identity",L("最低一致性比例","Min identity fraction"),.3,1,"any")}
         ${number("review_e","tblastn · E",1e-100,1,"any")}
-      </div><p class="cv-caption">${L("没有命中本身只支持未知。可靠缺失需要有明确来源的独立事件。","No hit alone remains unknown. A supported absence needs an independently sourced event.")}</p></div>
+      </div><p class="cv-caption">${L("双后端保留两份独立结果，逐位点核对冲突。未命中记为未知。可靠缺失需要有明确来源的独立事件。","Dual mode retains both reviews and compares each locus. A miss stays unknown. Supported absence requires an independently sourced event.")}</p></div>
+      <div data-project-wizard></div>
       <div data-variant>
         <div class="cv-fields">${number("promoter_bp",L("上游启动子长度 · bp","Promoter span · bp"),1000,2000)}</div>
         <div data-sv-options><div class="cv-fields">
@@ -125,13 +129,34 @@
       Q("[data-current]").textContent=file?.name||"";
     }
     const builder=VariantProject.mount(Q("[data-assemble]"),blob=>{
-      zip.value="";chooseProject(blob);
+      wizard.invalidate();zip.value="";chooseProject(blob);
+    });
+    const wizard=ProjectBuilder.mount(Q("[data-project-wizard]"),{
+      startEdit:()=>{
+        if(model.file&&!model.fromWizard){
+          zip.value="";builder.reset();builder.setTask(model.task);chooseProject(null);
+        }
+      },
+      config:()=>{
+        const names=model.task==="sv"?["promoter_bp","sv_flank_bp","sv_min_dp","sv_min_gq"]:model.task==="haplotype"?["promoter_bp"]:[];
+        return Object.fromEntries(names.map(k=>[k,input(k).value]));
+      },
+      clear:(file,settingsOnly)=>{
+        if(file&&file!==model.file)return;
+        if(!file){builder.reset();builder.setTask(model.task);}
+        if(settingsOnly){model.file=null;model.fromWizard=false;Q("[data-current]").textContent="";return;}
+        zip.value="";chooseProject(null);
+      },
+      selectProject:file=>{chooseProject(file);model.fromWizard=true;},
+      run:()=>q("submit").click()
     });
     function sync(){
       const family=model.task.startsWith("family"),study=family?"family":"species";
       const sv=model.task==="sv",hap=model.task==="haplotype",local=model.task==="micro"||sv,search=model.task==="absence",locus=local||search||hap;
       const custom=locus||model.source==="upload";
       Q("[data-source]").disabled=locus;
+      Q('[data-source] option[value="upload"]').textContent=locus?
+        L("向导或已有 ZIP","Wizard or existing ZIP"):L("本地项目 ZIP","Input ZIP");
       Q("[data-source]").value=custom?"upload":model.source;
       Q("[data-backend]").disabled=local;
       Q("[data-backend]").value=local?"native":model.backend;
@@ -143,7 +168,10 @@
       Q("[data-variant]").hidden=!sv&&!hap;
       Q("[data-sv-options]").hidden=!sv;
       builder.setTask(model.task);
+      wizard.setTask(model.task);
       Q("[data-search]").hidden=!search;
+      const mode=input("absence_backend").value;
+      input("review_e").closest("label").hidden=mode==="miniprot";
       Q("[data-binaries]").hidden=Q("[data-settings]").hidden=q("probe").hidden=local;
       Q("[data-settings]").hidden=model.task==="micro"||hap;
       Q("[data-threads]").hidden=sv;
@@ -154,7 +182,9 @@
       Q("[data-date]").hidden=!["species","dating"].includes(model.task);
       Q("[data-current]").textContent=model.file?.name||"";
       dirs.value=model.dirs[model.backend]||"";
-      Q("[data-deps]").textContent=local?L("本机计算 · 无外部依赖","Local · no external tools"):cfg.tasks[model.task].join(" · ");
+      const group=search&&mode!=="tblastn"?"absence_"+mode:model.task;
+      Q("[data-deps]").textContent=local?L("本机计算 · 无外部依赖","Local · no external tools"):cfg.tasks[group].join(" · ");
+      input("threads").max=model.backend==="ssh"?Math.min(8,cfg.profiles.find(p=>p.id===input("profile_id").value)?.max_threads||8):32;
       input("trim_occupancy").disabled=input("automatic").checked;
       if(hap||sv){
         Q("[data-study]").textContent=VariantProject.summary(model.task);
@@ -162,7 +192,7 @@
         return;
       }
       if(locus){
-        Q("[data-study]").textContent=L("仅接受项目 ZIP，最大 512 MiB。请展开查看所需文件。","Project ZIP only, up to 512 MiB. Expand the format instructions for required files.");
+        Q("[data-study]").textContent=L("可在材料与文件向导中建立项目，或选用已有 ZIP。上限 512 MiB。","Use the project wizard or choose an existing ZIP, up to 512 MiB.");
         Q("[data-how]").innerHTML=`<p>${L("在根目录放置 project.json、targets.tsv、各材料的 code.gff.gz。","At ZIP root include project.json, targets.tsv and code.gff.gz per accession.")}
           ${local?L("另需 homology.tsv，至少两份材料。","Add homology.tsv for two or more materials."):L("另需 queries.faa 与每份材料的 code.fna.gz。","Add queries.faa and code.fna.gz per material.")}</p>
           <code>phytoflow.${model.task}/1 · species[] · code, species, accession, assembly_version, annotation_version</code>
@@ -179,20 +209,23 @@
         `<p>${L("ZIP 根目录放入 project.json、family.hmm，以及每份材料的 code.fna.gz、code.gff.gz 或标准化的 code.jsonl.gz。种内需不同材料，种间需不同物种。","At ZIP root use project.json, family.hmm and code.fna.gz + code.gff.gz or code.jsonl.gz per assembly. Select distinct accessions or distinct species as appropriate.")}</p><code>phytoflow.family/1 · family_mode · species[] · code, species, accession, assembly_version, annotation_version</code>`:
         `<p>${L("ZIP 根目录放入 project.json，至少三个物种。独立同源分群可每物种放一份 code.faa.gz。若未提供蛋白 FASTA，则从 orthologs.tsv 读取标记蛋白。定年需 orthologs.tsv、有根树、校准和时间单位。CAFE5 需 counts.tsv、时间树及来源。","Place project.json at ZIP root. Use at least three taxa. For OrthoFinder provide code.faa.gz per taxon or use the marker proteins in orthologs.tsv. Dating requires orthologs.tsv, a rooted tree, calibrations and time units. CAFE5 requires counts.tsv and a sourced dated tree.")}</p><code>phytoflow.orthology/1 · taxa, calibrations, time_unit_ma, count_tree, dated_source</code>`;
     }
-    dirs.oninput=()=>model.dirs[model.backend]=dirs.value;
+    dirs.oninput=()=>{wizard.invalidate(true);model.dirs[model.backend]=dirs.value;};
     for(const k of ["task","backend","source"])Q(`[data-${k}]`).onchange=e=>{
+      wizard.invalidate();
       if(k==="task"&&projectKind(model.task)!==projectKind(e.target.value)){
         chooseProject(null);zip.value="";
       }
       model[k]=e.target.value;if(k==="backend")Q("[data-binaries]").open=model.backend==="wsl";sync();
     };
-    zip.onchange=()=>{builder.reset();chooseProject(zip.files[0]||null);sync();};
-    q("managed").onclick=()=>{model.dirs.wsl="~/.local/share/phytoflow/v091-diamond2/bin\n~/.local/share/phytoflow/v091-tools/bin";sync();};
+    zip.onchange=()=>{const chosen=zip.files[0];wizard.invalidate();builder.reset();chooseProject(chosen||null);sync();};
+    q("managed").onclick=()=>{wizard.invalidate();model.dirs.wsl="~/.local/share/phytoflow/v091-diamond2/bin\n~/.local/share/phytoflow/v091-tools/bin";sync();};
     q("loci").onclick=()=>Workspace.open("panfamily");
     q("servers").onclick=()=>switchView("servers");
     root.querySelectorAll("[data-param]").forEach(c=>c.oninput=()=>{
+      wizard.invalidate(true);
       model.values[c.dataset.param]=c.type==="checkbox"?c.checked:c.value;
-      if(c===input("automatic")||c===input("family_mode"))sync();
+      if(["automatic","family_mode","absence_backend","profile_id"].includes(c.dataset.param))sync();
+      if(c===input("absence_backend")&&model.key)watch(model.key);
     });
     sync();
     let timer,seq=0;
@@ -202,7 +235,9 @@
       try{
         const s=await get("/jobs/"+key);
         if(!alive()||stamp!==seq)return;
-        ComparativeResults.display(result,s,model.task);
+        const mode=input("absence_backend").value;
+        const task=model.task==="absence"&&mode!=="tblastn"?"absence_"+mode:model.task;
+        ComparativeResults.display(result,s,task);
         const current=[...history.options].find(el=>el.value===key);
         if(current)current.textContent=title(s);
         if(["queued","running"].includes(s.status))timer=setTimeout(()=>{if(alive())watch(key);},2200);
@@ -238,7 +273,10 @@
       sending=true;q("submit").disabled=q("probe").disabled=true;
       msg(notice,L("正在提交…","Submitting…"));
       try{
-        const job=req.source==="upload"?await get("/upload",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-PhytoFlow-Settings":encodeURIComponent(JSON.stringify(req))},body:model.file}):await post("/jobs",req);
+        const digest=wizard.digestFor(model.file);
+        const headers={"Content-Type":"application/octet-stream","X-PhytoFlow-Settings":encodeURIComponent(JSON.stringify(req))};
+        if(digest)headers["X-PhytoFlow-Preview"]=digest;
+        const job=req.source==="upload"?await get("/upload",{method:"POST",headers,body:model.file}):await post("/jobs",req);
         model.key=job.key;msg(notice,"");
         await reload(job.key);
       }finally{sending=false;q("submit").disabled=q("probe").disabled=false;}
