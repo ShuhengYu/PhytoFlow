@@ -110,7 +110,10 @@ def check(key, raw, unit=None):
     lines=raw.lstrip("\ufeff").splitlines()
     header=spec["fields"]
     warnings=[]
-    if kind=="hmm":
+    if key in {"asm_files", "asm_hifi_fastq"}:
+        from phytoflow.assembly_pipe.inputs import check_format
+        n, header = check_format(key, raw)
+    elif kind=="hmm":
         need(lines and lines[0].startswith("HMMER3/") and lines.count("//")==1 and "amino" in raw
              and any(x.startswith("NAME ") for x in lines), "Expected one HMMER3 amino profile")
         n=1

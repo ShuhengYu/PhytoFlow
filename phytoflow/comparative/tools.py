@@ -22,6 +22,12 @@ else:
 
 # Names in the project are never executable names. Even the probes are fixed here.
 SPECS = {
+    "quast": (["quast.py", "quast"], ["--version"], r"\bQUAST\s+v?(\d+\.\d+[\w.-]*)", "quast"),
+    "busco": (["busco"], ["--version"], r"\bBUSCO(?:\s+version)?[: ]+\s*v?(\d+\.\d+[\w.-]*)", "busco"),
+    "liftoff": (["liftoff"], ["-V"],
+                r"(?m)^[ \t]*(?:Liftoff[ \t:]+)?v?(\d+\.\d+\.\d+[\w.-]*)[ \t]*\r?$", "liftoff"),
+    "minimap2": (["minimap2"], ["--version"], r"(?m)^(\d+\.\d+[\w.-]*)\s*$", "minimap2"),
+    "hifiasm": (["hifiasm"], ["--version"], r"(?m)^v?(\d+\.\d+[\w.-]*)\s*$", "hifiasm"),
     "tblastn": (["tblastn"], ["-version"], r"tblastn:\s*([0-9.+]+)", "blast"),
     "hmmsearch": (["hmmsearch"], ["-h"], r"HMMER\s+([\d.]+\w*)", "hmmer"),
     "blastp": (["blastp"], ["-version"], r"blastp:\s*([0-9.+]+)", "blast"),
@@ -43,6 +49,9 @@ FAMILY_TOOLS = ("hmmsearch", "blastp", "mafft", "trimal", "FastTree", "iqtree", 
 ORTHO_TOOLS = ("orthofinder", "diamond", "mcl", "fastme")
 TIME_TOOLS = ("mafft", "pal2nal", "mcmctree")
 REQUIRES = {
+    "asm_qc": ("quast", "busco"),
+    "asm_liftoff": ("liftoff", "minimap2"),
+    "asm_hifi": ("hifiasm",),
     "haplotype": ("mafft", "pal2nal"),
     "sv": (),
     "absence": ("tblastn",),
@@ -163,11 +172,13 @@ def detect(key, env, folder, backend):
     return item
 
 
-def inventory(folder, settings):
+def inventory(folder, settings, *, required=None):
     folder.mkdir(exist_ok=True)
     env = environment(settings["bin_dirs"], settings["threads"])
-    tools = {k: detect(k, env, folder, settings["backend"]) for k in SPECS}
-    missing = {name: [k for k in keys if tools[k]["state"] != "ready"] for name, keys in REQUIRES.items()}
+    selected = SPECS if required is None else dict.fromkeys(required)
+    tools = {k: detect(k, env, folder, settings["backend"]) for k in selected}
+    missing = {name: [k for k in keys if tools[k]["state"] != "ready"]
+               for name, keys in REQUIRES.items() if set(keys) <= tools.keys()}
     return dict(backend=settings["backend"], platform=platform.system(), release=platform.release(),
                 python=platform.python_version(), capacity=capacity(folder), tools=tools,
                 missing=missing, install=INSTALL, status="preflight_only")

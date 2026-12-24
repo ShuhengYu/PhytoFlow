@@ -362,3 +362,5 @@ def install_genome_qc(app, charts):
                 "table": "text/tab-separated-values",
             }[fmt],
         )
+
+    return store

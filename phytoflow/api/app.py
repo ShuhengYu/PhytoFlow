@@ -44,6 +44,7 @@ from phytoflow.api.chart_restore import install_restore
 from phytoflow.api.figures import install_figures
 from phytoflow.api.research import chart_input, install_research
 from phytoflow.api.genome_qc import install_genome_qc
+from phytoflow.api.assembly_pipe import install_assembly_pipe
 
 
 def _resolve_safe_job_file(job_root: Path, candidate: Path) -> Path:
@@ -470,7 +471,8 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
     install_comparative(app, resolved_data)
     install_restore(app, chart_manager)
     install_research(app, job_manager, _resolve_safe_job_file, resolved_data)
-    install_genome_qc(app, chart_manager)
+    genome_store = install_genome_qc(app, chart_manager)
+    install_assembly_pipe(app, resolved_data, genome_store)
 
     @app.get("/api/charts/job-artifacts")
     def charts_job_artifacts() -> List[Dict[str, object]]:

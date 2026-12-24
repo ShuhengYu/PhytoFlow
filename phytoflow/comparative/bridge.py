@@ -52,8 +52,18 @@ RESULT_ROOTS = {"run.json", "traceback.log", "preflight.json", "commands.json", 
 MAX_BYTES = 1024**3
 
 
-def workers():
+def workers(*, assembly=False):
     here = Path(__file__).resolve().parent
+    if assembly:
+        pipeline = here.parent / "assembly_pipe"
+        return {
+            "admission.py": here / "admission.py",
+            "tools.py": here / "tools.py",
+            "evo_worker.py": jobs.worker_path(),
+            "compute_node.py": Path(compute_node.__file__).with_suffix(".py"),
+            "asm_worker.py": pipeline / "asm_worker.py",
+            "asm_analysis.py": pipeline / "asm_analysis.py",
+        }
     files = {f"{name}.py": here / f"{name}.py" for name in
              ("tools", "family", "sequences", "species", "runtime", "locus_io", "locus_search", "hap_alignment")}
     files["evo_worker.py"] = jobs.worker_path()

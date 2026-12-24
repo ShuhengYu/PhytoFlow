@@ -34,6 +34,7 @@ dev = [
 phytoflow = "phytoflow.main:cli"
 
 [tool.setuptools.package-data]
+"phytoflow.assembly_pipe" = ["asm_worker.py", "asm_analysis.py", "node.py"]
 "phytoflow.evolution" = ["brassicaceae.pfatlas"]
 "phytoflow.charts" = ["land_110m.json"]
 "phytoflow.research" = ["fit.R"]

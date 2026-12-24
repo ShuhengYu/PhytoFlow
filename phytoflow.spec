@@ -77,6 +77,10 @@ a = Analysis(
     datas=[
         *staged_gi,
         ("frontend", "frontend"),
+        ("phytoflow/assembly_pipe/asm_worker.py", "phytoflow/assembly_pipe"),
+        ("phytoflow/assembly_pipe/node.py", "phytoflow/assembly_pipe"),
+        ("phytoflow/comparative/admission.py", "phytoflow/comparative"),
+        ("phytoflow/assembly_pipe/asm_analysis.py", "phytoflow/assembly_pipe"),
         *example_data,
         *((f"phytoflow/comparative/{module}.py", "phytoflow/comparative")
           for module in ("tools", "family", "species", "sequences", "runtime", "locus_io", "locus_search", "hap_alignment")),

@@ -170,6 +170,7 @@ window.GenomeQC=(()=>{
     try{
       let payload;
       if(mode==="reference")payload=await api(url+"/reference",{method:"POST"});
+      else if(mode==="pipeline")payload=await api("/api/assembly-pipe/jobs/"+encode(options.key)+"/import-m1?run_id="+id,{method:"POST"});
       else{
         const descriptor={options,files:items.map(([role,f])=>({role,name:f.name,size:f.size}))};
         const prefix=new Blob([JSON.stringify(descriptor)]);
@@ -608,7 +609,7 @@ window.GenomeQC=(()=>{
   }
   function resultView(){
     const d=record.result;
-    const badge=record.snapshot?L("已核验快照","Verified snapshot"):record.mode==="reference"?L("公开数据 · 本地重算","Public data · recomputed"):L("本机计算","Computed locally");
+    const badge=record.snapshot?L("已核验快照","Verified snapshot"):record.mode==="pipeline"?L("组装任务 · 已核验回导","Verified assembly job"):record.mode==="reference"?L("公开数据 · 本地重算","Public data · recomputed"):L("本机计算","Computed locally");
     return `<article class="qc-card qc-output">
       <header class="qc-row">
         <div><span class="qc-kicker">${badge}</span><h2>${esc(d.options.label)}</h2></div>
@@ -629,6 +630,7 @@ window.GenomeQC=(()=>{
       ${Workspace.tabBar("quality")}
       <div id="gq-formats"></div>
       <section id="qc-home">
+        <div id="qc-assembly-pipe"></div>
         <div class="qc-row qc-top"><div>
           ${record?btn("toggle",editing?L("返回结果","Show results"):L("评估其他数据","New assessment"),false,locked):""}
           ${record?btn("reference",L("运行拟南芥案例","Run Arabidopsis"),false,locked):""}
@@ -643,9 +645,13 @@ window.GenomeQC=(()=>{
         ${!record?caseStudy():""}
         ${editing?inputs():""}
         ${record?resultView():""}
-        <footer>${L("输入在本机读取。此页评估已有结果，不执行原始读段组装或基因预测。退出前请保存 ZIP。","Local processing of existing results. No assembly from reads or gene prediction. Save a ZIP before closing.")}</footer>
+        <footer>${L("已有组装评估在本机运行。外部程序仅在组装任务中单独提交。退出前请保存 ZIP。","Assessment runs locally. External tools require a separate assembly job submission. Save a ZIP before closing.")}</footer>
       </section>`;
     attach();
+    window.AssemblyPipe?.mount(el("assembly-pipe"),key=>{
+      if(task)throw Error(L("请等待当前评估结束","Wait for the current assessment"));
+      return calculate("pipeline",[],{key});
+    });
     window.InputFormats?.mount($("gq-formats"),"M1");
     if(el("toggle"))el("toggle").onclick=()=>{editing=!editing;notice="";show(root);};
     el("open").onclick=()=>el("snapshot").click();
