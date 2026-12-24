@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from phytoflow.api.coexpression import install_fit
 from phytoflow.api.figures import register
+from phytoflow.api.rna_analysis import install_rna_analysis
 from phytoflow.api.evidence import binary_input
 from phytoflow.core.archive_data import DataArchive, json_object
 from phytoflow.research.expression import comparisons, network
@@ -113,6 +114,7 @@ def install_research(app, manager, safe_file, data_dir):
     probing = threading.BoundedSemaphore(1)
     slot = threading.BoundedSemaphore(1)
     install_fit(app, data_dir, slot, LIMIT)
+    install_rna_analysis(app, slot, LIMIT)
 
     @app.post("/api/research-transfer/restore")
     async def restore(request: Request, response: Response):

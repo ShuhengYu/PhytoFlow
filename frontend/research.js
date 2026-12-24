@@ -187,6 +187,11 @@ window.Research = (() => {
   }
   function show(){
     if(kind==="quality"){GenomeQC.show(root);return;}
+    if(kind==="rna_analysis"){
+      const source=drafts.get("rna");
+      RnaAnalysis.show(root,source&&!source.demo&&!source.formatOnly?source.data.primary:"");
+      return;
+    }
     if(!draft())drafts.set(kind,fresh(kind,PlantStudies.available));
     const d=draft(), [tag,desc,limit]=hints(kind);
     const keep=root.dataset.currentTool===kind+":"+state.lang;

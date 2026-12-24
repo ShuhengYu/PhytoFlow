@@ -50,6 +50,13 @@ window.StudyGuide=(()=>{
       ["选一个比较送到基因证据，或把完整计数与设计转到 WGCNA。","Send a contrast to Gene evidence, or transfer all counts and sample labels to WGCNA."],
       ["各比较独立拟合，全局 BH 汇总。含配对、批次或交互效应的实验需要相应模型。","Contrasts are fitted independently with global BH adjustment. Paired, batch or interaction designs need corresponding models."],
       "gene_id\tWT_25d_1\tWT_25d_2\tWT_45d_1\tWT_45d_2\nAT1G01010\t2\t3\t8\t6\n\nsample\tcondition\nWT_25d_1\tWT_25d\nWT_25d_2\tWT_25d\nWT_45d_1\tWT_45d\nWT_45d_2\tWT_45d"],
+    rna_analysis:[
+      "GSEA 富集 核心基因 批次 协变量 多因素 设计 时间 序列 轨迹 聚类 batch condition design time course cluster NES FDR",
+      ["全基因排序和基因集，或原始计数与批次或时间样本表","All ranked genes and gene sets, or raw counts and a batch or time sheet"],
+      ["如何核对条件效应、富集方向与时间趋势？","How can I check a contrast, enrichment or a time trend?"],
+      ["在多因素页输入两个条件和分类批次，核对各批次重复分布。可将全部已检验基因的 t 值带入 GSEA。","For two conditions, provide a categorical batch and check replicates per cell. Transfer all tested t statistics into GSEA."],
+      ["在 GSEA 添加基因集，计算后选中集合，送入绘图工坊。单条件时间序列可单独聚类。","Add membership pairs in GSEA and run. Select a set to draw in the chart studio. Cluster a single-condition time series separately."],
+      ["加性模型假定独立样本，未拟合交互。基因集置换依赖完整排序。时间聚类只描述趋势。","The additive model assumes independent samples and no interaction. Permutations need the full ranking. Trend clusters are descriptive."]],
     network:[
       "共表达 模块 性状 枢纽 WGCNA TOM hub beta soft threshold matrix normalized counts R SSH",
       ["表达矩阵和样本性状表，或完整 WGCNA 结果 ZIP","Expression plus sample traits, or a WGCNA results ZIP"],

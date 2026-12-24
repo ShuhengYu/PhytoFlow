@@ -31,6 +31,9 @@ def _required(v):
 
 
 def _table(spec, raw):
+    if spec["kind"] in {"gsea_ranks", "gsea_sets"}:
+        from phytoflow.research.gsea import check_format
+        return check_format(spec["kind"], raw)
     if spec["id"] in variant_inputs.FORMATS:
         return variant_inputs.check(spec["id"],raw)
     if spec["id"] in pan_views.VIEWS:
@@ -110,6 +113,7 @@ def check(key, raw, unit=None):
     lines=raw.lstrip("\ufeff").splitlines()
     header=spec["fields"]
     warnings=[]
+    extra={}
     if kind=="hmm":
         need(lines and lines[0].startswith("HMMER3/") and lines.count("//")==1 and "amino" in raw
              and any(x.startswith("NAME ") for x in lines), "Expected one HMMER3 amino profile")
@@ -154,13 +158,21 @@ def check(key, raw, unit=None):
         need(n,"No GFF3 features")
     elif kind=="newick":
         n=len(check_time_tree(raw))
+    elif kind=="rna_design":
+        from phytoflow.research.design_models import read_design
+        try:
+            header, samples = read_design(raw)
+        except csv.Error as exc:
+            raise ValueError("Invalid design quoting / 样本表引号格式错误") from exc
+        n = len(samples)
+        extra["conditions"] = sorted({r["condition"] for r in samples.values()})
     else:
         try:
             n,header=_table(spec,raw)
         except csv.Error as exc:
             raise ValueError("Invalid quoting in TSV") from exc
     return dict(id=key,records=n,fields=header,unit=spec["unit"],scope="format_only",
-                warnings=warnings[:20],warning_count=len(warnings),preview=[s[:1200] for s in lines[:7]])
+                warnings=warnings[:20],warning_count=len(warnings),preview=[s[:1200] for s in lines[:7]],**extra)
 
 
 def validate_counts(matrix, design, unit):

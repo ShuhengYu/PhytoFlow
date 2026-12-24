@@ -384,9 +384,11 @@ PLANT_SPECS = (
         "并列展示累积富集分数、命中位置与排序指标。",
         "Align running score, hits and ranking metric.",
         "每行一个唯一基因，输入完整排序指标及基因集成员 0/1。按指标降序，同分保持输入顺序。"
-        "按绝对值加权或等权，仅展示 ES，不计算置换显著性或 NES。",
+        "按绝对值加权或等权，仅展示 ES，不计算置换显著性或 NES。"
+        "GSEA 传入曲线按 1e-12 容差取首峰。严格最大值沿用旧图规则。",
         "Use all ranked genes with unique IDs and binary membership. Sort by decreasing metric, preserving input "
-        "order for ties. Weight by absolute metric or uniformly. No permutation P or NES.",
+        "order for ties. Weight by absolute metric or uniformly. No permutation P or NES. "
+        "Use the first peak within 1e-12 for GSEA, or the strict maximum for older charts.",
         (
             GENE,
             role("metric", "排序指标", "Ranking metric", "stat", "score"),
@@ -399,6 +401,13 @@ PLANT_SPECS = (
                 "Hit weight",
                 ("abs", "绝对值 / Absolute metric"),
                 ("equal", "等权 / Uniform"),
+            ),
+            mode(
+                "peak_rule",
+                "绝对峰值判定",
+                "Absolute peak rule",
+                ("strict", "严格最大值 / Strict maximum"),
+                ("first", "GSEA 首峰 / First within 1e-12"),
             ),
         ),
         ("GSEA", "通路", "running sum", "gene set"),

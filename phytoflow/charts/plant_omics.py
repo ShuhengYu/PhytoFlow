@@ -359,6 +359,25 @@ def enrichment_map(c, o):
     )
 
 
+RANK_TOLERANCE = 1e-12
+
+
+def rank_walk(weights, hits, *, first_peak):
+    """Share the observed score and rank with RNA GSEA, including rounding-level ties."""
+    n, count = len(hits), int(hits.sum())
+    ensure(0 < count < n, "The ranked list requires both hits and non-hits.")
+    total = weights[hits].sum()
+    ensure(total > 0, "All hit weights are zero. Select uniform weighting.")
+    steps = np.where(hits, weights / total, -1 / (n - count))
+    running = np.cumsum(steps)
+    running[-1] = 0.0
+    absolute = np.abs(running)
+    # Existing figure recipes take the exact maximum of the computed doubles.
+    peak = int(np.argmax(absolute >= absolute.max() - RANK_TOLERANCE) if first_peak else np.argmax(absolute))
+    opposed = bool(abs(running.max() + running.min()) <= RANK_TOLERANCE)
+    return steps, running, peak, opposed
+
+
 @register("rank_enrichment", 50000)
 def rank_enrichment(c, o):
     unique(c["gene_id"], "gene_id")
@@ -367,14 +386,9 @@ def rank_enrichment(c, o):
     values = metric[order]
     hits = nums(c, "hit", 0, 1, integer=True)[order].astype(bool)
     n, count = len(order), int(hits.sum())
-    ensure(0 < count < n, "The ranked list requires both hits and non-hits.")
     weights = np.abs(values) if o["weight"] == "abs" else np.ones(n)
-    total = weights[hits].sum()
-    ensure(total > 0, "All hit weights are zero. Select uniform weighting.")
-    steps = np.where(hits, weights / total, -1 / (n - count))
-    running = np.cumsum(steps)
-    running[-1] = 0.0
-    peak = int(np.argmax(np.abs(running)))
+    first_peak = o["peak_rule"] == "first"
+    steps, running, peak, opposed = rank_walk(weights, hits, first_peak=first_peak)
     es = float(running[peak])
     rank = np.arange(1, n + 1)
     a, b = get_palette(o, 2)
@@ -382,7 +396,8 @@ def rank_enrichment(c, o):
         o,
         "Ranked gene-set profile",
         f"{count:,} of {n:,} hits   /   ES = {es:.4g} at rank {peak + 1:,}   /   "
-        + ("Absolute metric weights" if o["weight"] == "abs" else "Uniform weights"),
+        + ("Absolute metric weights" if o["weight"] == "abs" else "Uniform weights")
+        + ("   /   First of tied +/- peaks" if first_peak and opposed else ""),
     )
     curve = panel(fig, [0.144, 0.473, 0.795, 0.318])
     curve.axhline(0, color=NEUTRAL, lw=0.8)

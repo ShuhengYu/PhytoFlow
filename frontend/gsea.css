@@ -1,0 +1,80 @@
+/* RNA workbench. Keep data grids horizontally scrollable inside their own card. */
+.ra-grid {align-items:start}
+.ra-grid .rs-input .rs-file {display:inline-flex;position:relative}
+.ra-grid textarea[readonly] {background:var(--surface-alt)}
+.ra-grid .ra-micro {display:block;margin-top:5px;font-size:12px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
+.ra-grid .ra-file {display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px}
+.ra-grid .ra-file span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ra-file button,.ra-table button {
+  border:none;background:transparent;color:var(--primary);font-weight:600;padding:3px 6px;border-radius:5px;text-align:left
+}
+.ra-file button:hover,.ra-table button:hover {background:var(--primary-soft)}
+.ra-grid .ra-check {display:flex;align-items:start;gap:8px;line-height:1.5;font-weight:500;margin-top:15px}
+.ra-grid .ra-check input {width:16px;height:16px;flex:0 0 16px;margin-top:2px;accent-color:var(--primary)}
+.ra-grid input[type=number],.ra-grid select,.ra-grid input[type=text] {
+  min-height:35px;padding:7px 9px;border:1px solid var(--input-border);border-radius:8px;font-size:13px
+}
+.ra-grid button:disabled,.ra-grid fieldset:disabled {opacity:.56}
+.ra-grid .rs-card {overflow-wrap:anywhere}
+.ra-grid .rs-actions {margin-bottom:0}
+.ra-grid .rs-actions .btn {white-space:normal}
+.ra-grid .rs-input .rs-ties {margin-top:10px}
+.ra-results h3 {margin:18px 0 9px;font-size:14px;font-weight:650}
+.ra-results p,.ra-results .rs-actions>span,.ra-results .ra-focus-top {
+  margin:8px 0;font-size:13px;line-height:1.65;color:var(--muted)
+}
+.ra-results .ra-warning {padding:8px 10px;border-radius:7px;background:var(--warn-bg);color:var(--warn);margin-top:14px}
+.ra-results details {margin-top:10px}
+.ra-results summary {cursor:pointer;color:var(--primary)}
+.ra-results pre {margin:8px 0 0;padding:10px;max-height:180px;white-space:pre-wrap;overflow:auto;
+  font:12px/1.55 Consolas,monospace;background:var(--surface-alt);border-radius:8px}
+.ra-grid .ra-guide {counter-reset:steps;list-style:none;padding:0;margin:20px 0 0}
+.ra-guide li {counter-increment:steps;position:relative;padding:0 4px 14px 44px;margin-top:18px}
+.ra-guide li+li {border-top:1px solid var(--border);padding-top:18px;margin-top:0}
+.ra-guide li::before {content:counter(steps);position:absolute;left:0;display:grid;place-items:center;width:29px;height:29px;
+  font-weight:650;color:var(--primary);background:var(--primary-soft);border-radius:50%}
+.ra-guide li strong {font-size:15px}
+.ra-guide li p {margin-top:4px}
+.ra-counts,.ra-scores {display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}
+.ra-counts span,.ra-scores span {font-size:12px;color:var(--muted)}
+.ra-counts span {border:1px solid var(--border);padding:10px 12px;border-radius:10px}
+.ra-counts b,.ra-scores b {display:block;color:var(--primary);font-size:19px;font-variant-numeric:tabular-nums;
+  margin:0 0 5px;font-weight:650}
+.ra-scores b {font-size:16px;color:var(--text);margin:4px 0 0}
+.ra-choice {display:flex;gap:10px;align-items:center}
+.ra-choice label {flex:none}
+.ra-choice select {flex:1}
+#ra-focus {padding:10px 14px 14px;background:var(--surface-alt);border-radius:10px;margin-top:8px}
+#ra-focus .ra-focus-top {display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:0}
+#ra-focus .ra-focus-top strong {color:var(--text-soft)}
+.ra-table {max-width:100%;overflow:auto;border:1px solid var(--border);border-radius:9px;margin:10px 0}
+.ra-table.ra-long {max-height:360px}
+.ra-table table {width:100%;border-spacing:0;font-size:12.6px;font-variant-numeric:tabular-nums}
+.ra-table :is(td,th) {text-align:right;padding:8px 9px;white-space:nowrap}
+.ra-table th {color:var(--text-soft);font-weight:600;position:sticky;top:0;background:var(--surface-alt);z-index:1}
+.ra-table td {border-top:1px solid var(--border)}
+.ra-table td:first-child,.ra-table th:first-child {text-align:left;white-space:normal;min-width:95px}
+.ra-table button {overflow-wrap:anywhere;max-width:210px;font-size:inherit}
+.ra-table button[aria-pressed=true] {background:var(--primary);color:var(--on-primary)}
+.ra-grid .ra-model {color:var(--text-soft);font-weight:600}
+.ra-model code {color:var(--primary);font-size:13px;font-weight:600}
+.ra-centers {display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+.ra-centers section {padding:12px;border-radius:10px;border:1px solid var(--border);min-width:0}
+.ra-centers section>div {display:flex;justify-content:space-between;font-size:13px;gap:10px;flex-wrap:wrap}
+.ra-centers section span {color:var(--muted)}
+.ra-centers svg {display:block;width:100%;max-height:170px;overflow:visible}
+.ra-centers svg text {font-size:11px;fill:var(--muted)}
+.ra-centers .ra-axis {stroke:var(--input-border);stroke-dasharray:4 3}
+.ra-centers .ra-curve {fill:none;stroke:var(--primary);stroke-width:2.5;stroke-linejoin:round}
+.ra-centers circle {fill:var(--primary)}
+.ra-centers details {margin:0}
+@media(max-width:1140px) and (min-width:901px),(max-width:620px){
+  .ra-counts,.ra-scores {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:980px){
+  .ra-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:550px){
+  .ra-grid .rs-card {padding:14px}
+  .ra-choice {align-items:stretch;flex-direction:column}
+}
