@@ -22,6 +22,10 @@ else:
 
 # Names in the project are never executable names. Even the probes are fixed here.
 SPECS = {
+    "miniprot": (["miniprot"], ["--version"], r"(?m)^(?:miniprot\s+)?v?(\d+\.\d+(?:\.\d+)?(?:-r\d+)?)\s*$", "miniprot"),
+    "samtools": (["samtools"], ["--version"], r"(?m)^samtools\s+(\d[\w.+-]*)", "samtools"),
+    "bedtools": (["bedtools"], ["--version"], r"(?m)^bedtools\s+v?(\d[\w.+-]*)", "bedtools"),
+    "mosdepth": (["mosdepth"], ["--version"], r"(?m)^mosdepth\s+v?(\d[\w.+-]*)", "mosdepth"),
     "tblastn": (["tblastn"], ["-version"], r"tblastn:\s*([0-9.+]+)", "blast"),
     "hmmsearch": (["hmmsearch"], ["-h"], r"HMMER\s+([\d.]+\w*)", "hmmer"),
     "blastp": (["blastp"], ["-version"], r"blastp:\s*([0-9.+]+)", "blast"),
@@ -46,6 +50,11 @@ REQUIRES = {
     "haplotype": ("mafft", "pal2nal"),
     "sv": (),
     "absence": ("tblastn",),
+    "absence_miniprot": ("miniprot",),
+    "absence_both": ("tblastn", "miniprot"),
+    "depth_samtools": ("samtools",),
+    "depth_bedtools": ("samtools", "bedtools"),
+    "depth_mosdepth": ("samtools", "mosdepth"),
     "micro": (),
     "family": FAMILY_TOOLS + ("diamond", "MCScanX"),
     "family_tree": FAMILY_TOOLS,
@@ -59,6 +68,20 @@ INSTALL = (
     "--strict-channel-priority hmmer blast diamond=2.1.11 mafft trimal pal2nal paml fasttree iqtree "
     "mcscanx orthofinder 'cafe>=5' mcl fastme"
 )
+
+
+def dependency_group(settings):
+    """The caller chooses an analysis option, never a list of tools or commands."""
+    task = settings["task"]
+    if task == "absence":
+        choice = settings.get("absence_backend", "tblastn")
+        need(choice in ("tblastn", "miniprot", "both"), "Invalid locus search backend")
+        return "absence" if choice == "tblastn" else "absence_" + choice
+    if task == "depth_extract":
+        choice = settings["depth_engine"]
+        need(choice in ("samtools", "bedtools", "mosdepth"), "Invalid depth engine")
+        return "depth_" + choice
+    return task
 
 
 def environment(directories, threads):
@@ -129,6 +152,9 @@ def detect(key, env, folder, backend):
     if key == "tblastn":
         item["repair"] = ("Install BLAST+ in the selected environment (Ubuntu: sudo apt install ncbi-blast+), "
                           "then check tblastn -version / 在目标环境安装 BLAST+，配置 bin 目录并复检")
+    elif key in {"miniprot", "samtools", "bedtools", "mosdepth"}:
+        item["repair"] = (f"Install in the selected environment / 请在目标环境安装并复检 · "
+                          f"conda install -c conda-forge -c bioconda {key} · {key} --version")
     if not found:
         return item
     p = Path(found).absolute()
@@ -173,6 +199,14 @@ def inventory(folder, settings):
                 missing=missing, install=INSTALL, status="preflight_only")
 
 
+def check_ssh_load(settings):
+    if __package__:
+        from .admission import capacity_guard
+    else:
+        from admission import capacity_guard
+    return capacity_guard(settings["load_guard_ratio"], settings["threads"])
+
+
 class Recorder:
     """External commands use a private working directory, direct argv and unmodified logs."""
 
@@ -207,6 +241,8 @@ class Recorder:
                    binary_sha256=tool.get("binary_sha256",tool["sha256"]), argv=args, cwd=cwd.relative_to(self.root).as_posix(),
                    seed=seed, stdout=stdout.relative_to(self.root).as_posix(),
                    stderr=log.relative_to(self.root).as_posix(), unix_time=time.time(), exit=None)
+        if self.settings.get("backend") == "ssh":
+            rec["admission"] = check_ssh_load(self.settings)
         self.commands.append(rec)
         try:
             with stdout.open("wb") as dest, log.open("wb") as errors:

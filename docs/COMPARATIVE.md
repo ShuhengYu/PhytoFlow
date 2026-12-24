@@ -30,6 +30,8 @@ A diagnostic returns 0 if all requested probes passed, 1 if a required tool is m
 
 ## Prepare a project ZIP
 
+For the four locus workflows, [build and check a project from individual files](LOCUS_PROJECTS.md) or upload a ready ZIP. The same guide covers dual tblastn and miniprot calls and measured depth from indexed BAMs.
+
 Use a flat ZIP with UTF-8 `project.json` at its root, tab-separated tables with headers, and the files required for one project. The upload limit is 512 MiB. The archive reader limits expanded entries to 1 GiB in total and 25,000 files. Compressed genomic inputs have additional per-file checks. Remote results also need to fit the transfer limit. Use short, case-insensitively unique taxon codes beginning with an ASCII letter, followed by up to 11 ASCII letters, digits or underscores. Preserve source identifiers and record assembly and annotation versions separately. Supply only data you are allowed to process.
 
 ### Joint family analysis

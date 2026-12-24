@@ -46,6 +46,7 @@ class Request(Model):
     flank_support: int = Field(default=2, ge=1, le=25)
     min_coverage: float = Field(default=0.90, ge=0.5, le=1.0)
     min_identity: float = Field(default=0.85, ge=0.3, le=1.0)
+    absence_backend: Literal["tblastn", "miniprot", "both"] = "tblastn"
     source: Literal["example", "upload"] = "example"
     seed: int = Field(default=731, ge=1, le=100000000)
     evalue: float = Field(default=1e-5, ge=1e-100, le=1.0)
@@ -59,6 +60,10 @@ class Request(Model):
 
     @model_validator(mode="after")
     def validate_options(self):
+        need(self.absence_backend == "tblastn" or self.task == "absence",
+             "Select locus review for miniprot / 仅缺失位点核查允许使用 miniprot")
+        need(self.backend != "ssh" or self.threads <= 8,
+             "Use at most 8 threads over SSH / SSH 作业最多 8 线程")
         need(all(0 < len(d) <= 700 and not re.search(r"[\0\r\n]",d) for d in self.bin_dirs),
              "Supply one directory per line")
         need(self.backend != "ssh" or self.profile_id, "Choose a saved SSH profile / 请选择已有 SSH 配置")
@@ -107,6 +112,8 @@ class Jobs:
             stop = threading.Event()
             info = dict(key=key, status="queued", stage="queued", backend=req.backend,
                         task=req.task, source=req.source, started=time.time())
+            if req.task == "absence":
+                info["absence_backend"] = req.absence_backend
             save(folder / "state.json", info)
             self.active[key] = stop
             self.pool.submit(self._run, folder, req, profile, info.copy(), stop)

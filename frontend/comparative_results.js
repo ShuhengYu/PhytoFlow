@@ -1,6 +1,17 @@
 "use strict";
 (function(){
   const {tr:L,get,file,table,button:B,metrics,num,msg,option}=ComparativeUI;
+  const reviewTerm=k=>({
+    concordant:L("一致","Agreement"),conflicting_evidence:L("证据冲突","Evidence conflict"),
+    different_locations:L("位置不同","Location mismatch"),different_support:L("支持程度不同","Different support"),
+    independent_absence_both_missed:L("独立缺失证据且均未命中","Independent deletion · neither hit"),
+    annotated_present:L("已注释且命中","Annotated hit"),unannotated_intact:L("完整未注释候选","Intact candidate"),
+    partial_hit:L("部分命中","Partial hit"),pseudogene:L("假基因候选","Pseudogene candidate"),
+    ambiguous_hit:L("需复核","Ambiguous"),not_detected:L("未命中","No hit"),true_absence:L("有证据的缺失","Supported absence"),
+    unknown:L("未知","Unknown"),conflict:L("冲突","Conflict"),present:L("存在","Present"),
+    reliable_absence:L("可靠缺失","Supported absence")
+  })[k]||k;
+  const reviewCounts=data=>Object.entries(data).map(([k,v])=>[reviewTerm(k),v]);
   function name(id){
     return ({
       hap_members:L("单倍型成员","Alleles"),hap_diversity:L("多样性","Diversity"),hap_frequencies:L("单倍型频率","Haplotype frequencies"),
@@ -15,6 +26,8 @@
       sv_families:L("逐家族汇总","Family totals"),
       sv_enrichment:L("区域富集","Region enrichment"),sv_lengths:L("长度分布","Size bins"),sv_shifts:L("平移记录","Shift offsets"),
       scope:L("材料与范围","Assembly scope"),locus_review:L("核查证据","Review"),locus_calls:L("位点状态","Locus states"),locus_hits:L("回比片段","HSPs"),
+      miniprot_hits:L("剪接比对","Spliced alignments"),absence_comparison:L("双后端比对","Backend comparison"),
+      tblastn_review:L("tblastn 原判","tblastn calls"),miniprot_review:L("miniprot 原判","miniprot calls"),
       micro_sites:L("锚定位点","Anchors"),micro_flanks:L("侧翼基因","Flanks"),micro_pairs:L("候选配对","Candidate pairs"),micro_links:L("有序连线","Ordered links"),
       members:L("成员与来源","Members"),properties:L("理化性质","Properties"),features:L("外显子与内含子","Exons & introns"),
       domains:L("结构域","Domains"),motifs:"Motif",cis:L("顺式元件","Cis elements"),ML:"IQ-TREE",FastTree:"FastTree",
@@ -25,7 +38,9 @@
   function preflight(pf,task,expand){
     if(!pf)return "";
     const rows=Object.values(pf.tools),ready=rows.filter(r=>r.state==="ready").length;
-    const missing=pf.missing[task]||[],required=!missing.length;
+    const missing=[...(pf.missing[task]||[])];
+    if(pf.admission_error)missing.push(pf.admission_error);
+    const required=!missing.length;
     const status=required?L("所选流程依赖齐全","Selected dependencies found"):L("补齐后复检","Repair and recheck");
     return `<details class="cv-zone" ${expand?"open":""}>
       <summary>Tool Preflight · ${esc(pf.backend)} · ${ready}/${rows.length} · ${status}</summary>
@@ -51,9 +66,12 @@
       [L("仅边界","Edges only"),x.boundary_only],[L("已检验 / 比较","Tested / comparisons"),x.expression_rows?x.tested+" / "+x.compared:"NA"]])+
       `<p class="cv-note">${L("结构变异来自输入文件。区域可重叠，插入仅触及边界时不检验。表达比较左组为携带，右组为明确参考型。关联不代表因果。","Events are supplied. Regions can overlap. Boundary-only insertions are not tested. Left is carrier, right is called reference. Associations cannot establish causation.")}</p>`;
     if(s.task==="micro"&&x.windows)return metrics([[L("目标","Targets"),x.sites],[L("锚定组","Anchored groups"),x.anchored],[L("未定位","Unresolved"),x.unresolved],[L("连线","Links"),x.links]]);
-    if(s.task==="absence"&&x.states)return metrics([[L("目标","Targets"),x.targets],["HSP",x.alignments],[L("CDS 支持","CDS support"),x.cds_supported],...Object.entries(x.states)])+
+    if(s.task==="absence"&&x.states)return metrics([[L("核查方式","Review mode"),x.absence_backend||"tblastn"],
+      [L("目标","Targets"),x.targets],["HSP",x.alignments],[L("CDS 支持","CDS support"),x.cds_supported],
+      ["miniprot",x.miniprot_alignments],[L("多外显子比对","Multi-exon alignments"),x.spliced],...reviewCounts(x.states)])+
+      (x.comparisons?`<h4>${L("双后端一致性","Agreement between backends")}</h4>${metrics(reviewCounts(x.comparisons))}<p class="cv-note">${L("请在双后端比对与各自原判中核对证据。判定分歧时保留未知或冲突。","Review both calls and the comparison table. Discordant evidence stays unknown or conflicting.")}</p>`:"")+
       `<p class="cv-note">${L("基因组命中和 CDS 回比分开记录。内含子也会产生换框或终止。漏标和假基因仅作候选，不能推断剂量。","Genome and CDS alignments are separate. Introns can cause frame changes and stops. Unannotated ORFs and pseudogenes are candidates. Dosage remains unknown.")}</p>`+
-      table(Object.entries(x.classifications).map(([classification,count])=>({classification,count})));
+      table(reviewCounts(x.classifications).map(([classification,count])=>({classification,count})));
     if(x.taxa)return `<p class="cv-note">${x.family_mode==="within_species"?
       L("种内 · 同源命中与共线性提示等位或拷贝候选，需进一步验证。","Within species · Candidate alleles or copies require confirmation."):
       L("种间 · 直系和旁系同源关系需结合树与共线性核对。","Across species · Check trees and synteny for orthology and paralogy.")}</p>`+
@@ -75,9 +93,12 @@
   }
   function display(root,s,task){
     const live=["queued","running"].includes(s.status),ok=s.status==="complete";
+    const mode=s.absence_backend||s.stats?.absence_backend||"tblastn";
+    const group=s.task==="absence"&&mode!=="tblastn"?"absence_"+mode:s.task;
     const labels={complete:L("已完成","Complete"),running:L("运行中","Running"),queued:L("等待中","Queued"),failed:L("失败","Failed"),
       interrupted:L("中断","Interrupted"),cancelled:L("已取消","Cancelled")};
     const tabs=[...(s.tables||[])];
+    if(tabs.includes("absence_comparison"))tabs.unshift(...tabs.splice(tabs.indexOf("absence_comparison"),1));
     if(tabs.includes("members")){
       tabs.splice(tabs.indexOf("members"),1);tabs.unshift("members","ML","FastTree");
     }
@@ -91,7 +112,7 @@
       ${ok&&["micro","absence"].includes(s.task)?'<div class="cv-zone" data-neighborhood></div>':""}
       ${ok&&["haplotype","sv"].includes(s.task)?'<div class="cv-zone" data-variation></div>':""}
       ${s.archive_sha256?`<details><summary>${L("运行记录与校验值","Run record & checksums")} · ${s.files} ${L("文件","files")}</summary><pre class="cv-wrap">${esc(JSON.stringify({...s,preflight:undefined},null,2))}</pre></details>`:""}
-      ${preflight(s.preflight,s.task==="preflight"?task:s.task,!ok||s.task==="preflight")}
+      ${preflight(s.preflight,s.task==="preflight"?task:group,!ok||s.task==="preflight")}
       ${tabs.length?`<div class="cv-zone" data-cvt>
         <div class="cv-tabs">${tabs.map(t=>`<button type="button" data-table="${t}">${name(t)}</button>`).join("")}</div>
         ${tabs.includes("members")?`<div class="cv-bar"><input type="search" data-focus aria-label="${L("成员筛选","Member filter")}" placeholder="${L("成员或基因 ID","Member or gene ID")}">
@@ -118,8 +139,14 @@
         panel.innerHTML=`<div class="cv-bar"><small>${total?skip+1:0}–${Math.min(total,skip+limit)} / ${total}</small>
           <span class="cv-spacer"></span>${B("previous",L("上一页","Previous"),"secondary small",skip?"":"disabled")}
           ${B("next",L("下一页","Next"),"secondary small",skip+limit<total?"":"disabled")}</div>`+
-          table(rows,{label:name(tab),cell:(r,k)=>input&&["member_id","left","right"].includes(k)&&r[k]?
-            `<button type="button" class="cv-link" data-member="${esc(r[k])}">${esc(r[k])}</button>`:null});
+          table(rows,{label:name(tab),cell:(r,k)=>{
+            if(tab==="absence_comparison"&&/(^|_)(comparison|classification|state)$/.test(k)){
+              const tone=k==="comparison"?(r[k]==="concordant"?"cv-good":"cv-alert"):"";
+              return `<span class="cv-state ${tone}" title="${esc(r[k])}">${esc(reviewTerm(r[k]))}</span>`;
+            }
+            if(input&&["member_id","left","right"].includes(k)&&r[k])
+              return `<button type="button" class="cv-link" data-member="${esc(r[k])}">${esc(r[k])}</button>`;
+          }});
         panel.querySelector('[data-cv="previous"]').onclick=()=>show(tab,Math.max(0,skip-limit));
         panel.querySelector('[data-cv="next"]').onclick=()=>show(tab,skip+limit);
         if(focus&&tab==="members"&&rows.length===1)focus=rows[0].member_id;

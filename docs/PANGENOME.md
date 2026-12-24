@@ -47,6 +47,8 @@ GO 去掉三个根条目，GO 和 KEGG 各以有本库有效注释的合格群�
 
 ### 位点项目 ZIP
 
+可用[材料与文件向导](LOCUS_PROJECTS.md)填写材料、选择文件、预览并提交以下项目。在「泛基因家族」还可从排序 BAM 和独立基线 BED 提取读深，再导入剂量分析。
+
 项目根目录直接放置 `project.json`、`targets.tsv` 和每份材料的 `<code>.gff.gz`。两个流程的文件不可混用。以下为结构说明，替换括号内的标识和版本。材料代码以英文字母开头，仅含字母、数字及下划线，最长 12 个字符。代码和材料名均不重复。上传上限 512 MiB，ZIP 展开条目合计上限 1 GiB。表格不超过 48 MiB，目标最多 500 行。
 
 ```json
@@ -63,7 +65,7 @@ GO 去掉三个根条目，GO 和 KEGG 各以有本库有效注释的合格群�
 
 `targets.tsv` 使用 `code, locus_id, subgenome, query_id, seqid, start, end` 七列，可加 `gene_id, source, event, evidence`。列间使用制表符。每个材料与位点只列一次。坐标从 1 起且包含两端。三个坐标字段都填 `NA` 可搜索全组装。没有划分亚基因组时使用明确的范围标签，如 `nuclear`。指定的基因需有匹配 GFF3 记录。
 
-默认覆盖度 ≥0.90、一致性 ≥0.85、E 值 ≤10⁻⁵。查阅 `review.tsv`、`blast_hits.tsv`、原始 `*.tblastn.tsv` 和命令日志。成链的基因组片段与经相位校验的注释 CDS 命中分开报告。跨内含子的读框变化并不能证明移码。内部终止和假基因注释只支持候选。多位置强命中、注释不一致和冲突证据需人工复核。
+默认使用 tblastn。另可选择 miniprot 或双后端，分别验证 `miniprot --version` 和所需工具。默认覆盖度 ≥0.90、一致性 ≥0.85。仅 tblastn 使用 E 值 ≤10⁻⁵。查阅 `review.tsv`、所选后端的命中表和命令日志。双后端用 `absence_comparison.tsv` 并列核对两份原判。成链的基因组片段与经相位校验的注释 CDS 命中分开报告。跨内含子的读框变化并不能证明移码。内部终止和假基因注释只支持候选。多位置强命中、注释不一致和冲突证据需人工复核。
 
 | 分类 | 传入 `loci.tsv` 的含义 |
 | --- | --- |
@@ -85,6 +87,8 @@ GO 去掉三个根条目，GO 和 KEGG 各以有本库有效注释的合格群�
 **留存审计记录**。结果 ZIP 和日志含原始输入，可能包含本机路径和工具信息。请在本地保留，向他人分享前单独检查许可和敏感字段。
 
 ## English quick reference
+
+See [Locus projects and BAM depth](LOCUS_PROJECTS.md) for the four project wizards, optional splice-aware miniprot and dual-backend review, and extracting target depth from sorted BAMs.
 
 **Pangenome.** Import a UTF-8 table with one group per row and a column per material. Mark measured copy counts or binary presence explicitly. Preserve `NA` and specify outgroups. Advanced analyses use rows observed in every ingroup material and detected at least once. Complete rows with all zeros and incomplete rows are counted separately. The four mutually exclusive strata are core, private (one detection), soft core (at or above the threshold, below core) and other shared groups. The panel allows 2–200 ingroup materials, 150,000 rows, six million cells and a 24 MiB encoded request. A matrix containing only zeros and ones cannot establish copy dosage for CAFE5.
 

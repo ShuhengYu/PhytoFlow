@@ -20,9 +20,10 @@
     const token=++serial,alive=()=>token===serial&&root.isConnected;
     const Q=s=>root.querySelector(s),q=k=>Q(`[data-cv="${k}"]`);
     const keys=["members","loci","depth","expression","deg"];
-    let examples=false,formats;
+    let examples=false,formats,depthConfig;
     try{
       const [cfg,registry]=await Promise.all([get("/config"),InputFormats.catalog()]);
+      depthConfig=cfg;
       examples=cfg.examples;
       formats=Object.fromEntries(registry.map(r=>[r.id,r]));
     }catch(e){root.textContent=e.message;return;}
@@ -41,6 +42,7 @@
       <div class="cv-bar">${B("review",L("缺失位点核查","Review absence"))}${B("micro",L("微共线性锚定","Micro-synteny"))}
         ${B("haplotype",L("单倍型与启动子","Haplotypes & promoters"))}${B("sv",L("SV 交叉解析","SV intersections"))}</div>
       <p class="cv-note" data-source></p>
+      <div data-depth-panel></div>
       <div data-import-box>
         <div class="cv-fields">${keys.map(k=>field(names[k],`<input data-tsv="${k}" type="file" accept=".tsv,.txt"><small data-loaded="${k}"></small>`)).join("")}</div>
         ${B("clear",L("清空文件","Clear inputs"))}
@@ -140,6 +142,15 @@
     q("micro").onclick=()=>Comparative.open("micro");
     q("haplotype").onclick=()=>Comparative.open("haplotype");
     q("sv").onclick=()=>Comparative.open("sv");
+    DepthExtract.mount(Q("[data-depth-panel]"),depthConfig,(text,key)=>{
+      if(!alive())return;
+      if(q("analyze").disabled)throw Error(L("请等待当前表格操作结束","Wait for the current table operation"));
+      if(model.draft&&!confirm(L("清除格式片段并导入深度表？","Clear format excerpts and import depth?")))return;
+      if(!model.draft&&model.inputs.depth&&!confirm(L("替换当前深度表？其他表格保留。","Replace the current depth table? Other tables will be kept.")))return;
+      if(model.draft){model.inputs={};model.draft=false;}
+      model.inputs.depth={text,name:key+" · depth.tsv"};model.choice="upload";changed();sync();
+      return true;
+    });
     q("clear").onclick=()=>{model.inputs={};model.draft=false;model.values.subgenomes=Q('[data-param="subgenomes"]').value="";changed();sync();};
     q("export").onclick=async()=>{
       if(!model.request)return;

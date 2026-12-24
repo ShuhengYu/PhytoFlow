@@ -12,11 +12,11 @@ import zipfile
 if __package__:
     from .family import family
     from .species import species
-    from .tools import REQUIRES, Recorder, hash_file, inventory, need, save
+    from .tools import REQUIRES, Recorder, check_ssh_load, dependency_group, hash_file, inventory, need, save
 else:
     from family import family
     from species import species
-    from tools import REQUIRES, Recorder, hash_file, inventory, need, save
+    from tools import REQUIRES, Recorder, check_ssh_load, dependency_group, hash_file, inventory, need, save
 
 
 def fingerprints(folder):
@@ -45,12 +45,28 @@ def execute(root, settings, notify, cancelled):
             return state
         notify("preflight")
         preflight = inventory(root / "probe", settings)
+        if settings["backend"] == "ssh":
+            try:
+                preflight["admission"] = check_ssh_load(settings)
+            except (ValueError, OSError, AttributeError) as exc:
+                preflight["admission_error"] = str(exc)
         save(root / "preflight.json", preflight)
+        if not probe:
+            need("admission_error" not in preflight, preflight.get("admission_error", "Server busy"))
+        if settings["task"] == "depth_extract":
+            cap = preflight["capacity"]
+            streamed = sum(settings.get("depth_streams", {}).values())
+            need(cap["writable"] and (cap["disk"] or 0) >= settings["required_free_bytes"] - streamed,
+                 "Insufficient space for depth calculation / 读深计算可用空间不足")
+            need((cap["cpus"] or 0) >= settings["threads"] and
+                 (cap["available"] is None or cap["available"] >= settings["required_ram_bytes"]),
+                 "Check depth CPU and memory requirements / 核对读深任务所需 CPU 和内存")
         if not probe:
             need(files and files == settings["inputs"], "Input SHA-256 mismatch / 输入校验未通过")
             rec = Recorder(root, settings, preflight, notify, cancelled)
             task = settings["task"]
-            absent = preflight["missing"][task]
+            dependencies = dependency_group(settings)
+            absent = preflight["missing"][dependencies]
             need(not absent, "Unavailable tools / 工具缺失或版本未核实 " + ", ".join(absent) +
                  ". Open Tool Preflight to repair and retest / 请到工具预检修复后重新检查 " +
                  " ".join(preflight["tools"][t].get("repair","") for t in absent))
@@ -61,6 +77,18 @@ def execute(root, settings, notify, cancelled):
                 else:
                     from hap_alignment import align_loci
                 align_loci(rec)
+            elif task == "absence" and dependencies != "absence":
+                if __package__:
+                    from .miniprot_search import search
+                else:
+                    from miniprot_search import search
+                search(rec)
+            elif task == "depth_extract":
+                if __package__:
+                    from .depth_extract import extract
+                else:
+                    from depth_extract import extract
+                extract(rec)
             elif task=="absence":
                 if __package__:
                     from .locus_search import search
@@ -70,7 +98,7 @@ def execute(root, settings, notify, cancelled):
             else:
                 (family if task.startswith("family") else species)(rec)
             used = {c["tool"] for c in rec.commands if c["exit"] == 0}
-            need(set(REQUIRES[task]) - {"fastme", "mcl", "diamond" if task in ("orthology", "species") else ""} <= used,
+            need(set(REQUIRES[dependencies]) - {"fastme", "mcl", "diamond" if task in ("orthology", "species") else ""} <= used,
                  "Incomplete command record")
             need(files == fingerprints(root / "inputs"), "An input changed during execution")
         state.update(status="complete", stage="preflight" if probe else "analysis")

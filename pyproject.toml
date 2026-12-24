@@ -37,7 +37,7 @@ phytoflow = "phytoflow.main:cli"
 "phytoflow.evolution" = ["brassicaceae.pfatlas"]
 "phytoflow.charts" = ["land_110m.json"]
 "phytoflow.research" = ["fit.R"]
-"phytoflow.comparative" = ["schema.json", "tools.py", "family.py", "sequences.py", "species.py", "runtime.py", "locus_io.py", "locus_search.py", "hap_alignment.py"]
+"phytoflow.comparative" = ["schema.json", "tools.py", "family.py", "sequences.py", "species.py", "runtime.py", "locus_io.py", "locus_search.py", "hap_alignment.py", "miniprot_search.py", "depth_extract.py", "admission.py"]
 
 [tool.setuptools.packages.find]
 include = ["phytoflow*"]

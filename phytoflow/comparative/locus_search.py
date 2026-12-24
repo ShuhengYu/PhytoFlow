@@ -289,7 +289,7 @@ def check_cds(run, code, gff, genome, genes, candidates, qfile, labels, queries)
                 r.update(classification="annotated_present",state="present",gene_id=gid,review="genomic_hit_and_spliced_cds")
 
 
-def search(run):
+def search(run, *, dual=False):
     info=json.loads((run.inputs/"project.json").read_bytes())
     need(info["format"]=="phytoflow.absence/1","Wrong locus review project")
     rows=list(read_table(run.inputs/"targets.tsv"))
@@ -354,12 +354,14 @@ def search(run):
     review.sort(key=lambda r:(r["code"],r["locus_id"]))
     def values(r):
         return {k:("NA" if v is None else v) for k,v in r.items()}
-    table(run.out/"review.tsv",[values(r) for r in review])
+    prefix = "tblastn_" if dual else ""
+    table(run.out/(prefix+"review.tsv"),[values(r) for r in review])
     columns="accession locus_id subgenome state gene_id seqid start end strand source event evidence review".split()
-    table(run.out/"loci.tsv",[{k:values(r)[k] for k in columns} for r in review],columns)
+    table(run.out/(prefix+"loci.tsv"),[{k:values(r)[k] for k in columns} for r in review],columns)
     hit_columns=["code","query_id",*COLUMNS.split()[:-2],"seqid","start","end","strand","coverage"]
     table(run.out/"blast_hits.tsv",all_hits,hit_columns)
     run.stats.update(targets=len(rows),alignments=len(all_hits),classifications=dict(Counter(r["classification"] for r in review)),
                      states=dict(Counter(r["state"] for r in review)),outfmt="6 "+COLUMNS,
                      cds_supported=sum(r["cds_status"]=="supported" for r in review),
                      note="Genomic HSPs and annotated CDS alignments reported separately. Genome frame changes and stops can reflect introns. No hit alone is unknown.")
+    return review

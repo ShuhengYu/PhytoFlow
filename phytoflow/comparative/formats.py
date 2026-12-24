@@ -31,6 +31,10 @@ def _required(v):
 
 
 def _table(spec, raw):
+    if spec["id"] in {"depth_bams", "depth_targets_bed", "depth_reference_bed"}:
+        from .depth_extract import parse
+        fields, rows = parse(spec["id"], raw)
+        return len(rows), fields
     if spec["id"] in variant_inputs.FORMATS:
         return variant_inputs.check(spec["id"],raw)
     if spec["id"] in pan_views.VIEWS:

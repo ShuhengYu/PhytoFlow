@@ -93,6 +93,7 @@ def seal(work, state, archive):
                                  "GFF and feature starts/ends one-based inclusive" if state.get("task")=="sv" else
                                  "Aligned and CDS positions one-based, ref_after counts preceding bases, "
                                  "promoter bases relative to gene (-1 is nearest)" if state.get("task")=="haplotype" else
+                                 "BED windows zero-based half-open" if state.get("task")=="depth_extract" else
                                  "1-based inclusive"), receipt="run.json",
                     rng="Explicit seeds only where supported. null means not specified or not exposed by the tool.",
                     sharing="Local audit export. Check input permissions and redact host paths before sharing.")
@@ -121,6 +122,8 @@ TABLES = {
     "sv_families":"sv_families.tsv",
     "sv_enrichment":"sv_enrichment.tsv","sv_lengths":"sv_lengths.tsv","sv_shifts":"sv_shifts.tsv",
     "scope":"assembly_scope.tsv", "locus_review":"review.tsv", "locus_calls":"loci.tsv",
+    "miniprot_hits":"miniprot_hits.tsv", "absence_comparison":"absence_comparison.tsv",
+    "tblastn_review":"tblastn_review.tsv", "miniprot_review":"miniprot_review.tsv",
     "locus_hits":"blast_hits.tsv", "micro_sites":"sites.tsv", "micro_flanks":"flanks.tsv",
     "micro_pairs":"micro_pairs.tsv", "micro_links":"micro_links.tsv",
     "members":"members.tsv", "features":"structures.tsv", "properties":"properties.tsv",
