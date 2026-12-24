@@ -26,6 +26,22 @@ class FitOrigin(BaseModel):
     min_weight: float = Field(ge=0, le=1)
 
 
+class PanOptions(BaseModel):
+    """Explicit opt-in so older projects, binary datasets and two-sample studies retain their meaning."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
+    heaps: bool = False
+    permutations: int = Field(default=80, ge=10, le=500)
+    bootstrap: int = Field(default=200, ge=20, le=1000)
+    seed: int = Field(default=731, ge=1, le=2_147_483_647)
+    structure: bool = False
+    distance: str = Field(default="jaccard", pattern="^(jaccard|bray_curtis)$")
+    tree: str = Field(default="upgma", pattern="^(upgma|nj)$")
+    top: int = Field(default=20, ge=1, le=100)
+    features: str = ""
+    terms: str = ""
+    mapping: str = ""
+
+
 class Inputs(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
     analysis: str = ""
@@ -42,6 +58,7 @@ class Inputs(BaseModel):
     control: str = Field(default="", max_length=160)
     source: str = Field(default="reference", pattern="^(reference|denovo)$")
     matrix_type: str = Field(default="copies", pattern="^(copies|presence)$")
+    pan_options: PanOptions | None = None
     soft: float = Field(default=0.95, gt=0.5, le=1)
     weight: float = Field(default=0.1, ge=0, le=1)
     hub: float = Field(default=0.8, ge=0, le=1)
@@ -144,6 +161,13 @@ class Report:
                 buf.seek(0)
                 buf.truncate()
 
+    def text_file(self, name, text):
+        if self.archive:
+            data = text.encode("utf-8")
+            self.size += len(data)
+            check(self.size <= 96 * 1024**2, "Export exceeds 96 MiB / 请缩小输出规模")
+            self.archive.writestr(name, data)
+
     def finish(self, kind, inputs, preview):
         source = inputs.public_source(kind)
         if source:
@@ -158,6 +182,19 @@ class Report:
                                 "Original input is preserved in inputs.json.")
         if source:
             meta["study"] = source
+        if inputs.pan_options is not None:
+            options = inputs.pan_options
+            extra = {"features", "terms", "mapping"}
+            meta["pan_options"] = options.model_dump(exclude=extra)
+            meta["input_sha256"] = {}
+            for field in ("primary", "features", "terms", "mapping"):
+                text = inputs.primary if field == "primary" else getattr(options, field)
+                if text:
+                    meta["input_sha256"][field] = hashlib.sha256(text.encode()).hexdigest()
+                    if field != "primary":
+                        self.text_file("inputs/" + field + ".tsv", text)
+            meta["pan_methods"] = preview["plot"]["analyses"]["methods"]
+            meta["study_scope"] = "The public study attribution, if present, covers the original matrix only."
         self.archive.writestr("manifest.json", json.dumps(meta, indent=2, ensure_ascii=False))
         self.archive.writestr("inputs.json", payload)
         for name in ("primary", "secondary", "subset", "exclude"):

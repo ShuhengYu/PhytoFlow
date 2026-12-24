@@ -89,7 +89,11 @@ def seal(work, state, archive):
                 and p.relative_to(work).parts[0] not in {"trace-bin", "manifest.json"}]
     entries = {p.relative_to(work).as_posix():dict(sha256=hash_file(p), bytes=p.stat().st_size) for p in included}
     manifest = dict(format="phytoflow.comparative-result/1", version=__version__, files=entries,
-                    coordinates="1-based inclusive", receipt="run.json",
+                    coordinates=("SV: start0/end0 zero-based half-open, start2 zero-based; insertion cuts, "
+                                 "GFF and feature starts/ends one-based inclusive" if state.get("task")=="sv" else
+                                 "Aligned and CDS positions one-based, ref_after counts preceding bases, "
+                                 "promoter bases relative to gene (-1 is nearest)" if state.get("task")=="haplotype" else
+                                 "1-based inclusive"), receipt="run.json",
                     rng="Explicit seeds only where supported. null means not specified or not exposed by the tool.",
                     sharing="Local audit export. Check input permissions and redact host paths before sharing.")
     save(work / "manifest.json", manifest)
@@ -105,6 +109,20 @@ def seal(work, state, archive):
 
 
 TABLES = {
+    "hap_members":"hap_members.tsv", "hap_frequencies":"hap_frequencies.tsv",
+    "hap_diversity":"hap_diversity.tsv", "coding_changes":"coding_changes.tsv","hap_markers":"hap_markers.tsv",
+    "motif_comparison":"motif_comparison.tsv", "motif_sites":"motif_sites.tsv",
+    "hap_phenotypes":"hap_phenotypes.tsv", "hap_kw":"hap_kw.tsv", "hap_mw":"hap_mw.tsv",
+    "promoter_markers":"promoter_markers.tsv","promoter_diversity":"promoter_diversity.tsv",
+    "promoter_changes":"promoter_changes.tsv","promoter_frequencies":"promoter_frequencies.tsv",
+    "sv_variants":"sv_variants.tsv", "sv_hits":"sv_hits.tsv", "sv_genes":"sv_genes.tsv",
+    "sv_features":"sv_features.tsv", "sv_counts":"sv_counts.tsv","sv_excluded":"sv_excluded.tsv",
+    "sv_tests":"sv_tests.tsv","sv_samples":"sv_samples.tsv",
+    "sv_families":"sv_families.tsv",
+    "sv_enrichment":"sv_enrichment.tsv","sv_lengths":"sv_lengths.tsv","sv_shifts":"sv_shifts.tsv",
+    "scope":"assembly_scope.tsv", "locus_review":"review.tsv", "locus_calls":"loci.tsv",
+    "locus_hits":"blast_hits.tsv", "micro_sites":"sites.tsv", "micro_flanks":"flanks.tsv",
+    "micro_pairs":"micro_pairs.tsv", "micro_links":"micro_links.tsv",
     "members":"members.tsv", "features":"structures.tsv", "properties":"properties.tsv",
     "domains":"domains.tsv", "motifs":"motifs.tsv", "cis":"cis_sites.tsv", "anchors":"anchors.tsv",
     "reciprocal":"reciprocal.tsv", "rates":"yn00.tsv", "pairs":"pair_scope.tsv", "orthology":"orthogroups.tsv",

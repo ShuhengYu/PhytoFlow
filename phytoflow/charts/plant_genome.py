@@ -266,7 +266,7 @@ def haplotype_tile(c, o):
     fig = sheet(
         o,
         "Haplotype mosaic",
-        f"{len(haps)} haplotypes   /   {len(markers)} markers in physical order   ·   equally spaced columns",
+        f"{len(haps)} rows   /   {len(markers)} markers in coordinate order   ·   equally spaced columns",
     )
     ax = fig.add_axes([0.166, 0.176, 0.773, 0.596])
     tiles(ax, markers, haps)

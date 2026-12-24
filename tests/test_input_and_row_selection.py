@@ -20,7 +20,11 @@ def test_registry_has_unique_bilingual_formats_without_requiring_data_pack(monke
     monkeypatch.setattr(pack,"available",lambda:False)
     rows = json.loads(Path(formats.__file__).with_name("schema.json").read_bytes())
     index = formats.catalog()
-    assert rows==index and len({s["id"] for s in rows})==len(rows)==25
+    assert rows == index and len({s["id"] for s in rows}) == len(rows) == 43
+    assert {"hap_targets", "hap_sequences", "hap_motifs", "hap_traits",
+            "sv_vcf", "sv_bed", "sv_targets", "sv_genotypes", "sv_expression"} <= set(formats.SCHEMA)
+    assert {"pan_scores","pan_distances","pan_intersections"} <= set(formats.SCHEMA)
+    assert {"pan_features","pan_terms","pan_map","absence_targets","micro_targets","micro_homology"} <= set(formats.SCHEMA)
     assert set(formats.MODULES)=={s["module"] for s in rows}
     for item in rows:
         assert len(item["title"])==len(item["meaning"])==2

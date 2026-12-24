@@ -130,7 +130,8 @@ def test_missing_tools_block_run_and_leave_auditable_archive(monkeypatch, tmp_pa
     info = manager.status(task["key"])
     assert task["status"] == "queued" and info["status"] == "failed"
     assert "Unavailable tools" in info["error"]
-    assert len(info["preflight"]["tools"]) == 15
+    assert len(info["preflight"]["tools"]) == 16
+    assert "tblastn" in info["preflight"]["tools"] and tools.REQUIRES["absence"]==("tblastn",)
     assert all(r["state"] == "missing" and r["repair"] for r in info["preflight"]["tools"].values())
     target = manager.download(info["key"])
     with zipfile.ZipFile(target) as z:

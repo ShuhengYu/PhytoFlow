@@ -36,6 +36,10 @@ def target_machine():
 
 def allowed(name):
     name = name.replace("\\", "/").lower()
+    # PEP 610 records can contain a local wheel directory or private VCS URL.
+    # Keep version metadata and licenses, but never ship the installer origin.
+    if name.rsplit("/", 1)[-1] == "direct_url.json" or name.endswith(".egg-link"):
+        return False
     # The GTK hook collects the runner's entire icon store, including
     # unrelated commercial browsers and application logos. Use host themes.
     if sys.platform.startswith("linux") and "/share/icons/" in "/" + name:

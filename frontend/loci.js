@@ -38,10 +38,14 @@
         <p class="cv-note">${L("追踪材料 × 位点 × 成员。全基因组同源群频率和累积曲线请用泛基因组。","Track accessions × loci × members. Genome-wide group frequencies and accumulation curves are in Pan-genome.")}</p></div>
         ${B("genome",L("泛基因组 →","Pan-genome →"))}</div>
       <div class="cv-tabs">${Object.entries(choices()).filter(([k])=>examples||k==="upload").map(([k,v])=>`<button type="button" data-choice="${k}">${v}</button>`).join("")}</div>
+      <div class="cv-bar">${B("review",L("缺失位点核查","Review absence"))}${B("micro",L("微共线性锚定","Micro-synteny"))}
+        ${B("haplotype",L("单倍型与启动子","Haplotypes & promoters"))}${B("sv",L("SV 交叉解析","SV intersections"))}</div>
       <p class="cv-note" data-source></p>
       <div data-import-box>
         <div class="cv-fields">${keys.map(k=>field(names[k],`<input data-tsv="${k}" type="file" accept=".tsv,.txt"><small data-loaded="${k}"></small>`)).join("")}</div>
         ${B("clear",L("清空文件","Clear inputs"))}
+        ${field(L("预期亚基因组与顺序 · 留空自动识别","Expected subgenomes in order · blank to detect"),`<input type="text" placeholder="A,B,D  /  At,Dt" data-param="subgenomes" value="${esc(model.values.subgenomes||"")}">`)}
+        <p class="cv-caption">${L("按逗号分隔。若某一侧在全表都缺失，请明确列出预期标签。","Separate labels by commas. Declare a subgenome explicitly if it is missing from every row.")}</p>
         <details><summary>${L("必需字段与判定依据","Required fields and call criteria")}</summary>
           <dl class="cv-ledger">
             <dt>members</dt><dd>${required("members")} · ${L("无命中填 NA","Use NA for missing hits")}</dd>
@@ -84,11 +88,11 @@
       report.innerHTML=`<div class="cv-zone" data-overview>
         ${e?metrics([[L("表达行","Rows"),e.records],[L("缺失表达","Missing"),e.missing],[L("实测为零","Measured zero"),e.measured_zero],
           [L("配对行","Paired"),e.paired],[L("可估相关","Correlations"),t?`${t.correlations}/${t.strata}`:null],[L("分组对比","Pairwise"),t?.pairwise]]):""}
-        <div data-membership></div><div data-matrix></div><div data-plot></div></div>
+        <div data-membership></div><div data-matrix></div><div data-bias></div><div data-plot></div></div>
         ${data.tables.expression||data.tables.deg?`<div class="cv-zone" data-links></div>`:""}
         <div class="cv-zone"><h3>${L("可追溯结果表","Traceable tables")}</h3><div data-grids></div></div>
         <details class="cv-zone"><summary>${L("输入 SHA-256 与参数","Input SHA-256 & parameters")}</summary><pre class="cv-wrap">${esc(JSON.stringify({parameters:data.parameters,sources:data.sources,summary:s},null,2))}</pre></details>`;
-      for(const k of ["membership","matrix","plot"])LocusViews[k](Q(`[data-${k}]`),data);
+      for(const k of ["membership","matrix","bias","plot"])LocusViews[k](Q(`[data-${k}]`),data);
       if(Q("[data-links]"))LocusViews.links(Q("[data-links]"),data,fail);
       LocusViews.tabs(Q("[data-grids]"),data.tables);
     }
@@ -98,6 +102,10 @@
     async function run(){
       const req={};
       for(const c of root.querySelectorAll("[data-param]")){
+        if(c.dataset.param==="subgenomes"){
+          if(model.choice==="upload"&&c.value.trim())req.subgenomes=c.value.split(/[,，]/).map(x=>x.trim());
+          continue;
+        }
         if(!c.checkValidity()){Q("[data-settings]").open=true;c.reportValidity();return;}
         req[c.dataset.param]=c.value===""?null:c.valueAsNumber;
       }
@@ -128,7 +136,11 @@
     root.querySelectorAll("[data-param]").forEach(c=>c.oninput=()=>{model.values[c.dataset.param]=c.value;changed();});
     q("analyze").onclick=()=>run().catch(fail);
     q("genome").onclick=()=>Workspace.open("pan");
-    q("clear").onclick=()=>{model.inputs={};model.draft=false;changed();sync();};
+    q("review").onclick=()=>Comparative.open("absence");
+    q("micro").onclick=()=>Comparative.open("micro");
+    q("haplotype").onclick=()=>Comparative.open("haplotype");
+    q("sv").onclick=()=>Comparative.open("sv");
+    q("clear").onclick=()=>{model.inputs={};model.draft=false;model.values.subgenomes=Q('[data-param="subgenomes"]').value="";changed();sync();};
     q("export").onclick=async()=>{
       if(!model.request)return;
       lock(true);try{await exportPost("/loci?download=true",model.request,"PhytoFlow_loci_"+model.choice+".zip");}catch(e){fail(e);}finally{lock(false);}
@@ -143,5 +155,12 @@
     $("view-research").dataset.currentTool="";
     Workspace.open("panfamily");
   }
-  window.Loci={mount,loadDraft};
+  function loadReview(text,key){
+    if(Object.keys(model.inputs).length&&!confirm(L("用核查结果替换位点工作台的现有输入？","Replace the current locus draft with reviewed calls?")))return;
+    Object.assign(model,{inputs:{loci:{name:key+" · loci.tsv",text}},choice:"upload",draft:false,result:null,request:null});
+    model.values.subgenomes="";
+    $("view-research").dataset.currentTool="";
+    Workspace.open("panfamily");
+  }
+  window.Loci={mount,loadDraft,loadReview};
 })();

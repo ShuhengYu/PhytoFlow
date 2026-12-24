@@ -363,6 +363,9 @@ def render_enrich_bubble(df: pd.DataFrame, mapping: Dict[str, object], opts: Dic
             zorder=4,
         )
         cbar = chart_colorbar(fig, opts, sc, ax=ax, fraction=0.04, pad=0.03)
+        # Keep the continuous significance key editable in the exported SVG.
+        if cbar.solids is not None:
+            cbar.solids.set_rasterized(False)
         cbar.set_label(f"-log10({p_short})", fontweight="bold")
         for sample_cnt in sorted({int(round(c_min)), int(round(0.5 * (c_min + c_max))), int(round(c_max))}):
             sz = 55.0 + 260.0 * (sample_cnt - c_min) / max(1e-9, c_max - c_min)

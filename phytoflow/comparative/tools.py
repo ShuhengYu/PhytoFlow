@@ -22,6 +22,7 @@ else:
 
 # Names in the project are never executable names. Even the probes are fixed here.
 SPECS = {
+    "tblastn": (["tblastn"], ["-version"], r"tblastn:\s*([0-9.+]+)", "blast"),
     "hmmsearch": (["hmmsearch"], ["-h"], r"HMMER\s+([\d.]+\w*)", "hmmer"),
     "blastp": (["blastp"], ["-version"], r"blastp:\s*([0-9.+]+)", "blast"),
     "diamond": (["diamond"], ["version"], r"diamond version\s+([0-9.]+)", "diamond"),
@@ -42,6 +43,10 @@ FAMILY_TOOLS = ("hmmsearch", "blastp", "mafft", "trimal", "FastTree", "iqtree", 
 ORTHO_TOOLS = ("orthofinder", "diamond", "mcl", "fastme")
 TIME_TOOLS = ("mafft", "pal2nal", "mcmctree")
 REQUIRES = {
+    "haplotype": ("mafft", "pal2nal"),
+    "sv": (),
+    "absence": ("tblastn",),
+    "micro": (),
     "family": FAMILY_TOOLS + ("diamond", "MCScanX"),
     "family_tree": FAMILY_TOOLS,
     "orthology": ORTHO_TOOLS,
@@ -121,6 +126,9 @@ def detect(key, env, folder, backend):
     item = dict(tool=key, backend=backend, state="missing", path="", version="", package=package,
                 repair=f"Install {package} in the selected environment and recheck / 安装 {package} 后复检")
     found = next((p for n in aliases if (p := shutil.which(n, path=env["PATH"]))), None)
+    if key == "tblastn":
+        item["repair"] = ("Install BLAST+ in the selected environment (Ubuntu: sudo apt install ncbi-blast+), "
+                          "then check tblastn -version / 在目标环境安装 BLAST+，配置 bin 目录并复检")
     if not found:
         return item
     p = Path(found).absolute()
@@ -195,7 +203,8 @@ class Recorder:
         log = self.log / (label + ".stderr")
         stdout = output if output is not None else self.log / (label + ".stdout")
         start = time.monotonic()
-        rec = dict(tool=key, version=tool["version"], argv=args, cwd=cwd.relative_to(self.root).as_posix(),
+        rec = dict(tool=key, version=tool["version"], sha256=tool["sha256"],
+                   binary_sha256=tool.get("binary_sha256",tool["sha256"]), argv=args, cwd=cwd.relative_to(self.root).as_posix(),
                    seed=seed, stdout=stdout.relative_to(self.root).as_posix(),
                    stderr=log.relative_to(self.root).as_posix(), unix_time=time.time(), exit=None)
         self.commands.append(rec)

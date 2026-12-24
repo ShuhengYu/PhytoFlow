@@ -1,9 +1,31 @@
 import json
+import zipfile
 
 import pytest
 
 from scripts import desktop_notices as notices
 from scripts.smoke_desktop import verify_notices
+from scripts.verify_package import inspect_archive
+
+
+@pytest.mark.parametrize("platform", ["win32", "linux", "darwin"])
+def test_installer_origins_are_private_on_every_platform(monkeypatch, platform):
+    monkeypatch.setattr(notices.sys, "platform", platform)
+    assert not notices.allowed(r"example-1.0.dist-info\direct_url.json")
+    assert not notices.allowed("example-1.0.dist-info/DIRECT_URL.JSON")
+    assert not notices.allowed("packages/test.egg-link")
+    for sidecar in ("METADATA", "WHEEL", "licenses/LICENSE.txt", "NOTICE"):
+        assert notices.allowed("example-1.0.dist-info/" + sidecar)
+
+
+@pytest.mark.parametrize("unexpected", ["example.dist-info/direct_url.json", "local.egg-link"])
+def test_final_archive_rejects_install_locations(tmp_path, unexpected):
+    path = tmp_path / "desktop.zip"
+    with zipfile.ZipFile(path, "w") as bundle:
+        bundle.writestr("PhytoFlow/_internal/phytoflow/evolution/brassicaceae.pfatlas", b"")
+        bundle.writestr("PhytoFlow/_internal/" + unexpected, b"")
+    with pytest.raises(RuntimeError, match="installer origin"):
+        inspect_archive(path)
 
 
 def test_machine_uses_python_platform_when_windows_env_is_missing(monkeypatch):

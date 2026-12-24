@@ -107,6 +107,27 @@ def install_comparative(app, data_dir):
         with user_errors():
             return FileResponse(jobs.download(key), media_type="application/zip", filename=key+".zip")
 
+    @router.get("/jobs/{key}/neighborhood/{locus}")
+    def neighborhood(key: str,locus: str):
+        with user_errors():
+            sites=json.loads(jobs.verified_locus_file(key,"micro",locus+".json"))
+            return dict(sites=sites,svg=jobs.verified_locus_file(key,"micro",locus+".svg"))
+
+    @router.get("/jobs/{key}/variation")
+    def variation(key:str, item:str=Query("",max_length=12)):
+        with user_errors():
+            task=jobs.status(key,False)["task"]
+            need(task in {"haplotype","sv"},"Select a variation project / 请选变异分析结果")
+            name=item+".json" if item else "variation_index.json"
+            return json.loads(jobs.verified_locus_file(key,task,name))
+
+    @router.get("/jobs/{key}/locus-input")
+    def transfer_loci(key: str):
+        with user_errors():
+            text=jobs.verified_locus_file(key,"absence","loci.tsv")
+            dosage.analyze(dosage.Analysis(inputs={"loci":text}))
+            return dict(text=text,sha256=hashlib.sha256(text.encode()).hexdigest())
+
     @router.get("/file/example/{example}.zip")
     def template(example: str):
         with user_errors():

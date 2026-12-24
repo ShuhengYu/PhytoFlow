@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from phytoflow.core.gene_family import extract_plant_proteome_and_structures
 from phytoflow.evolution.jobs import Task, calibrated_tree
 from .bridge import unpack
-from .family import TAXON, label
+from .family import TAXON, label, validate_taxa
 from .pack import asset
 from .sequences import NAME
 from .tools import hash_file, need, save
@@ -75,13 +75,19 @@ def from_genome(folder, dest, code, taxon):
                  inputs={f.name:hash_file(f) for f in (genome, anno)})
 
 
-def stage(work, task, upload=None):
+def stage(work, task, upload=None, *, family_mode="cross_species", promoter_bp=1000):
     target = work / "inputs"
     target.mkdir()
     if task == "preflight":
         need(upload is None, "Preflight accepts no data")
         return
     family = task.startswith("family")
+    if task in {"haplotype","sv"}:
+        from .variant_project import stage as variant_stage
+        return variant_stage(target,task,upload,promoter_bp)
+    if task in {"absence", "micro"}:
+        from .locus_project import stage_locus
+        return stage_locus(target, task, upload)
     with TemporaryDirectory(dir=work.parent) as td:
         data = Path(td)
         if upload:
@@ -95,7 +101,10 @@ def stage(work, task, upload=None):
         need(isinstance(meta, dict), "Malformed project")
         if family:
             need(meta.get("format") == "phytoflow.family/1" and isinstance(meta.get("species"), list)
-                 and 2 <= len(meta["species"]) <= 26, "Use a multi-species family project")
+                 and 2 <= len(meta["species"]) <= 26, "Supply 2–26 family assemblies / 请提供 2–26 份组装")
+            validate_taxa(meta["species"], family_mode)
+            need(meta.get("family_mode", family_mode) == family_mode, "Project mode mismatch / 项目模式不符")
+            meta["family_mode"] = family_mode
             hmm = data / "family.hmm"
             need(hmm.is_file() and hmm.stat().st_size < 16*1024**2, "Supply family.hmm")
             shutil.copyfile(hmm, target / "family.hmm")
@@ -121,9 +130,6 @@ def stage(work, task, upload=None):
                     sources.update({code+".fna.gz", code+".gff.gz"})
                     from_genome(data, target / name, code, item)
             need({f.name for f in data.iterdir()}==sources, "Unexpected or ambiguous family project inputs")
-            taxa = meta["species"]
-            need(len({t["species"] for t in taxa})>=2 and len({tuple(t[k] for k in TAXON) for t in taxa})==len(taxa),
-                 "Use distinct assembly identities from at least two species")
         else:
             need(meta.get("format") == "phytoflow.orthology/1" and isinstance(meta.get("taxa"), dict),
                  "Use an orthology project with declared taxa")

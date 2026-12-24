@@ -129,6 +129,8 @@ def species_copies(inp):
             raise ValueError(f"{gid} · {s} 缺少拷贝数，未转入 / Missing copy count. Review or select complete rows.")
         check(all(v <= 999999 for v in values), f"{gid} · 拷贝数超出格式范围 / Use at most six digits per count")
         out.append("\t".join([gid, *map(str, values)]))
+    check(any(v>1 for _,values in rows for v in values),
+          "Binary-only input cannot establish copy dosage / 仅 0、1 的表无法判别是否为 PAV，禁止转入扩张收缩分析")
     return ("\n".join(out) + "\n").encode("utf8"), [s for s in samples if s in excluded], len(rows)
 
 
@@ -142,6 +144,40 @@ def _occupancy(k, missing, n, threshold):
     if k == 1:
         return "private"
     return "soft" if k / n >= threshold else "shared"
+
+
+def _pan_analyses(options, chart, names, inner, status, copies, report):
+    import numpy as np
+    from .pan_heaps import heaps
+    from .pan_structure import structure
+    from .pan_strata import strata
+
+    check(options.heaps or options.structure or options.features or options.terms,
+          "Select an analysis or attach a table / 请至少选择一项分析或提供附表")
+    check(not options.mapping or options.features or options.terms, "Mapping requires a table / 映射需配合附表使用")
+    check(not chart["binary"] or options.distance=="jaccard",
+          "Bray–Curtis requires measured counts / 二元 PAV 只能使用 Jaccard 距离")
+    classes=chart["classes"]
+    valid=[i for i,r in enumerate(status) if r[2]>0 and not r[4]]
+    check(valid,"No complete detected groups / 过滤后没有完整且检出的内群同源群")
+    out=dict(eligible=len(valid),excluded_missing=classes["uncertain"],excluded_zero=classes["absent"],
+             outgroup=len(names)-len(inner),methods={})
+    if options.heaps or options.structure:
+        matrix=np.array([[copies[i][j] for j in inner] for i in valid],dtype=np.int64)
+        presence=matrix>0
+        if options.structure and options.distance=="bray_curtis":
+            check(np.any(matrix>1),"Binary-only data require Jaccard / 全为 0、1 的矩阵请使用 Jaccard")
+        if options.heaps:
+            out["heaps"]=heaps(presence,options,report)
+        if options.structure:
+            out["structure"]=structure(matrix,presence,[names[i] for i in inner],options,report)
+        del matrix,presence
+    if options.features or options.terms:
+        out.update(strata(options,{r[0]:r[1] for r in status},report))
+    out["methods"]={k:v["method"] for k,v in out.items() if isinstance(v,dict) and "method" in v}
+    report.write("analysis_scope.tsv",["eligible","excluded_missing","excluded_zero","outgroup"],
+                 [[out[k] for k in ("eligible","excluded_missing","excluded_zero","outgroup")]])
+    return out
 
 
 def pan(inp, report):
@@ -201,7 +237,10 @@ def pan(inp, report):
             buckets[s[1]].append([s[0], s[1], [c[i] for i in indices[:24]]])
     chart = dict(classes={k: counts[k] for k in classes}, materials=[samples[i] for i in indices[:24]],
                  heat=[v for bucket in buckets.values() for v in bucket], curve=curve, n=n, totals=totals,
-                 occupancy=[histogram[k] for k in range(1, n + 1)], soft=inp.soft, binary=binary)
+                 occupancy=[histogram[k] for k in range(1, n + 1)], soft=inp.soft, binary=binary,
+                 binary_only=binary or not any(v is not None and v>1 for c in copies for v in c))
+    if inp.pan_options is not None:
+        chart["analyses"]=_pan_analyses(inp.pan_options,chart,samples,inner,status,copies,report)
     return result({"ingroup": n, "outgroup": len(excluded), "groups": len(status), "uncertain": counts["uncertain"]},
                   keys, status, chart,
                   "Only ingroup columns determine classes. Missing calls make that row uncertain. "

@@ -32,9 +32,9 @@ def _as_list(val: object) -> List[str]:
     return []
 
 
-def _matrix_artist(ax, matrix, cmap, vmin, vmax, aspect):
+def _matrix_artist(ax, matrix, cmap, vmin, vmax, aspect, *, vector=False):
     """Editable vector cells for ordinary plates, bounded rasters for dense matrices."""
-    if matrix.size > 4096:
+    if not vector and matrix.size > 4096:
         return ax.imshow(matrix, aspect=aspect, cmap=cmap, vmin=vmin, vmax=vmax, interpolation="nearest")
     height, width = matrix.shape
     artist = ax.pcolormesh(np.arange(width+1)-.5, np.arange(height+1)-.5, matrix, shading="flat",
@@ -158,7 +158,13 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
     val_cols = _as_list(mapping.get("values"))
     if not val_cols:
         val_cols = [c for c in df.columns if c != id_col and numeric_series(df, c).notna().mean() >= 0.8]
-    if len(val_cols) > MAX_CLUSTER_COLS:
+    ordered=opts.get("preset")=="distance"
+    if ordered:
+        from phytoflow.comparative.pan_views import validate
+        if len(df)>200 or len(val_cols)>200 or opts.get("cluster_rows") or opts.get("cluster_cols"):
+            raise ValueError("Ordered distance requires ≤200 materials and both clustering switches off / 有序距离矩阵最多 200 份材料，请关闭行列再聚类")
+        validate("pan_distances",["material",*val_cols],df[[id_col,*val_cols]].values.tolist())
+    elif len(val_cols) > MAX_CLUSTER_COLS:
         raise ValueError(f"Select up to {MAX_CLUSTER_COLS} columns / 聚类热图最多显示 {MAX_CLUSTER_COLS} 列，请明确选择样本")
     if len(set(val_cols)) != len(val_cols) or id_col in val_cols:
         raise ValueError("Choose distinct matrix columns apart from row ID / 样本列不能重复或包含行名称列")
@@ -186,7 +192,7 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
         note = f"Top {MAX_CLUSTER_ROWS} high-variance rows displayed"
 
     preset = str(opts.get("preset", "row_zscore"))
-    if preset not in {"raw_counts", "log2_zscore", "row_zscore"}:
+    if preset not in {"raw_counts", "log2_zscore", "row_zscore","distance"}:
         raise ValueError("Unknown scaling preset / 未识别的标准化选项，请明确选择变换方法。")
     # Keep unclipped `cluster_mat` for dendrogram linkage so visual color-scale clipping NEVER alters clustering!
     if preset == "log2_zscore":
@@ -196,10 +202,10 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
         cluster_mat = (base - np.mean(base, axis=1, keepdims=True)) / sd
         display_mat = np.clip(cluster_mat, -2.5, 2.5)
         cbar_lbl, diverging, vmin, vmax = "Row Z-score (log2)", True, -2.5, 2.5
-    elif preset == "raw_counts":
+    elif preset in {"raw_counts","distance"}:
         cluster_mat = raw_mat.copy()
         display_mat = raw_mat.copy()
-        cbar_lbl, diverging = "Value / Count", False
+        cbar_lbl, diverging = "Distance" if ordered else "Value / Count", False
         vmin, vmax = float(np.min(display_mat)), float(np.max(display_mat))
         if vmin < 0:
             vmax = max(-vmin, vmax)
@@ -213,8 +219,8 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
         display_mat = np.clip(cluster_mat, -2.5, 2.5)
         cbar_lbl, diverging, vmin, vmax = "Row Z-score", True, -2.5, 2.5
 
-    cluster_rows = bool(opts.get("cluster_rows", True)) and cluster_mat.shape[0] >= 3
-    cluster_cols = bool(opts.get("cluster_cols", True)) and cluster_mat.shape[1] >= 3
+    cluster_rows = not ordered and bool(opts.get("cluster_rows", True)) and cluster_mat.shape[0] >= 3
+    cluster_cols = not ordered and bool(opts.get("cluster_cols", True)) and cluster_mat.shape[1] >= 3
 
     row_Z = linkage(cluster_mat, method="average", metric="euclidean") if cluster_rows else None
     col_Z = linkage(cluster_mat.T, method="average", metric="euclidean") if cluster_cols else None
@@ -227,7 +233,7 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
     col_labels_ord = [val_cols[i] for i in col_order]
 
     fig = plt.figure(figsize=(float(opts.get("width", 8.8)), float(opts.get("height", 6.6))))
-    has_row_labels = len(row_labels_ord) <= 45
+    has_row_labels = ordered or len(row_labels_ord) <= 45
     gs = gridspec.GridSpec(
         2, 4,
         width_ratios=[1.15 if cluster_rows else 0.05, 5.8, 1.55 if has_row_labels else 0.12, 0.34],
@@ -249,13 +255,14 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
 
     ax_hm = fig.add_subplot(gs[1, 1])
     cmap = get_cmap(opts, diverging=diverging)
-    im = _matrix_artist(ax_hm, mat_ord, cmap, vmin, vmax, "auto")
-    ax_hm.set_xticks(np.arange(len(col_labels_ord)))
-    ax_hm.set_xticklabels(col_labels_ord,
+    im = _matrix_artist(ax_hm, mat_ord, cmap, vmin, vmax, "auto", vector=ordered)
+    pitch = max(1,int(np.ceil(len(col_labels_ord)/90))) if ordered else 1
+    ax_hm.set_xticks(np.arange(0,len(col_labels_ord),pitch))
+    ax_hm.set_xticklabels(col_labels_ord[::pitch],
                           fontsize=max(7.0, 9.0 - len(col_labels_ord) * 0.08))
     if has_row_labels:
-        ax_hm.set_yticks(np.arange(len(row_labels_ord)))
-        ax_hm.set_yticklabels(row_labels_ord, fontsize=max(6.4, 8.6 - len(row_labels_ord) * 0.06))
+        ax_hm.set_yticks(np.arange(0,len(row_labels_ord),pitch))
+        ax_hm.set_yticklabels(row_labels_ord[::pitch], fontsize=max(6.4, 8.6 - len(row_labels_ord) * 0.06))
         ax_hm.yaxis.tick_right()
     else:
         ax_hm.set_yticks([])
@@ -267,7 +274,7 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
                 # Display limits apply only to color. Preserve extreme and near-zero values in labels.
                 v = actual[i, j]
                 tc = contrast_ink(color_map((mat_ord[i, j]-vmin)/(vmax-vmin)))
-                txt = f"{v:.3g}" if preset == "raw_counts" or 0 < abs(v) < .05 else f"{v:.1f}"
+                txt = f"{v:.3g}" if preset in {"raw_counts","distance"} or 0 < abs(v) < .05 else f"{v:.1f}"
                 ax_hm.text(j, i, txt, ha="center", va="center", fontsize=6.6, color=tc)
 
     ax_cb = fig.add_subplot(gs[1, 3])
@@ -277,6 +284,8 @@ def render_cluster_heatmap(df: pd.DataFrame, mapping: Dict[str, object], opts: D
     cbar.set_label(cbar_lbl, fontweight="bold", fontsize=8.8)
 
     title_str = str(opts.get("title") or "Hierarchical Clustered Heatmap")
+    if pitch>1:
+        note=f"Axis labels every {pitch} materials, all distances shown"
     if note:
         title_str = f"{title_str} ({note})"
     fig.suptitle(title_str, fontsize=11.5, fontweight="bold", y=0.98)
@@ -404,26 +413,39 @@ def render_venn_petal(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
 
 
 def render_upset_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
-    sets = _extract_sets(df, _as_list(mapping.get("sets")))
-    names = list(sets.keys())
-    n_sets = len(names)
     max_inter = max(4, min(int(opts.get("max_intersections", 15)), 30))
     min_size = max(1, int(opts.get("min_size", 1)))
-
-    # Compute exact exclusive intersection counts via bitmask membership
-    membership: Dict[str, int] = defaultdict(int)
-    for bit, nm in enumerate(names):
-        for item in sets[nm]:
-            membership[item] |= 1 << bit
+    cols=_as_list(mapping.get("sets"))
     mask_counts: Dict[int, int] = defaultdict(int)
-    for m in membership.values():
-        mask_counts[m] += 1
+    if opts.get("patterns"):
+        from phytoflow.comparative.pan_views import validate
+        if len(df)>200 or cols!=list(df.columns):
+            raise ValueError("Use all pattern columns in order / 转入全部组合列并保留原顺序")
+        weights,binary=validate("pan_intersections",cols,df.values.tolist())
+        names=cols[1:]
+        for count,row in zip(weights,binary):
+            mask_counts[sum(1<<i for i,v in enumerate(row) if v)]=count
+        set_sizes=(np.asarray(weights)@binary).tolist()
+    else:
+        sets = _extract_sets(df,cols)
+        names = list(sets.keys())
+        membership: Dict[str, int] = defaultdict(int)
+        for bit, nm in enumerate(names):
+            for item in sets[nm]:
+                membership[item] |= 1 << bit
+        for m in membership.values():
+            mask_counts[m] += 1
+        set_sizes = [len(sets[nm]) for nm in names]
+    n_sets = len(names)
 
     ranked = [(m, c) for m, c in mask_counts.items() if c >= min_size]
     # For equal size and degree, preserve the first participating input
     # column, then break residual ties by mask before applying the cutoff.
     # The traversal order of set members varies between Python processes.
-    ranked.sort(key=lambda x: (-x[1], -bin(x[0]).count("1"), x[0] & -x[0], x[0]))
+    if opts.get("patterns"):
+        ranked.sort(key=lambda x:-x[1])
+    else:
+        ranked.sort(key=lambda x: (-x[1], -bin(x[0]).count("1"), x[0] & -x[0], x[0]))
     ranked = ranked[:max_inter]
     if not ranked:
         raise ValueError("No intersections meet the minimum size threshold.")
@@ -432,7 +454,13 @@ def render_upset_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
     primary_col = colors[0]
 
     fig = plt.figure(figsize=(float(opts.get("width", 9.0)), float(opts.get("height", 5.8))))
-    gs = gridspec.GridSpec(2, 2, width_ratios=[1.8, 5.2], height_ratios=[3.2, 2.2], wspace=0.06, hspace=0.08)
+    weighted=bool(opts.get("patterns"))
+    # A transferred accession panel can contain many more rows than a set-list figure.
+    row_space=min(11.,max(2.2,n_sets*.126)) if weighted else 2.2
+    gs = gridspec.GridSpec(2, 2, width_ratios=[1.8, 5.2], height_ratios=[3.2, row_space], wspace=0.06, hspace=0.08)
+    pitch=fig.get_figheight()*72*.77*row_space/(3.2+row_space)/n_sets
+    dot=min(8.,max(1.5,pitch*.72)) if weighted else 8.
+    density=max(1,int(np.ceil(8/max(pitch,.1)))) if weighted else 1
 
     # Top-right: Intersection size bars
     ax_top = fig.add_subplot(gs[0, 1])
@@ -450,14 +478,13 @@ def render_upset_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
     # Bottom-left: Set size horizontal bars
     ax_left = fig.add_subplot(gs[1, 0])
     ys = np.arange(n_sets)
-    set_sizes = [len(sets[nm]) for nm in names]
     ax_left.barh(ys, set_sizes, height=0.58, color=colors[:n_sets], alpha=0.85, edgecolor="white")
-    for y, sz in zip(ys, set_sizes):
+    for y, sz in zip(ys[::density], set_sizes[::density]):
         ax_left.text(sz + max(set_sizes) * 0.04, y, str(sz), ha="right", va="center", fontsize=8.0, color="#334155")
     ax_left.set_xlim(max(set_sizes) * 1.34, 0)
     ax_left.set_ylim(n_sets - 0.5, -0.5)
     ax_left.set_yticks([])
-    ax_left.set_xlabel("Set Size", fontweight="bold")
+    ax_left.set_xlabel("Groups in supplied patterns" if weighted else "Set Size", fontweight="bold")
     ax_left.spines["top"].set_visible(False)
     ax_left.spines["left"].set_visible(False)
 
@@ -470,20 +497,23 @@ def render_upset_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[s
         active = [bit for bit in range(n_sets) if mask & (1 << bit)]
         inactive = [bit for bit in range(n_sets) if not (mask & (1 << bit))]
         if len(active) >= 2:
-            ax_mat.plot([xi, xi], [min(active), max(active)], color="#0F172A", lw=2.0, zorder=2)
-        ax_mat.scatter(np.full(len(inactive), xi), inactive, s=48, color="#E2E8F0", zorder=3)
-        ax_mat.scatter(np.full(len(active), xi), active, s=64, color="#0F172A", zorder=4)
+            ax_mat.plot([xi, xi], [min(active), max(active)], color="#0F172A", lw=dot*.25, zorder=2)
+        ax_mat.scatter(np.full(len(inactive), xi), inactive, s=dot**2*.75, color="#E2E8F0", zorder=3,linewidths=0)
+        ax_mat.scatter(np.full(len(active), xi), active, s=dot**2, color="#0F172A", zorder=4,linewidths=0)
 
     ax_mat.set_xlim(-0.6, len(ranked) - 0.4)
     ax_mat.set_ylim(n_sets - 0.5, -0.5)
-    ax_mat.set_yticks(ys)
-    ax_mat.set_yticklabels(names, fontsize=8.8, fontweight="bold")
+    ax_mat.set_yticks(ys[::density])
+    ax_mat.set_yticklabels(names[::density], fontsize=8.8, fontweight="bold")
     ax_mat.yaxis.tick_right()
     ax_mat.set_xticks([])
     for sp in ("top", "right", "bottom", "left"):
         ax_mat.spines[sp].set_visible(False)
 
-    fig.suptitle(str(opts.get("title") or f"UpSet Multi-Set Intersection ({n_sets} Sets)"), fontsize=11.8, fontweight="bold", y=0.97)
+    title=str(opts.get("title") or f"UpSet Multi-Set Intersection ({n_sets} Sets)")
+    if density>1:
+        title+=f" · labels every {density} rows"
+    fig.suptitle(title, fontsize=11.8, fontweight="bold", y=0.97)
     fig.subplots_adjust(left=0.06, right=0.86, top=0.90, bottom=0.10)
     finish_figure(fig, opts, tight=False)
     return fig, {"n_sets": n_sets, "n_intersections": len(ranked)}

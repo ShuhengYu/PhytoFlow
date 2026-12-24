@@ -10,6 +10,16 @@
   margin: 0 0 18px;
   overflow-wrap: anywhere;
 }
+
+.cv .va-controls {align-items:end;gap:10px;margin-block:10px}
+.cv .va-controls .cv-field {min-width:min(220px,100%);max-width:min(100%,460px)}
+.cv .va-controls select {text-overflow:ellipsis;width:100%}
+.cv .va-page {display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cv [data-variation] .pa-figure svg {min-width:740px}
+.cv [data-variation] [data-pick] {cursor:pointer}
+.cv [data-variation] [data-pick]:is(:hover,:focus) {outline:2px solid #359485;outline-offset:1px}
+.cv [data-vdetail] {border-left:3px solid var(--accent);padding-inline:10px;min-height:1.7em}
+.cv [data-variation] .cv-note {overflow-wrap:anywhere}
 [data-theme=dark] .cv { --cv-b: #eca479; }
 .cv *, .cv *::before, .cv *::after { box-sizing: border-box; }
 .cv :is(div,section,header,label,details) { min-width: 0; }

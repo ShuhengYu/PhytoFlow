@@ -1,5 +1,9 @@
 # Comparative plant workflows · 多物种与位点分析
 
+See the [pan-genome and pan-family guide](PANGENOME.md) for accumulation, stratified statistics, within-species inputs, locus review, micro-synteny and subgenome comparisons.
+
+For coding haplotypes, promoter matches, phenotype comparisons and structural variants on an annotated genome, see [Haplotypes, promoters and structural variants](VARIANTS.md).
+
 ## Start with a trusted toolchain
 
 Open **Tool Preflight** and choose a backend. Add trusted executable directories in search order, one absolute directory per line. Rerun the scan after any change. A version probe checks visibility and identity. Run a small, known project to check dependencies, numerical output and resource limits before a larger job.
@@ -30,7 +34,7 @@ Use a flat ZIP with UTF-8 `project.json` at its root, tab-separated tables with 
 
 ### Joint family analysis
 
-Set `format` to `phytoflow.family/1`. Set `species` to an array of 2–26 assembly objects spanning at least two species. Each object needs `code`, `species`, `accession`, `assembly_version` and `annotation_version`. An accession should identify the biological material consistently across related inputs. Include a protein profile named `family.hmm`.
+Set `format` to `phytoflow.family/1`. Set `species` to an array of 2–26 assembly objects. The default `cross_species` mode requires at least two species. For a single species select `within_species` and provide distinct accessions. A declared `family_mode` must match the task. Each object needs `code`, `species`, `accession`, `assembly_version` and `annotation_version`. An accession should identify the biological material consistently across related inputs. Include a protein profile named `family.hmm`.
 
 For each code choose one route.
 

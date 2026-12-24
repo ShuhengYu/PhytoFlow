@@ -57,6 +57,17 @@ def grouped(x, y, keys):
     pairwise = []
     if len(groups)<2 or np.ptp(y)==0:
         return result, pairwise
+    h,p=kruskal_test(y,groups)
+    result.update(kruskal=h,kruskal_p=p)
+    for a,b in combinations(observed,2):
+        va,vb=y[labels==a],y[labels==b]
+        u,p,method=mann_whitney_test(va,vb)
+        pairwise.append(dict(**keys, low="3+" if a==3 else str(int(a)), high="3+" if b==3 else str(int(b)),
+                             n_low=len(va),n_high=len(vb),U=u,mann_whitney_p=p,method=method))
+    return result,pairwise
+
+
+def kruskal_test(y,groups):
     # Rank ties are carried through every enumeration. The variance correction is permutation-invariant.
     n = len(y)
     h, p = stats.kruskal(*(y[w] for w in groups))
@@ -66,20 +77,19 @@ def grouped(x, y, keys):
         def statistic(matrix):
             return sum(w.sum() * (matrix[:,w].mean(axis=1)-(n+1)/2)**2 for w in groups)
         p = extreme(statistic(samples), float(statistic(ranks[None,:])[0]))
-    result.update(kruskal=float(h), kruskal_p=float(p))
-    for a, b in combinations(observed, 2):
-        va,vb=y[labels==a],y[labels==b]
-        na,nb=len(va),len(vb)
-        u, p = stats.mannwhitneyu(va,vb,alternative="two-sided",method="asymptotic")
-        method = "normal_approximation"
-        if na+nb <= 12:
-            rank=stats.rankdata(np.r_[va,vb])
-            null=np.array([rank[list(idx)].sum()-na*(na+1)/2 for idx in combinations(range(na+nb),na)])
-            p=extreme(abs(null-na*nb/2),abs(u-na*nb/2))
-            method="exact_permutation"
-        pairwise.append(dict(**keys, low="3+" if a==3 else str(int(a)), high="3+" if b==3 else str(int(b)),
-                             n_low=na,n_high=nb,U=float(u),mann_whitney_p=float(p),method=method))
-    return result,pairwise
+    return float(h),float(p)
+
+
+def mann_whitney_test(va,vb):
+    na,nb=len(va),len(vb)
+    u,p=stats.mannwhitneyu(va,vb,alternative="two-sided",method="asymptotic")
+    method="normal_approximation"
+    if na+nb<=12:
+        rank=stats.rankdata(np.r_[va,vb])
+        null=np.array([rank[list(idx)].sum()-na*(na+1)/2 for idx in combinations(range(na+nb),na)])
+        p=extreme(abs(null-na*nb/2),abs(u-na*nb/2))
+        method="exact_permutation"
+    return float(u),float(p),method
 
 
 def scaling(x,y):

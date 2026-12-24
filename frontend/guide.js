@@ -66,7 +66,7 @@ window.StudyGuide=(()=>{
       ["核对命中边界、结构和序列，再选择同一标准的已完成任务做多物种比较。","Inspect hit boundaries and structures. Combine jobs using the same search criteria."],
       ["同源检索给出候选。注意异构体、结构域组合和缺失注释。","Review isoforms, domain architecture and incomplete annotation before accepting candidates."]],
     family:[
-      "多物种 基因家族 参考 WRKY 蛋白 pI 长度 species M3 family comparative homologs",
+      "多物种 材料 基因家族 单倍型 启动子 结构变异 缺失 微共线性 WRKY 蛋白 pI 长度 species M3 family comparative homologs haplotype promoter Tajima SV VCF BED synteny",
       ["成员表或多个已完成家族任务","Member table or multiple completed family jobs"],
       ["不同参考的成员数量与长度是否一致？","How do member counts vary across references?"],
       ["示例按物种与基因 ID 组合去重。核对外类群，并比较数量和长度。","Members must be unique by species plus gene ID. Check outgroups and compare member counts and lengths."],

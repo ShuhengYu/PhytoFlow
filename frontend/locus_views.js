@@ -9,7 +9,7 @@
     members:L("成员与来源","Membership"),loci:L("坐标与邻域","Locus evidence"),annotation:L("注释拷贝数","Annotated copies"),
     duplications:L("重复类型","Duplication classes"),spectrum:L("检出分数","Detection"),depth:L("深度证据","Read depth"),
     expression:L("表达量","Expression"),tests:L("剂量检验","Dosage tests"),pairwise:"Mann–Whitney",
-    deg:L("差异检验","DEG"),bias:L("A/C 偏倚","A/C bias"),linkage:L("联动总表","Joined evidence"),
+    deg:L("差异检验","DEG"),bias:L("亚基因组偏倚","Subgenome bias"),linkage:L("联动总表","Joined evidence"),
     unmatched_depth:L("未匹配深度","Unmatched depth")
   });
   function badge(r,k){
@@ -192,5 +192,71 @@
     const bio=root.querySelector('[data-cv="bio"]');if(bio)bio.onclick=()=>chart().catch(onError);
     root.querySelector('[data-cv="ev"]').onclick=()=>evidence().catch(onError);
   }
-  window.LocusViews={membership,matrix,plot,tabs,links,names};
+  function bias(root,data){
+    const s=data.summary.bias,rows=data.tables.bias;
+    if(!s)return;
+    if(!rows?.length||s.labels.length<2){
+      root.innerHTML=`<p class="cv-caption">${L("不足两个亚基因组，份额比较不可用。","Fewer than two subgenomes. No share comparison.")}</p>`;
+      return;
+    }
+    const title=L("亚基因组份额","Subgenome shares");
+    const total=rows.length;
+    root.innerHTML=`<h3>${title} · ${esc(s.labels.join(" / "))}</h3>
+      ${metrics([[L("分层","Strata"),total],[L("表达可计算","Expression"),s.expression.measured||0],
+        [L("剂量可计算","Dose"),s.dose.measured||0],[L("标签缺失行","Unlabelled rows"),s.unlabelled]])}
+      <p class="cv-caption">${s.declared?L("按声明顺序。","Declared order. "):L("按已观测标签排序。","Observed labels in sorted order. ")}
+      ${L("在同一样本和单位内比较。各侧需唯一且分母为正。份额差为表达份额减剂量份额，零值不加伪计数。","Matched samples and units only. Each side must be unique with positive totals. Difference is expression share minus dose share. No pseudocounts.")}</p>
+      <div class="cv-bar">${field(L("分层序号","Stratum"),`<input type="number" data-stratum min="1" max="${total}" step="1" value="1">`)}
+        ${B("earlier","←")}${B("later","→")}<input type="search" data-query placeholder="${L("位点或样本 ID","Locus or sample ID")}">
+        ${B("locate",L("定位","Find"))}</div>
+      <div data-share></div><div role="alert" hidden></div>`;
+    const select=root.querySelector("[data-stratum]"),err=root.querySelector('[role=alert]'),q=k=>root.querySelector(`[data-cv="${k}"]`);
+    const fail=e=>ComparativeUI.msg(err,e.message,"error");
+    function draw(idx){
+      if(idx<0||idx>=total||!Number.isInteger(idx)){fail(Error(L("未找到该分层","Stratum unavailable")));return;}
+      ComparativeUI.msg(err,"");select.value=idx+1;
+      q("earlier").disabled=!idx;q("later").disabled=idx===total-1;
+      const r=rows[idx],items=s.labels.map((name,j)=>({subgenome:name,expression:r["expression_"+(j+1)],
+        expression_share:r["expression_share_"+(j+1)],dose:r["dose_"+(j+1)],dose_share:r["dose_share_"+(j+1)],
+        difference:r["share_difference_"+(j+1)]}));
+      const cap=[r.accession,r.locus_id,r.sample_id,r.generation,r.line,r.tissue,r.condition,r.unit].filter(Boolean).join(" · ");
+      const series=[[L("表达","Expression"),"expression_share","#16796e"],[L("剂量","Dose"),"dose_share","#d18744"]];
+      const ready=series.filter(([,key])=>items.every(g=>g[key]!=null));
+      const h=130+items.length*50;
+      const svg=ready.length?`<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(title)}" width="820" height="${h}" viewBox="0 0 820 ${h}" font-family="Arial,sans-serif">
+        <rect width="820" height="${h}" fill="white"/><text x="25" y="30" font-size="16" font-weight="bold" fill="#163c34">${esc(title)} · ${idx+1} / ${total}</text>
+        <text x="25" y="52" font-size="12" fill="#375950">${esc(cap.length>93?cap.slice(0,92)+"…":cap)}</text>
+        ${series.map(([n,k,c],j)=>`<rect x="${30+j*165}" y="65" width="14" height="10" fill="${c}"/><text x="${50+j*165}" y="75" fill="#203d38" font-size="12">${n}</text>`).join("")}
+        ${items.map((g,j)=>`<text x="24" y="${110+50*j}" fill="#183833" font-size="13">${esc(g.subgenome.slice(0,12))}</text>${series.map(([,k,c],i)=>{
+          const v=g[k],y=91+50*j+i*17;
+          return (v==null?"":`<rect x="145" y="${y}" width="580" height="12" fill="#edf4f2"/><rect x="145" y="${y}" width="${v*580}" height="12" fill="${c}"/>`)+
+            `<text x="740" y="${y+11}" fill="#203d38" font-size="12">${v==null?"NA":(100*v).toFixed(2)+"%"}</text>`;
+        }).join("")}`).join("")}</svg>`:"";
+      root.querySelector("[data-share]").innerHTML=`<div class="cv-caption">${esc(cap)}</div>
+        ${metrics([[L("表达状态","Expression status"),r.status],[L("剂量状态","Dose status"),r.dose_status],
+          ...(s.labels.length===2?[["log₂("+s.labels.join("/")+")",show(r.log2_sub1_sub2)]]:[])])}
+        ${svg?`<figure class="pa-figure">${svg}</figure><div class="cv-bar">${B("share-svg",L("保存 SVG","Save SVG"))}${B("share-studio",L("工坊 · 可用份额","Studio · Available shares"))}</div>`:
+          `<p class="cv-caption">${L("所选分层缺测、重复或分母为零，无法绘图。","Missing, ambiguous or zero totals. No share plot available.")}</p>`}
+        ${table(items)}`;
+      if(svg){
+        q("share-svg").onclick=async()=>{try{await Story.download(new Blob([root.querySelector("svg").outerHTML],{type:"image/svg+xml"}),"PhytoFlow_shares_"+(idx+1)+".svg");}catch(e){fail(e);}};
+        q("share-studio").onclick=async()=>{
+          try{
+            if(!BioCharts.canLeave("grouped_bar"))return;
+            await BioCharts.openResearch("grouped_bar",[["x","y","group"],...items.flatMap(g=>ready.map(([n,k])=>[g.subgenome,g[k],n]))],
+              {title:title+" · "+r.locus_id.slice(0,42),ylabel:L("份额","Share")});
+          }catch(e){fail(e);}
+        };
+      }
+    }
+    select.onchange=()=>draw(select.valueAsNumber-1);
+    q("earlier").onclick=()=>draw(+select.value-2);
+    q("later").onclick=()=>draw(+select.value);
+    q("locate").onclick=()=>{
+      const key=root.querySelector("[data-query]").value.trim();
+      draw(rows.findIndex(r=>[r.locus_id,r.sample_id,r.accession].includes(key)));
+    };
+    draw(Math.max(0,rows.findIndex(r=>r.status==="measured")));
+  }
+  window.LocusViews={membership,matrix,plot,bias,tabs,links,names};
 })();

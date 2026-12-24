@@ -11,6 +11,7 @@ from .tools import need
 from phytoflow.evolution.worker import check_time_tree
 
 from .contracts import MODULES, SCHEMA
+from . import pan_inputs, pan_views, variant_inputs
 
 
 def catalog():
@@ -20,7 +21,8 @@ def catalog():
 
 def example(key):
     need(key in SCHEMA, "Unknown format")
-    data = pack.index()["examples"][key]
+    data = pack.index()["examples"].get(key)
+    need(data, "No pinned example for this format / 此格式没有预置案例")
     return pack.asset(data["file"], "formats")
 
 
@@ -29,6 +31,16 @@ def _required(v):
 
 
 def _table(spec, raw):
+    if spec["id"] in variant_inputs.FORMATS:
+        return variant_inputs.check(spec["id"],raw)
+    if spec["id"] in pan_views.VIEWS:
+        rows=dosage.tsv(raw,spec["fields"],limit=200)
+        header=list(rows[0])
+        pan_views.validate(spec["id"],header,[list(r.values()) for r in rows])
+        return len(rows),header
+    if spec["id"] in pan_inputs.PAN_TABLES | pan_inputs.PROJECT_TABLES:
+        header, rows = pan_inputs.parse(spec["id"], raw)
+        return len(rows), header
     rows = dosage.tsv(raw, spec["fields"], limit=200000)
     header = list(rows[0])
     kind=spec["kind"]

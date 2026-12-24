@@ -22,7 +22,7 @@ window.Workspace = (() => {
     rnaseq:L("双组比较","Two groups"),
     genefamily:L("家族鉴定","Identification"),
     rna:L("多处理比较","Multiple treatments"),
-    family:L("多物种比较","Across species"),
+    family:L("物种与材料比较","Species & accessions"),
     network:L("WGCNA 共表达","Co-expression"),
   })[k]||section(k);
   const short=k=>({quality:"Genome QC",assembly:"Assembly Nx",pan:"PAV · CNV",panfamily:"Pan-family",rna:"RNA-seq",

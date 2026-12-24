@@ -611,6 +611,8 @@ def cafe_screen(countfile, tree, cap, removed=()):
                 selected.add(row[1])
             qc[row[1]] = (lo, hi, a, b, route)
     need(selected, "筛选后没有家族 / No nonzero families remain after screening.")
+    need(any(qc[k][1]>1 for k in selected),
+         "Binary-only values cannot establish dosage for CAFE5 / 仅有 0、1 的矩阵无法排除 PAV，不进入 CAFE5")
     both = sum(1 for k in selected if qc[k][2] and qc[k][3])
     need(both, "没有家族在树根两侧同时检出 / No family is represented on both sides of the root.")
     screened.replace(countfile)

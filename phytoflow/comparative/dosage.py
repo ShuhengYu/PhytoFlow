@@ -20,7 +20,7 @@ from .tools import need
 
 ID = ("accession", "locus_id", "gene_id")
 STATES = ("present", "reliable_absence", "unknown", "conflict")
-MISSING = {"", "na", "n/a", "nan", "null", "."}
+MISSING = {"", "na", "n/a", "nan", "null", ".", "unknown"}
 INPUTS = {key:tuple(spec["fields"]) for key,spec in LOCUS_FORMATS.items()}
 EXAMPLES = {
     "wrky":{"members":"wrky_reference.tsv", "expression":"linked_cpm.tsv", "deg":"linked_deg.tsv"},
@@ -38,6 +38,7 @@ class Analysis(Model):
     baseline: int | None = Field(default=None, ge=1, le=100)
     call_tolerance: float = Field(default=.25, ge=0, lt=.5)
     tandem_gap: int = Field(default=10, ge=0, le=200)
+    subgenomes: list[str] = Field(default_factory=list,max_length=32)
 
 
 def missing(v):
@@ -199,6 +200,10 @@ def depths(rows,settings):
     result={}
     for row in rows:
         key=identity(row)
+        labels=[row.get(k,"") for k in ("matrix_type","dosage_basis","evidence","source")]
+        need(not any(re.search(r"(?i)(?:^|[^A-Za-z])(?:PAV|presence[/ _-]+absence|binary[/ _-]+(?:calls?|matrix)|二元存在缺失)(?:$|[^A-Za-z])",v)
+                     or v.casefold() in {"presence","binary","0/1"} for v in labels),
+             "Presence calls cannot establish dose / 二元 PAV 不能作为独立读深证据")
         log=number(row.get("log2_ratio"),maximum=100)
         ratio=number(row.get("depth_ratio"),minimum=0)
         call=number(row.get("copy_number"),minimum=0,integer=True,maximum=100000)
@@ -226,7 +231,7 @@ def depths(rows,settings):
                 call=round(raw)
                 basis="explicit_baseline"
         if call is not None:
-            need(not missing(row.get("source")) and ratio is not None,
+            need(not missing(row.get("source")) and row["source"].casefold()!="unknown" and ratio is not None,
                  "A depth call requires an independent ratio and source / 剂量需独立深度比及来源")
         result[key]=dict(row,copy_number=call,depth_ratio=ratio,log2_ratio=log,call_basis=basis,
                          evidence="depth_supported_cnv" if ratio is not None and not missing(row.get("source")) else "unverified",
@@ -261,25 +266,66 @@ def expressions(rows,depth):
     return linked
 
 
-def bias(rows):
-    # No pseudocount, no pooling of tissues or of expression units.
-    strata=("accession","locus_id","sample_id","generation","tissue","condition","unit")
+def bias_labels(rows,expected=()):
+    identities={}
+    for r in rows:
+        label=r["subgenome"]
+        if missing(label) or label.casefold()=="unknown":
+            continue
+        key=tuple(r.get(k,"") for k in ID)
+        need(identities.setdefault(key,label)==label,"Inconsistent subgenome for a gene / 同一基因的亚基因组标签不一致")
+    found=set(identities.values())
+    labels=list(expected) if expected else sorted(found)
+    need(not expected or len(labels)>=2,"Declare at least two subgenomes / 请至少声明两个亚基因组")
+    need(len(labels)<=32 and len({s.casefold() for s in labels})==len(labels) and
+         all(not missing(s) and s.casefold()!="unknown" and not re.search(r"[\x00-\x1f\x7f,]",s)
+             and not s.startswith(("=","+","-","@")) and len(s)<=80 for s in labels),
+         "Use distinct subgenome labels / 亚基因组标签重复或无效")
+    need(found<=set(labels),"Subgenome outside declared set / 发现未声明的亚基因组 " + ", ".join(sorted(found-set(labels))[:5]))
+    return labels
+
+
+def bias(rows,expected=()):
+    """Keep one record per stratum. Expression and dosage have separate denominators."""
+    labels=bias_labels(rows,expected)
+    if not labels:
+        return []
+    strata=("accession","locus_id","sample_id","generation","line","tissue","condition","unit")
     by=defaultdict(lambda:defaultdict(list))
     for r in rows:
-        if r["subgenome"] in {"A","C"}:
-            by[tuple(r.get(k,"") for k in strata)][r["subgenome"]].append(r)
+        by[tuple(r.get(k,"") for k in strata)][r["subgenome"]].append(r)
+    need(len(by)*len(labels)<=400000, "Narrow the subgenome panel / 请缩小亚基因组组合范围")
     output=[]
     for key,sides in by.items():
-        a,c=sides["A"],sides["C"]
-        values=[s[0]["expression"] if len(s)==1 else None for s in (a,c)]
-        copies=[s[0]["copy_number"] if len(s)==1 else None for s in (a,c)]
-        total=sum(values) if None not in values else None
-        share=values[0]/total if total else None
-        dose_a=copies[0]/sum(copies) if None not in copies and sum(copies) else None
-        output.append(dict(**dict(zip(strata,key)),A=values[0],C=values[1],A_share=share,dose_A_share=dose_a,
-                           share_difference=share-dose_a if share is not None and dose_a is not None else None,
-                           log2_A_C=math.log2(values[0])-math.log2(values[1]) if all(values) else None,
-                           status="incomplete_or_ambiguous" if total is None else "both_zero" if not total else "measured"))
+        unique_sides=(len(labels)>=2 and set(sides)==set(labels) and all(len(s)==1 for s in sides.values()))
+        rows_by_side=[sides[s][0] if len(sides.get(s,()))==1 else {} for s in labels]
+        values=[r.get("expression") for r in rows_by_side]
+        copies=[r.get("copy_number") for r in rows_by_side]
+        total=sum(values) if unique_sides and None not in values else None
+        dose=sum(copies) if unique_sides and None not in copies else None
+        rec=dict(zip(strata,key))
+        rec.update(status="incomplete_or_ambiguous" if total is None else "measured" if total else
+                   "both_zero" if len(labels)==2 else "all_zero",
+                   dose_status="incomplete_or_ambiguous" if dose is None else "measured" if dose else "all_zero",
+                   expression_total=total,dose_total=dose)
+        for i,(sub,v,d) in enumerate(zip(labels,values,copies),1):
+            share=v/total if total else None
+            fraction=d/dose if dose else None
+            rec[f"sub{i}"]=sub
+            rec[f"expression_{i}"]=v
+            rec[f"expression_share_{i}"]=share
+            rec[f"dose_{i}"]=d
+            rec[f"dose_share_{i}"]=fraction
+            rec[f"share_difference_{i}"]=share-fraction if share is not None and fraction is not None else None
+        if len(labels)==2:
+            rec.update(share_difference=rec["share_difference_1"],
+                       expression_share_contrast=(values[0]-values[1])/total if total else None,
+                       log2_sub1_sub2=math.log2(values[0])-math.log2(values[1]) if unique_sides and all(values) else None)
+            # Preserve existing A/C exports for users of the earlier schema.
+            if labels==["A","C"]:
+                rec.update(A=values[0],C=values[1],A_share=rec["expression_share_1"],
+                           dose_A_share=rec["dose_share_1"],log2_A_C=rec["log2_sub1_sub2"])
+        output.append(rec)
     return output
 
 
@@ -340,9 +386,19 @@ def analyze(req):
                               inferred=sum(r["call_basis"]=="explicit_baseline" for r in depth.values()),
                               unresolved=sum(r["copy_number"] is None for r in depth.values()))
     linked=expressions(data.get("expression",[]),depth)
+    need(not req.subgenomes or linked,"Subgenome comparison needs expression / 亚基因组对比需要表达表")
     if linked:
         tables["expression"]=linked
-        tables["bias"]=bias(linked)
+        labels=bias_labels(linked,req.subgenomes)
+        tables["bias"]=bias(linked,req.subgenomes)
+        summary["bias"]=dict(labels=labels,declared=bool(req.subgenomes),
+                             unlabelled=sum(r["subgenome"] not in labels for r in linked),
+                             strata=len(tables["bias"]),
+                             expression=dict(Counter(r["status"] for r in tables["bias"])),
+                             dose=dict(Counter(r["dose_status"] for r in tables["bias"])),
+                             method="One member per subgenome in each stratum. Separate measured denominators. "
+                                    "Each share difference is expression share minus dose share. No pseudocounts. "
+                                    "Automatic labels cover observed subgenomes only.")
         summary["expression"]=dict(records=len(linked), paired=sum(r["paired"] for r in linked),
                                    missing=sum(r["expression"] is None for r in linked),
                                    measured_zero=sum(r["expression"]==0 for r in linked),

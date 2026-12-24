@@ -54,7 +54,8 @@ MAX_BYTES = 1024**3
 
 def workers():
     here = Path(__file__).resolve().parent
-    files = {f"{name}.py": here / f"{name}.py" for name in ("tools", "family", "sequences", "species", "runtime")}
+    files = {f"{name}.py": here / f"{name}.py" for name in
+             ("tools", "family", "sequences", "species", "runtime", "locus_io", "locus_search", "hap_alignment")}
     files["evo_worker.py"] = jobs.worker_path()
     files["compute_node.py"] = Path(compute_node.__file__).with_suffix(".py")
     return files
@@ -108,6 +109,13 @@ def unpack(file, folder, allowed=None):
                 shutil.copyfileobj(source, dest, length=1024**2)
     if allowed is None:
         need("run.json" in seen, "No worker receipt received")
+
+
+def diagnostic(data, backend):
+    # wsl.exe may write a UTF-16LE startup error to stdout before Python starts.
+    if backend=="wsl" and (data.startswith(b"\xff\xfe") or b"\x00" in data):
+        return data.decode("utf-16-le", "replace").lstrip("\ufeff").replace("\x00", "").strip()
+    return data.decode("utf-8", "replace").replace("\x00", "").strip()
 
 
 def bridge(work, settings, profile, notify, stopped, interpreter="python3"):
@@ -179,11 +187,12 @@ def bridge(work, settings, profile, notify, stopped, interpreter="python3"):
                 child.stdin.close()
                 child.stderr.close()
         if child.returncode or not zipfile.is_zipfile(result):
-            why = log.read_bytes()[-1200:].decode("utf-8", "replace").replace("\x00", "")
+            why = diagnostic(log.read_bytes()[-1200:], backend)
             if not why:
                 with result.open("rb") as stream:
-                    why = stream.read(720).decode("utf-8", "replace").replace("\x00", "")
-            raise RuntimeError(f"{backend} bridge failed. Check Python 3.10+, access and tool directories. {why}")
+                    why = diagnostic(stream.read(720), backend)
+            hint = " Check wsl.exe -d Ubuntu-22.04 --exec python3 --version / 请核对 WSL 发行版及启动状态。" if backend=="wsl" else ""
+            raise RuntimeError(f"{backend} bridge failed (exit {child.returncode}). Check Python 3.10+, access and tool directories.{hint} {why}")
         unpack(result, work)
     state = json.loads((work / "run.json").read_bytes())
     need(state["settings"] == settings and state["status"] in {"complete", "failed", "cancelled"},

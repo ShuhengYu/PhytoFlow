@@ -45,14 +45,40 @@ def reference_status(project, row):
     return row.get("reference_check", "unverified")
 
 
+def validate_taxa(taxa, mode):
+    need(mode in {"cross_species","within_species"}, "Unknown family mode")
+    need(isinstance(taxa,list) and 2 <= len(taxa) <= 26 and
+         all(isinstance(t,dict) and all(k in t for k in (*TAXON, "code")) for t in taxa),
+         "Select 2–26 assemblies with complete identifiers / 需提供 2–26 份完整标识的组装")
+    def canon(value):
+        v = " ".join(label(value).casefold().split())
+        need(v not in {"na","n/a",".","unknown","null","nan"}, "Missing assembly identity / 组装标识不可缺失")
+        return v
+    keys = [tuple(canon(t[k]) for k in TAXON) for t in taxa]
+    need(len(set(keys)) == len(taxa), "Duplicate assembly identity / 重复组装标识")
+    need(len({label(t["code"]).casefold() for t in taxa}) == len(taxa) and
+         all(NAME.fullmatch(t["code"]) for t in taxa), "Duplicate or invalid taxon code / 材料代码重复或无效")
+    n_species = len({key[0] for key in keys})
+    if mode == "within_species":
+        need(n_species == 1 and len({key[1] for key in keys}) == len(keys),
+             "Use one species with distinct accessions / 种内模式需要同一物种的不同材料，版本不能替代材料")
+    else:
+        need(n_species >= 2, "Joint analysis requires at least two species / 种间模式至少需要两个物种")
+
+
 def identify(run):
     info = json.loads((run.inputs / "project.json").read_bytes())
     species = info["species"]
     need(info["format"] == "phytoflow.family/1" and 2 <= len(species) <= 26,
          "Select between 2 and 26 assemblies")
-    need(len({tuple(label(t[k]) for k in TAXON) for t in species}) == len(species), "Duplicate assembly identity")
-    need(len({label(t["species"]) for t in species}) >= 2, "Joint analysis requires at least two species")
-    need(len({label(t["code"]).lower() for t in species}) == len(species), "Duplicate taxon code")
+    mode = run.settings.get("family_mode","cross_species")
+    need(info.get("family_mode", mode) == mode, "Project and task modes disagree / 项目模式不符")
+    validate_taxa(species, mode)
+    relation = ("accession_homology_candidate" if mode=="within_species" else "between_assembly_homology_candidate")
+    run.stats.update(family_mode=mode, relationship=relation)
+    table(run.out / "assembly_scope.tsv", [
+        {**{k:t[k] for k in ("code",*TAXON)}, "family_mode":mode,"relationship":relation}
+        for t in species])
     threshold = run.settings["evalue"]
     profile = run.inputs / "family.hmm"
     hdr = profile.read_text(encoding="ascii")
@@ -202,7 +228,7 @@ def blocks(run, mappings, proteins):
                 dest.write(line)
                 retained += 1
                 seen[q, target] += 1
-    need(retained > 0, "No between-species DIAMOND hits at 1e-5")
+    need(retained > 0, "No between-assembly DIAMOND hits at 1e-5 / 组装间未检出合格命中")
     run.run("MCScanX", ["blocks", "-b", 2, "-s", 5, "-m", 25, "-e", "1e-5"],
             expect=["blocks.collinearity"])
     current = None

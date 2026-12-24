@@ -79,7 +79,7 @@ a = Analysis(
         ("frontend", "frontend"),
         *example_data,
         *((f"phytoflow/comparative/{module}.py", "phytoflow/comparative")
-          for module in ("tools", "family", "species", "sequences", "runtime")),
+          for module in ("tools", "family", "species", "sequences", "runtime", "locus_io", "locus_search", "hap_alignment")),
         ("plugins", "plugins"),
         ("phytoflow/research/fit.R", "phytoflow/research"),
         ("phytoflow/comparative/schema.json", "phytoflow/comparative"),

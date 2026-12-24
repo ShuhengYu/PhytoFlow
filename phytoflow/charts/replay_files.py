@@ -11,6 +11,8 @@ import scipy
 SOURCES = (
     "LICENSE", "phytoflow/__init__.py", "phytoflow/core/__init__.py",
     "phytoflow/core/mpl_lock.py", "phytoflow/charts/land_110m.json",
+    "phytoflow/comparative/__init__.py", "phytoflow/comparative/contracts.py",
+    "phytoflow/comparative/schema.json", "phytoflow/comparative/pan_views.py",
     *(f"phytoflow/charts/{s}.py" for s in (
         "__init__", "demo_data", "engine", "io_parser", "renderers_advanced",
         "renderers_basic", "renderers_omics", "specs", "style", "replay_files",
@@ -130,7 +132,9 @@ def add_runtime(zf: ZipFile, recipe: dict) -> None:
     if getattr(sys, "frozen", False):
         base = Path(sys._MEIPASS) / "chart_sources"
     for name in SOURCES:
-        zf.write(base/name, "runtime/"+name)
+        # Reproducible tarballs and some unpackers use 1970 timestamps. ZIP
+        # cannot encode those. Carry the exact source bytes without filesystem metadata.
+        zf.writestr("runtime/"+name, (base/name).read_bytes())
     packages = [numpy, scipy, pandas, matplotlib]
     zf.writestr("requirements.txt", "".join(f"{m.__name__}=={m.__version__}\n" for m in packages))
     zf.writestr("README.txt", GUIDE.format(version=recipe["phytoflow_version"], chart=recipe["chart_id"],

@@ -2,6 +2,19 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v0.9.3a2] · Development preview
+
+- Compare resolved alleles of anchored genes. Inspect coding and promoter variation, sequence groups, nucleotide diversity, Tajima’s D and optional trait comparisons. Scan only user-sourced motif definitions.
+- Import existing VCF or BED calls against a matching GFF3. Count distinct events, view both breakends, test region enrichment for independently selected panels, and compare accessions with measured expression and explicit genotypes.
+- Assemble a reusable project locally, download the displayed SVG or edit the plotted data in Studio. See the [bilingual guide](docs/VARIANTS.md).
+
+## [v0.9.3a1] · Development preview
+
+- Add optional exact and randomized accumulation fits, resampling intervals, PCA, PCoA, content trees, intersection tables and stratified feature and enrichment tests. Report the complete ingroup analysis set.
+- Add within-species family analysis, independent expression and dosage shares for named subgenomes, and checks against binary presence data entering copy-number workflows.
+- Review candidate absences using translated genomic alignments, annotated CDS evidence and independently sourced interval events. Inspect ordered flanks and candidate rearrangements across assemblies.
+- Transfer calculated axes, ordered distances, exclusive patterns and locus views into Studio. Preserve their validators in offline replot bundles. See [input formats and limits](docs/PANGENOME.md).
+
 ## [v0.9.2a1] · Development preview
 
 - Open comparative evolution on an interactive species tree with public, credited inputs. Explore supported views and inspect the requirements for the others. Keep marker ranks separate from base-pair coordinates.

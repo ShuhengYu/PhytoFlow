@@ -422,6 +422,7 @@ CHART_SPECS: List[ChartSpec] = [
             ColumnRole("features", "数值特征矩阵列 (多选)", "Feature Columns (Numeric)", "multi_numeric", True, ()),
         ),
         options=(
+            OptionSpec("scores_only", "使用已算得分 · 跳过标准化与拟合", "Plot supplied axes without fitting", "checkbox", False),
             OptionSpec("scale", "特征 Z-score 标准化", "Standardize Features", "checkbox", True),
             OptionSpec("ellipse", "绘制分组 95% 概率椭圆 (χ²₂)", "95% Data Ellipses (χ²₂)", "checkbox", True),
             OptionSpec("show_labels", "显示样本名称标签", "Label Sample Points", "checkbox", True),
@@ -444,6 +445,7 @@ CHART_SPECS: List[ChartSpec] = [
             ColumnRole("features", "数值特征矩阵列 (多选)", "Feature Columns (Numeric)", "multi_numeric", True, ()),
         ),
         options=(
+            OptionSpec("scores_only", "使用已算得分 · 跳过距离与拟合", "Plot supplied axes without fitting", "checkbox", False),
             OptionSpec("metric", "距离算法", "Distance Metric", "select", "braycurtis", (("braycurtis", "Bray-Curtis"), ("euclidean", "Euclidean"), ("correlation", "Correlation (1-r)"))),
             OptionSpec("ellipse", "绘制分组 95% 概率椭圆 (χ²₂)", "95% Data Ellipses (χ²₂)", "checkbox", True),
             OptionSpec("show_labels", "显示样本名称", "Label Samples", "checkbox", True),
@@ -488,7 +490,7 @@ CHART_SPECS: List[ChartSpec] = [
             ColumnRole("values", "数值矩阵列 (2–80 列)", "Numeric matrix columns (2–80)", "multi_numeric", True, ()),
         ),
         options=(
-            OptionSpec("preset", "数据标准化预设", "Scaling Preset", "select", "row_zscore", (("row_zscore", "RNA-seq Row Z-score"), ("log2_zscore", "log2(x+1) + Row Z-score"), ("raw_counts", "Raw Counts / Copy Number"))),
+            OptionSpec("preset", "数据标准化预设", "Scaling Preset", "select", "row_zscore", (("row_zscore", "RNA-seq Row Z-score"), ("log2_zscore", "log2(x+1) + Row Z-score"), ("raw_counts", "Raw Counts / Copy Number"), ("distance", "Ordered distance · 保留距离矩阵顺序"))),
             OptionSpec("cluster_rows", "对行层次聚类", "Cluster Rows", "checkbox", True),
             OptionSpec("cluster_cols", "对列层次聚类", "Cluster Columns", "checkbox", True),
             OptionSpec("show_numbers", "格内显示数值 (≤25行)", "Annotate Cell Values", "checkbox", False),
@@ -522,12 +524,13 @@ CHART_SPECS: List[ChartSpec] = [
         subcategory_en="Sets & Flows",
         name_zh="UpSet 多集合交集图",
         name_en="UpSet Intersection Plot",
-        desc_zh="突破传统韦恩图 4 集合上限，精确展示 3–8 组差异基因的所有高阶交集。",
-        desc_en="Exact multi-set intersection bars and dot matrix scaling cleanly beyond 4 sets.",
+        desc_zh="显示成员列表的交集，或按 groups 频数绘制已汇总的互斥组合。",
+        desc_en="Plot intersections from member lists or exclusive patterns weighted by groups.",
         roles=(
-            ColumnRole("sets", "集合成员列 (每列为一组基因 ID)", "Set Columns (2–8 columns)", "multi_any", True, ()),
+            ColumnRole("sets", "成员列表（2–8 列）或组合表全部列", "Member lists (2–8) or all pattern columns", "multi_any", True, ()),
         ),
         options=(
+            OptionSpec("patterns", "已汇总的互斥交集 · 首列 groups", "Exclusive patterns with groups as column one", "checkbox", False),
             OptionSpec("max_intersections", "最多展示交集数", "Max Intersections", "number", 15, min_val=5, max_val=30, step=1),
             OptionSpec("min_size", "最小交集元素数", "Min Intersection Size", "number", 1, min_val=1, max_val=500, step=1),
         ),

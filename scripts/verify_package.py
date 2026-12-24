@@ -54,6 +54,8 @@ def inspect_archive(path):
         require(not f.is_absolute() and ".." not in f.parts and "\\" not in name and ":" not in name,
                 "Invalid archive member")
         require(not forbidden.intersection(f.parts), "Unexpected private or test content")
+        require(f.name.lower() != "direct_url.json" and not f.name.lower().endswith(".egg-link"),
+                "Unexpected installer origin in desktop archive")
     require(sum(n.endswith("/evolution/brassicaceae.pfatlas") for n in names) == 1,
             "Missing or duplicate offline worked project")
     if path.name.endswith("-Linux-x64.tar.gz"):
@@ -161,7 +163,8 @@ def preflight(port):
         time.sleep(.5)
     require(row["status"] == "complete", "Preflight failed to return a report")
     pf = row["preflight"]
-    require(pf["backend"] == "native" and len(pf["tools"]) >= 15, "Missing native tool inventory")
+    require(pf["backend"] == "native" and len(pf["tools"]) >= 16 and "tblastn" in pf["tools"],
+            "Missing native tool inventory or BLAST+ review probe")
     # No paths, command lines, profiles or credentials in the portable report.
     return {"native_check_only": {k: v["state"] for k, v in pf["tools"].items()},
             "external_tools_run": False, "wsl": "not tested", "ssh": "not tested"}
@@ -218,5 +221,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("results", type=Path)
-    parser.add_argument("--version", default="0.9.2a1")
+    parser.add_argument("--version", default="0.9.3a2")
     verify(parser.parse_args())

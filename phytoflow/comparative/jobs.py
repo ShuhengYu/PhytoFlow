@@ -33,7 +33,19 @@ class Request(Model):
     profile_id: str = Field(default="", max_length=150)
     python: str = Field(default="python3", max_length=500)
     threads: int = Field(default=2, ge=1, le=32)
-    task: Literal["preflight", "family", "family_tree", "species", "orthology", "dating", "expansion"] = "preflight"
+    task: Literal["preflight", "family", "family_tree", "species", "orthology", "dating", "expansion", "absence", "micro", "haplotype", "sv"] = "preflight"
+    promoter_bp: int = Field(default=1000, ge=1000, le=2000)
+    sv_flank_bp: int = Field(default=2000, ge=0, le=100000)
+    sv_min_size: int = Field(default=50, ge=1, le=1000000000)
+    sv_allow_unfiltered: bool = Field(default=False, strict=True)
+    sv_independent_targets: bool = Field(default=False, strict=True)
+    sv_min_gq: int = Field(default=0, ge=0, le=100000)
+    sv_min_dp: int = Field(default=0, ge=0, le=100000)
+    family_mode: Literal["cross_species", "within_species"] = "cross_species"
+    flank_genes: int = Field(default=7, ge=2, le=25)
+    flank_support: int = Field(default=2, ge=1, le=25)
+    min_coverage: float = Field(default=0.90, ge=0.5, le=1.0)
+    min_identity: float = Field(default=0.85, ge=0.3, le=1.0)
     source: Literal["example", "upload"] = "example"
     seed: int = Field(default=731, ge=1, le=100000000)
     evalue: float = Field(default=1e-5, ge=1e-100, le=1.0)
@@ -51,6 +63,13 @@ class Request(Model):
              "Supply one directory per line")
         need(self.backend != "ssh" or self.profile_id, "Choose a saved SSH profile / 请选择已有 SSH 配置")
         need(self.task != "preflight" or self.source == "example", "Preflight takes no uploaded data")
+        need(self.task not in {"micro","absence","haplotype","sv"} or self.source == "upload",
+             "Supply the locus project ZIP / 请选择位点项目 ZIP")
+        need(self.task != "micro" or self.backend == "native", "Local synteny runs on this computer / 微共线性使用本机")
+        need(self.task != "sv" or self.backend == "native", "SV intersections run locally / SV 交叉解析只用本机")
+        need(self.family_mode == "cross_species" or self.task in {"family","family_tree"} and self.source=="upload",
+             "Within-species analysis requires a family ZIP / 种内模式需要多材料家族 ZIP")
+        need(self.flank_support <= self.flank_genes, "Flank support exceeds window / 侧翼支持数超过窗口")
         return self
 
     def portable(self):
@@ -106,11 +125,15 @@ class Jobs:
         try:
             report("preparing", status="running")
             need(not stop.is_set(), "Cancelled / 任务已停止")
-            stage(work, req.task, upload)
+            stage(work, req.task, upload, family_mode=req.family_mode, promoter_bp=req.promoter_bp)
             state = bridge(work, req.portable(), profile, report, stop.is_set, req.python)
             if state["status"] == "complete" and req.task.startswith("family"):
                 report("features")
                 compare_features(work, state["stats"])
+            if state["status"] == "complete" and req.task=="haplotype":
+                from .haplotypes import analyze
+                report("haplotypes")
+                analyze(work,state["stats"],stop.is_set)
             if stop.is_set():
                 state.update(status="cancelled", error="Cancelled / 任务已停止")
         except Exception as exc:
@@ -167,6 +190,25 @@ class Jobs:
         need(file.is_file() and not file.is_symlink() and hash_file(file) == info.get("archive_sha256"),
              "Task archive not ready or changed / 导出包未就绪或已更改")
         return file
+
+    def verified_locus_file(self,key,task,name):
+        """Only transfer the exact bytes recorded by this completed local job."""
+        info=self.status(key,False)
+        need(info["status"]=="complete" and info["task"]==task and
+             (task=="micro" and re.fullmatch(r"L[0-9]{4}\.(?:json|svg)",name)
+              or task in {"haplotype","sv"} and (name=="variation_index.json" or
+                  re.fullmatch(r"H[0-9]{4}\.json" if task=="haplotype" else r"V[0-9]{5}\.json",name))
+              or task=="absence" and name=="loci.tsv"),"Invalid or unfinished locus result / 位点结果无效或未完成")
+        work=self.path(key)/"job"
+        meta=work/"manifest.json"
+        file=work/"outputs"/name
+        need(not work.is_symlink() and not file.parent.is_symlink() and not file.is_symlink()
+             and file.is_file() and not meta.is_symlink() and meta.is_file() and
+             hash_file(meta)==info["manifest_sha256"],"Result missing or changed / 结果缺失或已更改")
+        entry=json.loads(meta.read_bytes())["files"].get("outputs/"+name)
+        need(entry and entry["bytes"]==file.stat().st_size<=12*1024**2 and hash_file(file)==entry["sha256"],
+             "Locus output changed / 位点文件校验失败")
+        return file.read_text(encoding="utf-8")
 
     def template(self, key):
         items = example_files(key)

@@ -756,6 +756,8 @@ def _extract_ordination_matrix(
 
 def render_pca_score(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
     samples, groups, X, n_input = _extract_ordination_matrix(df, mapping)
+    if opts.get("scores_only"):
+        return _supplied_scores(df,mapping,opts,samples,groups,X,"PCA")
     X_c = X - np.mean(X, axis=0, keepdims=True)
     if bool(opts.get("scale", True)):
         sd = np.std(X_c, axis=0, ddof=0, keepdims=True)
@@ -765,6 +767,18 @@ def render_pca_score(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
     scores = U[:, :2] * S[:2]
     var = (S**2) / max(1e-12, float(np.sum(S**2))) * 100.0
     pc1_v, pc2_v = float(var[0]), float(var[1]) if len(var) > 1 else 0.0
+    return _score_plot(samples,groups,scores,n_input,opts,pc1_v,pc2_v)
+
+
+def _supplied_scores(df,mapping,opts,samples,groups,scores,kind):
+    from phytoflow.comparative.pan_views import validate
+    if len(samples)!=len(df) or scores.shape[1]!=2:
+        raise ValueError("Supply exactly two complete axes / 已算得分需两列完整坐标")
+    validate("pan_scores",["sample","axis1","axis2"],[[s,*v] for s,v in zip(samples,scores)])
+    return _score_plot(samples,groups,scores,len(df),opts,None,None,kind)
+
+
+def _score_plot(samples,groups,scores,n_input,opts,pc1_v,pc2_v,kind="PCA"):
 
     # Render ALL groups so plotted point count ALWAYS equals fitted sample count
     grps = list(dict.fromkeys(groups))
@@ -788,9 +802,10 @@ def render_pca_score(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
 
     ax.margins(x=.15, y=.14)
 
-    ax.set_xlabel(str(opts.get("xlabel") or f"PC1 ({pc1_v:.1f}%)"))
-    ax.set_ylabel(str(opts.get("ylabel") or f"PC2 ({pc2_v:.1f}%)"))
-    ax.set_title(str(opts.get("title") or "Principal Component Analysis (PCA)"), pad=12)
+    supplied=pc1_v is None
+    ax.set_xlabel(str(opts.get("xlabel") or (kind+" 1" if supplied else f"PC1 ({pc1_v:.1f}%)")))
+    ax.set_ylabel(str(opts.get("ylabel") or (kind+" 2" if supplied else f"PC2 ({pc2_v:.1f}%)")))
+    ax.set_title(str(opts.get("title") or (kind+" · Supplied scores" if supplied else "Principal Component Analysis (PCA)")), pad=12)
     if len(grps) > 1:
         chart_legend(ax, opts, side="right", fontsize=7.8 if len(grps) > 10 else 8.5)
     style_axes(ax, "both")
@@ -802,14 +817,15 @@ def render_pca_score(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[st
         "n_samples": len(samples),
         "n_visible": n_visible,
         "n_groups": len(grps),
-        "pc1_pct": round(pc1_v, 2),
-        "pc2_pct": round(pc2_v, 2),
+        **({"supplied_scores":kind} if supplied else {"pc1_pct":round(pc1_v,2),"pc2_pct":round(pc2_v,2)}),
         "ellipse_radius_95": round(ellipse_r, 4),
     }
 
 
 def render_pcoa_plot(df: pd.DataFrame, mapping: Dict[str, object], opts: Dict[str, object]) -> Tuple[plt.Figure, Dict[str, object]]:
     samples, groups, X, n_input = _extract_ordination_matrix(df, mapping, max_rows=3_000)
+    if opts.get("scores_only"):
+        return _supplied_scores(df,mapping,opts,samples,groups,X,"PCoA")
     metric = str(opts.get("metric", "braycurtis"))
     if metric == "braycurtis" and np.any(X < 0):
         raise ValueError(

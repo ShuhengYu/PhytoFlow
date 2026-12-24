@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phytoflow"
-version = "0.9.2a1"
+version = "0.9.3a2"
 description = "Cross-platform one-click plant multi-omics desktop workbench (RNA-seq, gene family, and extensible bioinformatics plugins)"
 readme = "README.md"
 license = { text = "MIT" }
@@ -37,7 +37,7 @@ phytoflow = "phytoflow.main:cli"
 "phytoflow.evolution" = ["brassicaceae.pfatlas"]
 "phytoflow.charts" = ["land_110m.json"]
 "phytoflow.research" = ["fit.R"]
-"phytoflow.comparative" = ["schema.json", "tools.py", "family.py", "sequences.py", "species.py", "runtime.py"]
+"phytoflow.comparative" = ["schema.json", "tools.py", "family.py", "sequences.py", "species.py", "runtime.py", "locus_io.py", "locus_search.py", "hap_alignment.py"]
 
 [tool.setuptools.packages.find]
 include = ["phytoflow*"]

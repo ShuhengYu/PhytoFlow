@@ -105,11 +105,12 @@
       Q("[data-origin]").textContent=saved?.origin||"";
       Q("[data-user-file]").value="";
       Q("[data-desc]").innerHTML=`<p class="cv-note">${esc(title(meaning))} ${current.unit?`<strong>· ${esc(current.unit)}</strong>`:""}</p>
-        ${fields.length?`<div class="cv-mono">${esc(fields.join(" · "))}</div>`:""}
+        ${current.id_fields?`<div class="cv-mono">${esc(current.id_fields.join(" / "))} · ${fields.length?esc(fields.join(" · ")):L("数值特征列","Numeric features")}</div>`:
+          fields.length?`<div class="cv-mono">${esc(fields.join(" · "))}</div>`:""}
         ${current.optional?.length?`<p class="cv-caption">${L("可选或条件字段","Optional or conditional")} · ${esc(current.optional.join(" · "))}</p>`:""}
         ${key.length?`<p class="cv-caption">${L("唯一键","Unique key")} · ${esc(key.join(" + "))}${current.repeat_key?" · "+L("重复记录另加 ","Repeated rows also require ")+esc(current.repeat_key):""}</p>`:""}
         ${available?`<p class="cv-caption">${esc(source)} · ${esc(selection)}</p><div class="cv-feedback cv-warn">${notice()}</div>`:
-          `<p class="cv-caption">${L("未安装可选的真实植物案例包，仍可校验自己的输入。","No optional study pack. Your own inputs can still be validated.")}</p>`}
+          `<p class="cv-caption">${L("此格式暂无本机案例，可校验自己的输入。","No local example for this format. Validate your own inputs below.")}</p>`}
         ${["counts","design","tpm","cpm","deg"].includes(id)?`<p class="cv-caption">${L("差异拟合只接受非负整数原始计数及匹配的样本设计。TPM 与 CPM 仅用于表达展示，不可相互替代。","Fit only nonnegative integer raw counts with a matched design. TPM and CPM are distinct display units.")}</p>`:""}
         ${["proteins","profile","orthologs"].includes(id)?`<p class="cv-caption">${L("这是联合项目的单项格式。完整分析还需物种标识和配套序列，见联合分析中的完整案例 ZIP。","One project component. Full analysis requires taxon identities and matching sequences. See the comparative workflow example ZIP.")}</p>`:""}`;
       Q("[data-download]").href=file("format/"+id);Q("[data-download]").hidden=!available;

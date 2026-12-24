@@ -30,6 +30,19 @@ def execute(root, settings, notify, cancelled):
     state = dict(status="failed", settings=settings, started=time.time(), stage="preflight")
     files = fingerprints(root / "inputs")
     try:
+        if settings["task"] in {"micro","sv"}:
+            need(settings["backend"]=="native" and files and files==settings["inputs"], "Check local inputs")
+            if settings["task"]=="sv":
+                from .sv_analysis import analyze
+                notify("sv_intervals")
+            else:
+                from .microsynteny import micro as analyze
+                notify("neighborhoods")
+            state["stage"]="analysis"
+            state["stats"]=analyze(root, settings, cancelled)
+            need(files==fingerprints(root / "inputs"), "An input changed during analysis")
+            state["status"]="complete"
+            return state
         notify("preflight")
         preflight = inventory(root / "probe", settings)
         save(root / "preflight.json", preflight)
@@ -39,9 +52,23 @@ def execute(root, settings, notify, cancelled):
             task = settings["task"]
             absent = preflight["missing"][task]
             need(not absent, "Unavailable tools / 工具缺失或版本未核实 " + ", ".join(absent) +
-                 ". Open Tool Preflight to repair and retest / 请到工具预检修复后重新检查")
+                 ". Open Tool Preflight to repair and retest / 请到工具预检修复后重新检查 " +
+                 " ".join(preflight["tools"][t].get("repair","") for t in absent))
             state["stage"] = task
-            (family if task.startswith("family") else species)(rec)
+            if task=="haplotype":
+                if __package__:
+                    from .hap_alignment import align_loci
+                else:
+                    from hap_alignment import align_loci
+                align_loci(rec)
+            elif task=="absence":
+                if __package__:
+                    from .locus_search import search
+                else:
+                    from locus_search import search
+                search(rec)
+            else:
+                (family if task.startswith("family") else species)(rec)
             used = {c["tool"] for c in rec.commands if c["exit"] == 0}
             need(set(REQUIRES[task]) - {"fastme", "mcl", "diamond" if task in ("orthology", "species") else ""} <= used,
                  "Incomplete command record")

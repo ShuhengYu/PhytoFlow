@@ -274,7 +274,7 @@ def exercise():
           }
         });true''')
         wait(lambda:js("!!window.pfProbe"),30)
-        assert js("window.pfProbe.status==='complete' && Object.keys(window.pfProbe.preflight.tools).length===15")
+        assert js("window.pfProbe.status==='complete' && Object.keys(window.pfProbe.preflight.tools).length===16 && !!window.pfProbe.preflight.tools.tblastn")
         receipt["native_preflight"]=True
         save()
         directory=Path(os.environ["PHYTOFLOW_DATA_DIR"]).resolve()/'校验 example'

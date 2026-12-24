@@ -1822,10 +1822,17 @@
     applyDataset(ds);
     const mapping = researchTable ? ds.suggested_mapping : id==="cluster_heatmap"
       ? {row_id:rows[0][0],values:rows[0].slice(1)}
+      : options.scores_only ? {sample:rows[0][0],features:rows[0].slice(1)}
+      : id==="upset_plot" && options.patterns ? {sets:rows[0]}
       : Object.fromEntries(rows[0].map(k=>[k,k]));
     buildColumnMapper(bcState.activeChart, ds, mapping);
     buildChartOptionsForm(bcState.activeChart, options);
     setPublicationStyle(options);
+    if(id==="upset_plot" && options.patterns){
+      $("bc-opt-width").value=String(Math.min(406,Math.max(200,rows.length*10+85)));
+      $("bc-opt-height").value=String(Math.min(355,Math.max(160,rows[0].length*5+45)));
+      refreshStyleFields();
+    }
     if(id==="cluster_heatmap"){
       $("bc-opt-width").value=String(Math.min(406, Math.max(183, Math.ceil((rows[0].length-1)*5+65))));
       $("bc-opt-height").value=String(Math.min(355,Math.max(132,Math.ceil((rows.length-1)*6+45))));

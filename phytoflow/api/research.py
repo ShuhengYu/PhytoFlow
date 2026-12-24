@@ -52,6 +52,8 @@ def analyse(kind, payload, export, native_charts=None):
     if inputs.analysis and inputs.analysis != kind:
         raise HTTPException(422, "Restore inputs in the matching tab / 请在对应分析页恢复输入")
     inputs.analysis = kind
+    if inputs.pan_options is not None and kind != "pan":
+        raise HTTPException(422, "Pan-genome settings require the pan tab / 泛基因组选项仅用于泛基因组")
     report = Report(export)
     try:
         preview = ANALYSES[kind](inputs, report)
