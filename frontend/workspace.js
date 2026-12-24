@@ -3,14 +3,14 @@
 window.Workspace = (() => {
   "use strict";
   const L=(zh,en)=>state.lang==="zh"?zh:en;
-  const topics=["quality","assembly","pan","rna","network","family","panfamily"];
-  const parents={quality:"research",assembly:"research",rna:"rnaseq",network:"rnaseq",family:"genefamily"};
+  const topics=["quality","assembly","pan","rna","rna_analysis","network","family","panfamily"];
+  const parents={quality:"research",assembly:"research",rna:"rnaseq",rna_analysis:"rnaseq",network:"rnaseq",family:"genefamily"};
   const parent=k=>parents[k]||k;
   const section=k=>t("nav_"+(k==="genefamily"?"gf":k));
   const desks={
     genome:["quality","assembly","pan","evolution"],
     families:["genefamily","family","panfamily"],
-    transcript:["rnaseq","rna","network","evidence"]
+    transcript:["rnaseq","rna","network","evidence","rna_analysis"]
   };
   function groupLabel(k){
     const id=Object.keys(desks).find(d=>desks[d].includes(k));
@@ -22,12 +22,13 @@ window.Workspace = (() => {
     rnaseq:L("双组比较","Two groups"),
     genefamily:L("家族鉴定","Identification"),
     rna:L("多处理比较","Multiple treatments"),
+    rna_analysis:L("GSEA 与实验设计","GSEA & study design"),
     family:L("物种与材料比较","Species & accessions"),
     network:L("WGCNA 共表达","Co-expression"),
   })[k]||section(k);
   const short=k=>({quality:"Genome QC",assembly:"Assembly Nx",pan:"PAV · CNV",panfamily:"Pan-family",rna:"RNA-seq",
-    network:"WGCNA",family:"Gene family"})[k]||"";
-  const tabs={research:["quality","assembly"],rnaseq:["rnaseq","rna","network"],genefamily:["genefamily","family"]};
+    network:"WGCNA",rna_analysis:"GSEA · RNA-seq",family:"Gene family"})[k]||"";
+  const tabs={research:["quality","assembly"],rnaseq:["rnaseq","rna","rna_analysis","network"],genefamily:["genefamily","family"]};
   const recents=[];
   const navIcon=k=>document.querySelector('.nav-btn[data-view="'+parent(k)+'"] .nav-icon')?.innerHTML||"";
   const arrow='<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg>';
@@ -145,7 +146,7 @@ window.Workspace = (() => {
     d.showModal();
     return d;
   }
-  const searchKeys=["quality","assembly","pan","rnaseq","rna","network","genefamily","family","panfamily","evolution","studio",
+  const searchKeys=["quality","assembly","pan","rnaseq","rna","rna_analysis","network","genefamily","family","panfamily","evolution","studio",
     "evidence","story","jobs","servers","plugins","home"];
   const simplify=s=>String(s).normalize("NFKC").toLowerCase().replace(/[\s_.\-·]/g,"");
   let catalog;

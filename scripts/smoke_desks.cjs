@@ -40,7 +40,7 @@ async function checkDesks(p,port,folder){
     const desks=await p.locator(".ws-topic").evaluateAll(items=>Object.fromEntries(items.map(el=>
       [el.dataset.desk,[...el.querySelectorAll("button")].map(b=>b.dataset.go)])));
     assert.deepEqual(desks,{genome:["quality","assembly","pan","evolution"],
-      families:["genefamily","family","panfamily"],transcript:["rnaseq","rna","network","evidence"]});
+      families:["genefamily","family","panfamily"],transcript:["rnaseq","rna","network","evidence","rna_analysis"]});
     report.desks=desks;
     await snap("home-small");
     await click('.ws-topic [data-go=evolution]');
