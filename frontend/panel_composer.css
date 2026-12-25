@@ -1,0 +1,116 @@
+/* PhytoFlow panel composer. Keep all styling local to the dialog. */
+#pf-panel-composer {
+  width: min(1510px, 97vw);
+  max-width: 97vw;
+  height: min(1040px, 95vh);
+  max-height: 95vh;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 24px 90px #061d2654;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#pf-panel-composer[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr); }
+#pf-panel-composer::backdrop { background: #0f2628a8; }
+#pf-panel-composer :is(h2,h3,p) { margin: 0; }
+#pf-panel-composer h2 { font-weight: 650; font-size: 20px; line-height: 1.3; }
+#pf-panel-composer h3 { font-size: 14px; font-weight: 650; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#pf-panel-composer p { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+#pf-panel-composer small { color: var(--muted); font-size: 11.5px; font-weight: 450; }
+#pf-panel-composer code { font: 11px/1.6 Consolas, monospace; color: var(--text-soft); overflow-wrap: anywhere; }
+#pf-panel-composer .pc-tools, #pf-panel-composer .pc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+#pf-panel-composer .pc-bar { justify-content: space-between; }
+#pf-panel-composer > header { padding: 12px 18px 13px; background: var(--surface); border-bottom: 1px solid var(--border); }
+#pf-panel-composer > header small { color: var(--primary); font-size: 10px; letter-spacing: .13em; font-weight: 650; }
+#pc-message { padding: 8px 18px; background: var(--primary-soft); color: var(--primary); overflow-wrap: anywhere; font-size: 12px; }
+#pc-message:empty { padding: 0; }
+#pc-message.pc-error { color: var(--danger); background: var(--danger-bg); }
+#pc-body {
+  display: grid;
+  grid-template-columns: clamp(242px, 23vw, 317px) minmax(0,1fr) clamp(245px, 23vw, 326px);
+  min-height: 0;
+}
+#pc-body > * { min-width: 0; min-height: 0; }
+#pc-sidebar, #pc-audit {
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  scrollbar-width: thin;
+  scrollbar-color: var(--input-border) transparent;
+}
+#pc-sidebar { border-right: 1px solid var(--border); }
+#pc-audit { border-left: 1px solid var(--border); }
+#pc-body section, #pc-body article { display: grid; align-content: start; gap: 9px; min-width: 0; }
+#pc-body section { padding: 15px; border-bottom: 1px solid var(--border); }
+#pc-body article { border: 1px solid var(--border); background: var(--surface-alt); padding: 10px; border-radius: 11px; gap: 5px; overflow-wrap: anywhere; }
+#pc-body article br { display: none; }
+#pc-body article.pc-highlight { border-color: var(--primary); background: var(--primary-soft); }
+#pc-body article.pc-warning { border-left: 3px solid var(--warn); }
+#pc-body .pc-check label, #pc-body .pc-opt { display: flex; gap: 7px; align-items: flex-start; font-size: 12px; line-height: 1.55; }
+#pc-body .pc-check input, #pc-body .pc-opt input { margin: 3px 0 0; flex: none; }
+#pc-body .pc-check span, #pc-body details, #pc-body .pc-field { min-width: 0; }
+#pc-body .pc-source-warn { color: var(--warn); }
+#pc-body summary { color: var(--primary); cursor: pointer; font-size: 12px; }
+#pc-body details[open] > * + * { margin-top: 5px; }
+#pc-body .pc-export { background: var(--primary-soft); }
+#pc-body .pc-group { display: grid; grid-template-columns: repeat(auto-fit,minmax(64px,1fr)); gap: 8px; }
+#pc-body .pc-field { display: grid; align-content: end; gap: 3px; font-size: 12px; color: var(--text-soft); }
+#pc-body .pc-field :is(input,select) {
+  width: 100%; min-width: 0; height: 32px; padding: 4px 7px;
+  border-radius: 7px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text);
+  font-size: 13px; font-variant-numeric: tabular-nums;
+}
+#pc-body .pc-field input:invalid { border-color: var(--danger); }
+#pf-panel-composer .pc-btn, #pf-panel-composer .pc-locate {
+  min-height: 30px; font-weight: 550; font-size: 12px; border-radius: 8px; padding: 5px 9px;
+  border: 1px solid var(--input-border); background: var(--surface); color: var(--text);
+  transition: background .15s, border-color .15s;
+}
+#pf-panel-composer .pc-locate { min-width: 23px; min-height: 23px; padding: 1px 5px; font-size: 11px; color: var(--primary); }
+#pf-panel-composer .pc-btn:not(:disabled):hover, #pf-panel-composer .pc-locate:hover,
+#pf-panel-composer .pc-btn.pc-mark { color: var(--primary); background: var(--primary-soft); border-color: var(--primary); }
+#pf-panel-composer .pc-btn.pc-primary { padding: 9px 15px; font-size: 13px; background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+#pf-panel-composer .pc-btn.pc-primary:not(:disabled):hover { background: var(--primary-hover); color: var(--on-primary); }
+#pf-panel-composer[aria-busy="true"] { cursor: progress; }
+#pc-stage { display: grid; grid-template-rows: auto minmax(0,1fr) auto; padding: 16px; gap: 14px; }
+#pc-stage .pc-stage-footer { display: grid; gap: 10px; }
+#pc-stage .pc-canvas {
+  display: flex; overflow: auto; overscroll-behavior: contain; min-height: 0; min-width: 0; padding: 20px;
+  border-radius: 12px; border: 1px solid var(--border);
+  background: radial-gradient(circle, var(--input-border) .75px, transparent 1px) 0 0 / 14px 14px;
+}
+#pc-stage .pc-wire, #pc-image { margin: auto; flex-shrink: 0; background: white; box-shadow: var(--shadow-md); }
+#pc-stage .pc-wire {
+  width: 100%; max-height: 100%; min-height: 150px; padding: 4%;
+  display: grid; gap: 10px; outline: 1px solid #cadbd6;
+}
+#pc-stage .pc-cell {
+  display: flex; flex-direction: column; text-align: left; align-items: flex-start; gap: 5px;
+  min-width: 0; min-height: 0; background: #fafcfb; color: #6d8279; border: 1px dashed #bdcec7; padding: 9px;
+  border-radius: 4px; overflow: hidden;
+}
+#pc-stage .pc-cell b { font: bold 17px/1.1 Arial,sans-serif; }
+#pc-stage .pc-cell span { max-width: 100%; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+#pc-stage .pc-cell.pc-filled { background: #eef7f3; color: #153d36; border: 1px solid #c2dfd2; cursor: grab; }
+#pc-stage .pc-cell.pc-filled:active { cursor: grabbing; }
+#pc-stage .pc-cell[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #147c63; border-color: #147c63; }
+#pc-stage .pc-fit #pc-image { max-width: 100%; max-height: 100%; object-fit: contain; width: auto !important; height: auto !important; }
+#pc-stage .pc-image:not(.pc-fit) #pc-image { max-width: none; max-height: none; }
+@media (max-width: 980px) {
+  #pc-body { grid-template-columns: 228px minmax(0,1fr); grid-template-rows: minmax(350px,1fr) minmax(155px,29%); overflow: auto; }
+  #pc-sidebar { grid-row: span 2; }
+  #pc-audit { border-top: 1px solid var(--border); }
+  #pc-stage { padding: 10px; gap: 8px; }
+  #pc-stage .pc-canvas { padding: 12px; }
+}
+@media (max-width: 660px) {
+  #pf-panel-composer > header { padding: 9px; }
+  #pf-panel-composer h2 { font-size: 16px; }
+  #pc-body { display: flex; flex-direction: column; overflow: auto; }
+  #pc-sidebar, #pc-audit { flex: none; overflow: visible; }
+  #pc-stage { order: -1; min-height: 420px; }
+}
