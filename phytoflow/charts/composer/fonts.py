@@ -97,13 +97,21 @@ class Fonts:
             key = tuple(names), weight, style, char
             if key not in self._chosen:
                 budget(len(self._chosen) < 40_000, "glyphs")
+                selected = None
                 for face in self.candidates(names, weight, style):
-                    if face.font.get_char_index(ord(char)):
-                        self._chosen[key] = face
+                    if not face.font.get_char_index(ord(char)):
+                        continue
+                    # Respect explicit families. Among implicit fallbacks, prefer a
+                    # measurable, embeddable face over a mismatched variable weight.
+                    if face.family in names or (face.embedded and not (face.variable and face.substituted)):
+                        selected = face
                         break
-                else:
+                    if selected is None:
+                        selected = face
+                if selected is None:
                     raise ComposerError("glyph", "font-family",
                                         f"本机核准字体缺字 U+{ord(char):04X} / No approved glyph U+{ord(char):04X}.")
+                self._chosen[key] = selected
             return self._chosen[key]
         for face, chars in groupby(text, choose):
             yield face, "".join(chars)

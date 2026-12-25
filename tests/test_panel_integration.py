@@ -23,6 +23,20 @@ API = "/api/panel-composer"
 VECTOR = b'<svg viewBox="-5 0 100 60"><path d="M5 1 L22 33" stroke="#327166" fill="none"/></svg>'
 
 
+def test_implicit_cjk_fallback_avoids_unmatched_variable_face(monkeypatch):
+    from phytoflow.charts.composer.fonts import Fonts
+
+    glyphs = SimpleNamespace(get_char_index=lambda code: int(code == ord("样")))
+    thin = SimpleNamespace(family="Noto Sans SC", embedded=True, variable=True, substituted=True, font=glyphs)
+    regular = SimpleNamespace(family="Microsoft YaHei", embedded=True, variable=False, substituted=False, font=glyphs)
+    fonts = Fonts()
+    monkeypatch.setattr(fonts, "candidates", lambda *_: iter((thin, regular)))
+    assert list(fonts.runs("样", ["DejaVu Sans"])) == [(regular, "样")]
+    assert list(fonts.runs("样", [thin.family])) == [(thin, "样")]
+    monkeypatch.setattr(fonts, "candidates", lambda *_: iter((thin,)))
+    assert list(fonts.runs("样", ["Arial"])) == [(thin, "样")]
+
+
 def report(manager, data=b"sample"):
     def write(folder):
         file = folder / "report.svg"

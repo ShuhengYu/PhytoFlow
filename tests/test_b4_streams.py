@@ -27,6 +27,36 @@ PAN="/api/comparative/pan-prep"
 PAIR="/api/comparative/syri-pair"
 
 
+def test_syri_prefix_metadata_is_exclusive(tmp_path):
+    libs = tmp_path/"lib/python3.11/site-packages"
+    (tmp_path/"bin").mkdir()
+    (tmp_path/"bin/python3").write_bytes(b"test interpreter")
+
+    def metadata(folder, package, version):
+        file = libs/folder
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(f"Name: {package}\nVersion: {version}\n\n", encoding="ascii")
+        return file
+
+    def probe():
+        info = dict(state="ready", tool="syri", path=str(tmp_path/"bin/syri"))
+        w._dependencies(info)
+        return info
+
+    metadata("numpy-2.3.5.dist-info/METADATA", "numpy", "2.3.5")
+    metadata("pandas-3.1.2.dist-info/METADATA", "pandas", "3.1.2")
+    assert probe()["state"] == "incompatible"
+    egg = "pysam-0.24.1-py3.11.egg-info/PKG-INFO"
+    metadata(egg, "pysam", "0.24.0")
+    assert probe()["state"] == "incompatible"
+    metadata(egg, "unrelated", "0.24.1")
+    assert probe()["state"] == "incompatible"
+    metadata(egg, "pysam", "0.24.1")
+    assert probe()["state"] == "ready" and probe()["support_versions"]["pysam"] == "0.24.1"
+    metadata("pysam-0.24.0.dist-info/METADATA", "pysam", "0.24.0")
+    assert probe()["state"] == "incompatible"
+
+
 @pytest.fixture
 def app(tmp_path,monkeypatch):
     monkeypatch.setattr(j,"capacity",lambda _:CAP.copy())

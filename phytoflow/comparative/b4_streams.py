@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
+from email.parser import BytesHeaderParser
 import hashlib
 import io
 import os
@@ -225,6 +226,28 @@ def _occupied(root):
     return total
 
 
+def _installed_version(prefix, name):
+    """Inspect metadata without importing a package or falling back to the host's environment."""
+    entries = set()
+    for packages in (prefix/"lib").glob("python*/site-packages"):
+        entries.update(packages.glob(name+"-*.dist-info/METADATA"))
+        for egg in packages.glob(name+"-*.egg-info"):
+            entries.add(egg/"PKG-INFO" if egg.is_dir() else egg)
+    versions = set()
+    for meta in entries:
+        try:
+            with meta.open("rb") as stream:
+                header = BytesHeaderParser().parsebytes(stream.read(65536))
+        except OSError:
+            return None
+        values = header.get_all("Version", [])
+        if (len(values) != 1 or not re.fullmatch(r"[0-9][a-zA-Z0-9.+_-]{0,63}", str(values[0]))
+                or [str(x).lower() for x in header.get_all("Name", [])] != [name]):
+            return None
+        versions.add(str(values[0]))
+    return versions.pop() if len(versions) == 1 else None
+
+
 def _dependencies(info):
     """Hash a Python launcher with its actual interpreter, package code and extension modules."""
     tool = info["tool"]
@@ -243,12 +266,9 @@ def _dependencies(info):
         info["support_sha256"] = digest(canonical([(f.name, hash_file(f)) for f in files]))
     versions = {}
     for name in (("numpy", "pandas", "pysam") if tool == "syri" else ("numpy", "scipy")):
-        for meta in (prefix/"lib").glob("python*/site-packages/"+name+"-*.dist-info/METADATA"):
-            with meta.open(encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    if line.startswith("Version:"):
-                        versions[name] = line[8:].strip()
-                        break
+        version = _installed_version(prefix, name)
+        if version:
+            versions[name] = version
     info["support_versions"] = versions
     approved = {"numpy": "2.3.5"}
     if tool == "syri":
