@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/static/story.css" />
   <link rel="stylesheet" href="/static/comparative.css" />
   <link rel="stylesheet" href="/static/project_builder.css" />
+  <link rel="stylesheet" href="/static/panel_composer.css" />
 </head>
 <body>
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -45,7 +46,7 @@
     <!-- COLLAPSIBLE SIDEBAR / RAIL -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-mark" title="PhytoFlow v0.9.4a2"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><path fill="#a2e2b2" d="M19 34C15 16 21 8 39 4c0 17-6 25-20 30Z"/><path fill="#4cb99a" d="M17 34C5 32 1 23 2 13c11 2 17 9 15 21Z"/><path fill="none" stroke="#123c33" stroke-width="1.7" d="M16 38Q22 20 34 10M18 34 8 21M24 22l-.3-7M23 25l9-4"/></svg></div>
+        <div class="brand-mark" title="PhytoFlow v0.9.5a1"><svg width="38" height="38" viewBox="0 0 42 42" aria-hidden="true"><path fill="#a2e2b2" d="M19 34C15 16 21 8 39 4c0 17-6 25-20 30Z"/><path fill="#4cb99a" d="M17 34C5 32 1 23 2 13c11 2 17 9 15 21Z"/><path fill="none" stroke="#123c33" stroke-width="1.7" d="M16 38Q22 20 34 10M18 34 8 21M24 22l-.3-7M23 25l9-4"/></svg></div>
         <div class="brand-text">
           <div class="brand-title">PhytoFlow</div>
           <div class="brand-sub" data-i18n="brand_sub">植物多组学工作台</div>
@@ -128,7 +129,7 @@
         </div>
         <div class="footer-meta">
           <div class="env-pill" id="health-pill">Connecting...</div>
-          <span class="version">v0.9.4a2</span>
+          <span class="version">v0.9.5a1</span>
         </div>
       </div>
     </aside>
@@ -711,6 +712,7 @@
               </div>
               <select id="bc-subcategory" data-i18n-title="all_categories"></select>
               <select id="bc-study" hidden></select>
+              <button type="button" class="btn secondary small" id="bc-composer-open" data-i18n="bc_composer_open" aria-haspopup="dialog">多面板拼图</button>
               <button type="button" class="btn secondary small" id="bc-open-zip" data-i18n="bc_reopen">打开复现 ZIP</button>
               <input type="file" id="bc-zip-input" accept=".zip" hidden />
               <div class="bc-cat-pills" id="bc-cat-pills"></div>
@@ -1014,6 +1016,7 @@
                   <div class="plot-head">
                     <span id="bc-canvas-status" role="status">出版级实时预览画布（纯白底 · AI 可编辑矢量）</span>
                     <div class="plot-actions" id="bc-export-bar" style="display:none;">
+                      <button class="btn secondary xs" type="button" id="bc-composer-add" data-i18n="bc_composer_add" aria-haspopup="dialog" disabled>加入拼图</button>
                       <button class="btn secondary xs" type="button" id="bc-add-story" data-i18n="add_story" disabled>加入报告</button>
                       <button class="btn ghost xs" id="bc-btn-zoom" data-i18n="btn_zoom">放大</button>
                       <a class="btn ghost xs" id="bc-dl-png" download>PNG</a>
@@ -1156,6 +1159,7 @@
   <script src="/static/research.js"></script>
   <script src="/static/gsea.js"></script>
   <script src="/static/chart_layout.js"></script>
+  <script src="/static/panel_composer.js"></script>
   <script src="/static/biocharts.js"></script>
   <script src="/static/evidence.js"></script>
   <script src="/static/evolution.js"></script>

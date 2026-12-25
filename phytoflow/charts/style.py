@@ -468,6 +468,34 @@ def place_non_overlapping_labels(
             break
 
 
+@contextlib.contextmanager
+def _vector_marks(fig):
+    """Preserve editable scatter points and colour bars in small SVGs only."""
+    from matplotlib.collections import PathCollection, QuadMesh
+
+    marks, count = [], 0
+    for ax in fig.axes:
+        for artist in ax.collections:
+            if not artist.get_rasterized():
+                continue
+            if isinstance(artist, PathCollection):
+                count += max(len(artist.get_offsets()), len(artist.get_paths()))
+            elif isinstance(artist, QuadMesh) and artist.get_array() is not None:
+                count += artist.get_array().size
+            else:
+                continue
+            marks.append(artist)
+    if count > 5000:
+        marks.clear()
+    try:
+        for artist in marks:
+            artist.set_rasterized(False)
+        yield
+    finally:
+        for artist in marks:
+            artist.set_rasterized(True)
+
+
 def save_figure_bundle(
     fig: plt.Figure,
     out_dir: Path,
@@ -495,7 +523,8 @@ def save_figure_bundle(
             if physical:
                 recipe["layout"] = layouts.details(recipe["options"])
                 recipe["layout"]["warnings"].extend(getattr(fig, "_layout_notes", []))
-            fig.savefig(svg_path, format="svg", bbox_inches=bbox)
+            with _vector_marks(fig):
+                fig.savefig(svg_path, format="svg", bbox_inches=bbox)
             fig.savefig(pdf_path, format="pdf", bbox_inches=bbox)
             fig.savefig(png_path, format="png", dpi=max(120, min(int(dpi), 600)), bbox_inches=bbox)
         missing = set()

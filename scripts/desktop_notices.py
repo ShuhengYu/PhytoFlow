@@ -175,7 +175,8 @@ def build(analysis, output):
         if not any("author" not in path.name.lower() for path in docs):
             raise ValueError(f"Check upstream terms for {name} {dist.version}")
         add(name, dist.version, f"https://pypi.org/project/{name}/{dist.version}/", docs)
-    required = {"fastapi", "pywebview", "uvicorn", "numpy", "scipy", "matplotlib", "pandas", "openpyxl"}
+    required = {"fastapi", "pywebview", "uvicorn", "numpy", "scipy", "matplotlib", "pandas", "openpyxl",
+                "pillow", "fonttools", "pypdf"}
     missing = required - {r["component"].lower() for r in records}
     if missing:
         raise ValueError(f"Unmapped runtime distributions: {sorted(missing)}")

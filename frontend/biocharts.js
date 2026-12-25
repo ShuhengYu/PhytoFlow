@@ -36,6 +36,7 @@
 
   function setExportsEnabled(enabled) {
     $("bc-add-story").disabled=!enabled;
+    $("bc-composer-add").disabled=!enabled;
     ["bc-dl-png", "bc-dl-svg", "bc-dl-pdf", "bc-dl-zip", "bc-dl-table", "bc-btn-zoom"].forEach((id) => {
       const el = $(id);
       if (!el) return;
@@ -1494,6 +1495,16 @@
       $("bc-export-bar").style.display = "flex";
       $("bc-dl-png").href = pngDl;
       $("bc-dl-svg").href = svgDl;
+      $("bc-composer-add").onclick=async()=>{
+        const current=()=>!bcState.rendering&&bcState.renderSeq===seq&&bcState.rev===revSnap&&
+          bcState.renderedRev===revSnap&&bcState.lastRender===res&&bcState.dataset===dsSnap;
+        if(!current())return;
+        $("bc-composer-add").disabled=true;
+        try{
+          await window.PanelComposer.add({render_id:res.render_id,input_sha256:res.input_sha256},current);
+        }catch(e){toast(e.message);}
+        finally{if(current())$("bc-composer-add").disabled=false;}
+      };
       $("bc-add-story").onclick=async()=>{
         const current=()=>bcState.renderedRev===revSnap&&bcState.rev===revSnap&&bcState.lastRender===res;
         if(!current())return;
@@ -1901,6 +1912,7 @@
         if (saved) toast(t("bc_saved"));
       } catch { toast(t("bc_save_failed")); }
     });
+    $("bc-composer-open").onclick = () => window.PanelComposer.open();
     $("bc-open-zip").onclick = () => $("bc-zip-input").click();
     $("bc-zip-input").onchange = e => {
       const file = e.target.files?.[0];

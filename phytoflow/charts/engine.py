@@ -5,12 +5,16 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
+import stat
 import re
 import secrets
 import shutil
 import tempfile
 import threading
 from collections import OrderedDict
+from contextlib import contextmanager
+from typing import NamedTuple
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
@@ -172,6 +176,43 @@ def auto_map_columns(spec: ChartSpec, table: ParsedTable) -> Dict[str, object]:
     return mapping
 
 
+_SNAPSHOT_LIMITS = {"svg": 10 << 20, "recipe": 2 << 20, "zip": 48 << 20, "table": 48 << 20}
+_FORMATS = frozenset(("png", "svg", "pdf", "zip", "recipe", "table", "html", "webm", "mp4"))
+
+
+class _RegisteredFile(NamedTuple):
+    path: Path
+    identity: tuple
+    sha256: str
+
+
+def _identity(info):
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Expected a regular render file")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def _inspect(path, folder):
+    if (path.parent != folder or folder.is_symlink() or folder.resolve(strict=True) != folder
+            or path.is_symlink() or path.resolve(strict=True) != path):
+        raise ValueError("Invalid render path")
+    return _identity(path.lstat())
+
+
+def _read_registered(entry, limit):
+    size = entry.identity[2]
+    if not 0 < size <= limit:
+        raise ValueError("Render file outside snapshot limits")
+    with entry.path.open("rb") as stream:
+        if _identity(os.fstat(stream.fileno())) != entry.identity:
+            raise ValueError("Changed render file")
+        raw = stream.read(size + 1)
+    if (len(raw) != size or hashlib.sha256(raw).hexdigest() != entry.sha256 or
+            _inspect(entry.path, entry.path.parent) != entry.identity):
+        raise ValueError("Render bytes changed")
+    return raw
+
+
 class BioChartManager:
     """Thread-safe manager for parsed datasets and rendered BioChart vector artifacts."""
 
@@ -190,7 +231,10 @@ class BioChartManager:
         self._render_lock = MPL_RENDER_LOCK
         self._datasets: OrderedDict[str, ParsedTable] = OrderedDict()
         self._references: OrderedDict[str, tuple[str, str, bytes]] = OrderedDict()
-        self._renders: OrderedDict[str, Dict[str, Path]] = OrderedDict()
+        self._renders: OrderedDict[str, Dict[str, _RegisteredFile]] = OrderedDict()
+        self._readers: Dict[str, int] = {}
+        self._retired = set()
+        self._closed = False
 
     def close(self) -> None:
         """Release only this instance's temporary exports once serving has stopped."""
@@ -198,6 +242,10 @@ class BioChartManager:
             self._datasets.clear()
             self._references.clear()
             self._renders.clear()
+            self._closed = True
+            if self._readers:
+                # The last reader owns session cleanup, even across a second close().
+                return
             session, self._session = self._session, None
         if session is not None:
             session.cleanup()
@@ -519,7 +567,11 @@ class BioChartManager:
                     shutil.rmtree(out_dir, ignore_errors=True)
                     raise
 
-        self._register_files(render_id, files)
+        try:
+            self._register_files(render_id, files)
+        except Exception:
+            self._remove_render(render_id)
+            raise
 
         delta = None
         with self._lock:
@@ -548,16 +600,103 @@ class BioChartManager:
             },
         }
 
+    def _remove_render(self, render_id):
+        folder = self.root / render_id
+        if (folder.parent == self.root and not folder.is_symlink()
+                and folder.resolve() == folder and folder.is_dir()):
+            shutil.rmtree(folder, ignore_errors=True)
+
     def _register_files(self, render_id, files):
+        if not re.fullmatch(r"(?:ch_[0-9a-f]{16}|ev_[0-9a-f]{24})", render_id):
+            raise ValueError("Invalid render ID")
+        chart = render_id.startswith("ch_")
+        if not files or not files.keys() <= _FORMATS or chart and not {"svg", "recipe", "zip"} <= files.keys():
+            raise ValueError("Incomplete render")
+        # Hash the finished chart outside the non-reentrant registry lock.
+        entries = {}
+        for fmt, path in files.items():
+            info = _inspect(path, self.root / render_id)
+            digest = ""
+            if chart and fmt in _SNAPSHOT_LIMITS:
+                h = hashlib.sha256()
+                with path.open("rb") as stream:
+                    if info != _identity(os.fstat(stream.fileno())):
+                        raise ValueError("Render changed during registration")
+                    for chunk in iter(lambda: stream.read(1024 ** 2), b""):
+                        h.update(chunk)
+                if _inspect(path, self.root / render_id) != info:
+                    raise ValueError("Render changed during registration")
+                digest = h.hexdigest()
+            entries[fmt] = _RegisteredFile(path, info, digest)
         expired = []
         with self._lock:
-            self._renders[render_id] = files
+            if self._closed or render_id in self._renders or render_id in self._retired:
+                raise ValueError("Unavailable render session")
+            self._renders[render_id] = entries
             while len(self._renders) > self.max_renders:
                 old_id, _ = self._renders.popitem(last=False)
-                expired.append(self.root / old_id)
+                if old_id in self._readers:
+                    self._retired.add(old_id)
+                else:
+                    expired.append(old_id)
         for old in expired:
-            if old.parent == self.root and not old.is_symlink():
-                shutil.rmtree(old, ignore_errors=True)
+            self._remove_render(old)
+
+    @contextmanager
+    def _hold(self, render_id, fmt=None):
+        # Acquire all requested entries together. Never parse, stream or call a
+        # second manager method while holding this lock.
+        with self._lock:
+            record = self._renders.get(render_id)
+            if not record or fmt is not None and fmt not in record:
+                raise KeyError(render_id)
+            entries = {fmt: record[fmt]} if fmt else {k: v for k, v in record.items() if k in _SNAPSHOT_LIMITS}
+            for item in entries.values():
+                if _inspect(item.path, self.root / render_id) != item.identity:
+                    raise ValueError("Render changed since registration")
+            self._readers[render_id] = self._readers.get(render_id, 0) + 1
+        try:
+            yield entries
+        finally:
+            expired, session = False, None
+            with self._lock:
+                self._readers[render_id] -= 1
+                if not self._readers[render_id]:
+                    del self._readers[render_id]
+                    if render_id in self._retired:
+                        self._retired.remove(render_id)
+                        expired = True
+                if self._closed and not self._readers:
+                    session, self._session = self._session, None
+            if session is not None:
+                session.cleanup()
+            elif expired:
+                self._remove_render(render_id)
+
+    @contextmanager
+    def borrow_file(self, render_id: str, fmt: str):
+        """Keep the registered directory alive for the full read or native save."""
+        if fmt not in _FORMATS:
+            yield None
+            return
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            try:
+                entries = stack.enter_context(self._hold(render_id, fmt))
+            except (KeyError, ValueError, OSError, RuntimeError):
+                yield None
+                return
+            yield entries[fmt].path
+
+    def snapshot_chart(self, render_id: str) -> Dict[str, bytes]:
+        """Read the original bytes of one registration, or return nothing on any mismatch."""
+        if not re.fullmatch(r"ch_[0-9a-f]{16}", render_id):
+            raise KeyError(render_id)
+        try:
+            with self._hold(render_id) as entries:
+                return {k: _read_registered(entry, _SNAPSHOT_LIMITS[k]) for k, entry in entries.items()}
+        except (OSError, RuntimeError) as exc:
+            raise ValueError("Unreadable render material") from exc
 
     def export_evidence(self, fmt, writer):
         """Use the same download and native Save As paths as chart exports."""
@@ -583,16 +722,9 @@ class BioChartManager:
         return {"render_id":key, "format":fmt, "name":output.name, "file":f"/api/charts/file/{key}/{fmt}"}
 
     def resolve_render_file(self, render_id: str, fmt: str) -> Optional[Path]:
-        if fmt not in ("png", "svg", "pdf", "zip", "recipe", "table", "html", "webm", "mp4"):
-            return None
-        with self._lock:
-            files = self._renders.get(render_id)
-        if not files or fmt not in files:
-            return None
-        cand = files[fmt].resolve()
-        if cand.parent != self.root / render_id or not cand.is_file():
-            return None
-        return cand
+        """Resolve a current path. Use borrow_file() for operations spanning eviction."""
+        with self.borrow_file(render_id, fmt) as file:
+            return file
 
 
 def reproduce_from_bundle(data_tsv_path: Path, recipe: Dict[str, object], out_dir: Path, *,

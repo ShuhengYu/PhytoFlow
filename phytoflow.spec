@@ -66,6 +66,9 @@ hiddenimports = (
         "matplotlib.backends.backend_svg",
         "matplotlib.backends.backend_agg",
         "matplotlib.backends.backend_pdf",
+        "fontTools.svgLib.path",
+        "fontTools.ttLib",
+        "pypdf",
         "openpyxl",
     ]
 )

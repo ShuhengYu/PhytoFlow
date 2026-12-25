@@ -50,15 +50,7 @@ def geometry(model):
 
 
 def installed(folder):
-    manager = engine.BioChartManager(folder)
-    if not hasattr(manager, "snapshot_chart"):
-        # Track-only fixture for the frozen engine. Integrated tests use D's
-        # actual lease and fingerprint implementation without patching it.
-        def snapshot(render_id):
-            files = manager._renders[render_id]
-            return {key: files[key].read_bytes() for key in ("svg", "recipe", "zip", "table") if key in files}
-        manager.snapshot_chart = snapshot
-    return manager
+    return engine.BioChartManager(folder)
 
 
 def render_pair(manager):

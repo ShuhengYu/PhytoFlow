@@ -88,10 +88,10 @@ def _chosen_path(selection) -> str:
 
 def _save_chart(window, save_dialog, manager, render_id: str, fmt: str) -> bool:
     """Copy only a registered chart, to the path returned by the native chooser."""
-    src = manager.resolve_render_file(render_id, fmt)
-    if src is None:
-        raise FileNotFoundError("Chart expired. Please render it again.")
-    return _save_registered_file(window, save_dialog, src)
+    with manager.borrow_file(render_id, fmt) as src:
+        if src is None:
+            raise FileNotFoundError("Chart expired. Please render it again.")
+        return _save_registered_file(window, save_dialog, src)
 
 
 def _save_plant_case(window, save_dialog, manager, case_id: str) -> bool:

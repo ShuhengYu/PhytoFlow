@@ -227,8 +227,10 @@ def install_restore(app, manager):
 
     @app.post("/api/charts/reopen/{render_id}")
     def recent(render_id: str):
-        f = manager.resolve_render_file(render_id, "zip")
-        if not f or not render_id.startswith("ch_"):
-            raise HTTPException(404, "此图已过期，请打开保存的 ZIP / Open the saved ZIP instead.")
-        with user_errors(), f.open("rb") as stream:
-            return restore_chart(stream.read(LIMIT + 1), manager)
+        with manager.borrow_file(render_id, "zip") as f:
+            if not f or not render_id.startswith("ch_"):
+                raise HTTPException(404, "此图已过期，请打开保存的 ZIP / Open the saved ZIP instead.")
+            with user_errors(), f.open("rb") as stream:
+                raw = stream.read(LIMIT + 1)
+        with user_errors():
+            return restore_chart(raw, manager)

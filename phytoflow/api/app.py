@@ -43,6 +43,7 @@ from phytoflow.api.evidence import install_evidence
 from phytoflow.api.evolution import install_evolution
 from phytoflow.api.comparative import install_comparative
 from phytoflow.api.chart_restore import install_restore
+from phytoflow.api.panel_composer import install_panel_composer
 from phytoflow.api.figures import install_figures
 from phytoflow.api.research import chart_input, install_research
 from phytoflow.api.genome_qc import install_genome_qc
@@ -99,13 +100,38 @@ _DOWNLOAD_PATH = re.compile(
 )
 
 
+class _ChartResponse(Response):
+    """The file remains pinned until the last response byte or a client disconnect."""
+
+    def __init__(self, manager, render_id, fmt, download):
+        super().__init__()
+        self.manager, self.render_id, self.fmt, self.download = manager, render_id, fmt, download
+
+    async def __call__(self, scope, receive, send):
+        with self.manager.borrow_file(self.render_id, self.fmt) as path:
+            if not path:
+                response = JSONResponse({"detail": "Rendered chart artifact not found"}, status_code=404)
+            elif self.fmt == "html":
+                from phytoflow.evolution.review import POLICY
+                response = FileResponse(path, filename=path.name, headers={
+                    "Content-Security-Policy": POLICY + "; sandbox; frame-ancestors 'none'",
+                    "X-Content-Type-Options": "nosniff",
+                })
+            else:
+                response = FileResponse(path, filename=path.name if self.download else None)
+            await response(scope, receive, send)
+
+
 def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app):
         try:
             yield
         finally:
-            app.state.b4_jobs.close()
+            try:
+                app.state.b4_jobs.close()
+            finally:
+                app.state.panel_composer.close()
 
     app = FastAPI(title=f"{__app_name__} API", version=__version__, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
@@ -486,6 +512,7 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
     install_evolution(app, chart_manager, resolved_data)
     install_comparative(app, resolved_data)
     install_restore(app, chart_manager)
+    install_panel_composer(app, chart_manager)
     install_research(app, job_manager, _resolve_safe_job_file, resolved_data)
     genome_store = install_genome_qc(app, chart_manager)
     install_assembly_pipe(app, resolved_data, genome_store)
@@ -572,18 +599,18 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
 
     @app.get("/api/charts/file/{render_id}/{fmt}")
     def charts_get_file(render_id: str, fmt: str, download: int = 0):
-        path = chart_manager.resolve_render_file(render_id, fmt)
-        if not path:
-            raise HTTPException(status_code=404, detail="Rendered chart artifact not found")
-        if fmt == "html":
-            from phytoflow.evolution.review import POLICY
-            return FileResponse(path, filename=path.name, headers={
-                "Content-Security-Policy": POLICY + "; sandbox; frame-ancestors 'none'",
+        if render_id.startswith("pv_"):
+            data = None
+            if fmt == "svg" and not download and re.fullmatch(r"pv_[0-9a-f]{24}", render_id):
+                data = app.state.panel_composer.preview_bytes(render_id)
+            if data is None:
+                raise HTTPException(404, "Refresh the panel preview / 请刷新拼图预览")
+            return Response(data, media_type="image/svg+xml", headers={
+                "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+                "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
                 "X-Content-Type-Options": "nosniff",
             })
-        if download:
-            return FileResponse(path, filename=path.name)
-        return FileResponse(path)
+        return _ChartResponse(chart_manager, render_id, fmt, download)
 
     frontend_dir = get_bundle_root() / "frontend"
     if frontend_dir.exists():
