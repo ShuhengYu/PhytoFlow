@@ -87,6 +87,7 @@ a = Analysis(
                          "miniprot_search", "depth_extract")),
         ("plugins", "plugins"),
         ("phytoflow/research/fit.R", "phytoflow/research"),
+        ("phytoflow/research/design.R", "phytoflow/research"),
         ("phytoflow/comparative/schema.json", "phytoflow/comparative"),
         ("phytoflow/research/compute_node.py", "phytoflow/research"),
         ("phytoflow/core/worker_contract.py", "phytoflow/core"),

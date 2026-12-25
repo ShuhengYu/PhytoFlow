@@ -23,7 +23,7 @@ window.RnaAnalysis=(()=>{
   });
   const defaults={
     gsea:{ranks:"",sets:"",weight:"abs",min_size:"10",max_size:"500",permutations:"1000",seed:"731"},
-    design:{counts:"",design:"",control:"",contrast:""},
+    design:{counts:"",design:"",control:"",contrast:"",method:"ols",engine:"native"},
     trends:{counts:"",design:"",clusters:"4",seed:"731"}
   };
   const fresh=key=>({key,data:{...defaults[key]},files:{},busy:false,error:"",result:null,selected:0});
@@ -55,10 +55,10 @@ window.RnaAnalysis=(()=>{
     design:[
       [L("样本设计","Sample design"),L("样本 ID 须与计数列一一对应。用 batch 指定分类协变量。条件与批次完全混杂时无法估计条件效应。",
         "Match sample IDs to count columns. Supply one categorical covariate in batch. Perfect confounding prevents estimation.")],
-      ["~ batch + condition",L("对全表列和归一化后的 log2(CPM + 0.5) 做普通最小二乘拟合。假定独立、基因内等方差，处理减对照。",
-        "OLS on log2(CPM + 0.5) using full input library totals. Independent samples and equal variance within gene. Treatment minus control.")],
-      [L("探索性检验","Exploratory tests"),L("双侧 t 检验，逐基因效应与置信区间。仅对已检验基因做 BH 校正。未拟合交互或配对，也未调用 DESeq2。",
-        "Two-sided t tests and confidence intervals. BH covers tested genes only. No interactions, pairing or DESeq2 fit.")]
+      ["~ batch + condition",L("按批次校正处理减对照的效应。假定样本相互独立，未拟合交互或配对。仅对有效检验做 BH 校正。",
+        "Estimate treatment minus control, adjusting for batch. Independent samples, no pairing or interactions. BH over valid tests.")],
+      [L("选择方法","Choose a method"),L("探索性 OLS 使用 log₂(CPM + 0.5)。DESeq2 使用负二项模型和 Wald 检验。limma-voom 使用精度权重与调节 t 检验。R 选项需要已安装的对应包。",
+        "Exploratory OLS uses log₂(CPM + 0.5). DESeq2 uses a negative binomial model and Wald test. limma-voom uses precision weights and moderated t tests. Install the requested R packages first.")]
     ],
     trends:[
       [L("时间顺序","Time order"),L("time 列使用同一单位的数值，如 0、8、36。先计算每个时点重复样本的平均 log2(CPM + 0.5)。",
@@ -86,6 +86,16 @@ window.RnaAnalysis=(()=>{
     if(d.key==="design")return `<div id="ra-labels" class="ra-micro" role="status"></div><datalist id="ra-conditions"></datalist>
       <div class="rs-split">${field("control",L("对照组","Control"))}
       ${field("contrast",L("处理组","Treatment"))}</div>
+      <label class="rs-field"><span>${L("统计方法","Statistical method")}</span>
+        <select data-ra-key="method" id="ra-method">
+          <option value="ols">${L("探索性 OLS · Python","Exploratory OLS · Python")}</option>
+          <option value="deseq2">DESeq2 · Wald · R</option>
+          <option value="limma_voom">limma-voom · ${L("调节 t","Moderated t")} · R</option>
+        </select></label>
+      <div id="ra-location"><label class="rs-field"><span>${L("本地 R 环境","Local R environment")}</span>
+        <select data-ra-key="engine" id="ra-engine"><option value="native">${L("本机 Rscript","Native Rscript")}</option>
+          <option value="wsl">WSL · /usr/bin/Rscript</option></select></label>
+        <small>${L("需 DESeq2 或 limma 与 edgeR。依赖不可用时会停止。导出会重新拟合并附复算脚本。","Requires DESeq2 or limma with edgeR. Missing dependencies stop the fit. Export refits the model and includes the R script.")}</small></div>
       <small>${L("处理减对照","Treatment minus control")} · <code>~ batch + condition</code></small>`;
     return `<div class="rs-split">${field("clusters",L("簇数 k","Clusters k"),2,12)}${seed()}</div>`;
   }
@@ -135,6 +145,11 @@ window.RnaAnalysis=(()=>{
     window.InputFormats?.mount($("ra-formats"),"M4");
     for(const [k] of specs()[d.key])$("ra-"+k).value=d.files[k]?d.data[k].slice(0,1000):d.data[k];
     if(d.key==="gsea")$("ra-weight").value=d.data.weight;
+    if(d.key==="design"){
+      $("ra-method").value=d.data.method;
+      $("ra-engine").value=d.data.engine;
+      $("ra-location").hidden=d.data.method==="ols";
+    }
     bind(d);
     paint(d);
     if(d.key==="design")sheetLabels(d);
@@ -183,6 +198,10 @@ window.RnaAnalysis=(()=>{
       control.oninput=()=>{
         if(control.readOnly||d.busy)return;
         d.data[key]=control.value;
+        if(key==="method"){
+          $("ra-location").hidden=control.value==="ols";
+          if(control.value==="ols")d.data.engine=$("ra-engine").value="native";
+        }
         if(key==="counts")d.raw=$("ra-raw").checked=false;
         if(key==="design"&&d.key==="design"){$("ra-labels").textContent="";$("ra-conditions").replaceChildren();}
         changed(d);
@@ -259,7 +278,7 @@ window.RnaAnalysis=(()=>{
     no_same_sign_null:L("缺同号置换","No same-sign null"),
     all_zero:L("计数全零","All zero"),low_expression:L("低表达","Low expression"),
     zero_residual_variance:L("残差方差近零","Near-zero residual variance"),
-    flat:L("平坦轨迹","Flat profile")
+    r_not_tested:L("R 无有效检验","No valid R test"),flat:L("平坦轨迹","Flat profile")
   });
   const exclusions=r=>Object.entries(r.statuses).filter(([k])=>k!=="ok").map(([k,n])=>
     `${reasons()[k]} ${n.toLocaleString("en-US")}`).join(" · ");
@@ -318,11 +337,13 @@ window.RnaAnalysis=(()=>{
       finally{d.busy=false;if(mounted(d))paint(d);}
     });
   }
+  const statisticLabel=r=>({deseq2:"Wald",limma_voom:L("调节 t","Moderated t")})[r.parameters.method]||"t";
   function design(d){
-    const r=d.result,m=r.metrics;
+    const r=d.result,m=r.metrics,backend=r.r_backend;
+    const model=backend?Object.entries(backend.versions).map(([k,v])=>k+" "+v).join(" · "):L("探索性 OLS · Python","Exploratory OLS · Python");
     return summary([[L("样本","Samples"),m.samples],[L("设计秩","Rank"),m.rank],
              [L("残差自由度","Residual df"),m.residual_df],[L("已检验基因","Tested genes"),m.tested]])+
-      `<p class="ra-model"><code>${esc(r.formula)}</code> · ${esc(r.contrast)} − ${esc(r.control)}</p>
+      `<p class="ra-model"><strong>${esc(model)}</strong><br><code>${esc(r.formula)}</code> · ${esc(r.contrast)} − ${esc(r.control)}</p>
       <h3>${L("各批次重复数","Replicates by batch")}</h3>
       ${grid([L("批次","Batch"),r.control,r.contrast],r.replicates.map(x=>[x.batch,x.control,x.contrast]))}
       <p>${L("参考批次","Reference batch")} · ${esc(r.batch_reference)}</p>
@@ -330,10 +351,10 @@ window.RnaAnalysis=(()=>{
       <h3>${L("条件效应","Condition effect")} · BH &lt; 0.05 · ${m.significant_bh_05}</h3>
       <p>${L("显示按 BH 和名义 P 排序的前","Showing the first")} ${r.rows.length}
         ${L("个已检验基因。完整结果含未检验行。","tested genes by BH then nominal P. ZIP includes untested genes.")}</p>
-      ${r.rows.length?grid([L("基因","Gene"),"Δ log₂(CPM + 0.5)","t","P","BH FDR","95% CI"],
+      ${r.rows.length?grid([L("基因","Gene"),backend?"log₂ FC":"Δ log₂(CPM + 0.5)",statisticLabel(r),"P","BH FDR","95% CI"],
         r.rows.map(([gene,,b,,t,p,q,lo,hi])=>[gene,value(b),value(t),prob(p),prob(q),value(lo)+" … "+value(hi)]),"ra-long"):""}
       ${r.ranking.length?`<div class="rs-actions">${button("to-gsea",
-        L("将全部已检验基因的 t 值送入 GSEA","Send all tested t statistics to GSEA"))}</div>`:""}
+        L("将全部已检验基因的 "+statisticLabel(r)+" 值送入 GSEA","Send all tested "+statisticLabel(r)+" statistics to GSEA"))}</div>`:""}
       ${m.tested>50000?warning(L("超过 GSEA 的 50,000 基因上限，未截断排序。",
         "More than 50,000 tested genes. No truncated ranking will be transferred.")):""}`;
   }
@@ -343,7 +364,7 @@ window.RnaAnalysis=(()=>{
       "Replace the GSEA ranking and keep the existing gene sets?")))return;
     const r=d.result;
     next.data.ranks="gene_id\tmetric\n"+r.ranking.map(([g,t])=>'"'+g.replaceAll('"','""')+'"\t'+t).join("\n");
-    next.files.ranks=`t · ${r.contrast} − ${r.control} · ${r.metrics.tested}`;
+    next.files.ranks=`${statisticLabel(r)} · ${r.contrast} − ${r.control} · ${r.metrics.tested}`;
     changed(next);open(next);
   }
   function trends(d){
@@ -396,7 +417,7 @@ window.RnaAnalysis=(()=>{
       ${({gsea,design,trends})[d.key](d)}
       <div class="rs-limit"><strong>${L("方法与限制","Method & scope")}</strong>${esc(L(r.method_zh,r.method))}</div>
       <details class="ra-provenance"><summary>${L("参数与输入摘要","Parameters & input hashes")}</summary>
-        <pre tabindex="0">${esc(JSON.stringify({parameters:r.parameters,sha256:r.input_sha256},null,2))}</pre></details>
+        <pre tabindex="0">${esc(JSON.stringify({parameters:r.parameters,r_backend:r.r_backend,sha256:r.input_sha256},null,2))}</pre></details>
       <small>${L("ZIP 含完整输入、参数和结果表。分享前请检查数据权限。","ZIP includes original inputs, settings and full tables. Review permissions before sharing.")}</small>`;
     if(d.key==="gsea"){
       $("ra-set").onchange=e=>focusSet(d,Number(e.target.value));

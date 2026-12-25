@@ -36,6 +36,8 @@ def _finish(report, kind, inputs, preview, charts):
                     missing="NA means unavailable or not tested. See status columns.",
                     text_escape="Text starting with = + - @ is prefixed with an apostrophe in TSV files. "
                                 "inputs.json retains the supplied table strings. Check before sharing.")
+    if "r_backend" in preview:
+        manifest["r_backend"] = preview["r_backend"]
     report.text_file("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False))
     archive.close()
     data = report.data.getvalue()

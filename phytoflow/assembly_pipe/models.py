@@ -89,7 +89,7 @@ def plan(req, selected):
                   reads_bp=reads_bp, input_coverage=reads_bp / estimate if reads_bp else None)
     blockers = []
     if total_bytes > MAX_TRANSFER:
-        blockers.append("Combined inputs exceed 1,020 MiB / 输入合计超过 1,020 MiB")
+        blockers.append("Combined inputs exceed 16 GiB / 输入合计超过 16 GiB")
     if max(estimate, reference_bp) > MAX_ASSEMBLY_BP or req.ploidy > 2:
         blockers.append("Only small haploid/diploid inputs up to 500 Mb / 仅直接运行不超过 500 Mb 的单倍体或二倍体")
     if req.task == "asm_hifi" and req.ploidy == 1 and req.purge_level:

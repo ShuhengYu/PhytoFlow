@@ -17,7 +17,7 @@ class Bundle(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     scheduler: Literal["bash", "slurm"] = "bash"
     steps: list[Literal["yahs", "edta", "braker3", "eggnog_mapper"]] = Field(min_length=1, max_length=4)
-    threads: int = Field(default=4, ge=1, le=8)
+    threads: int = Field(default=8, ge=1, le=256)
     memory_gib: int = Field(default=32, ge=1, le=4096)
 
     @model_validator(mode="after")
@@ -60,7 +60,7 @@ braker.pl --genome="$inputs/softmasked.fa" --prot_seq="$inputs/proteins.fa" --ba
         note="Stage the matching databases and gene-model proteins, respecting data terms. / 按许可备好匹配数据库和基因模型蛋白。",
         mapping="plant.emapper.annotations → functions after checking protein identifiers against annotation. / 先核对蛋白与注释标识对应关系。",
         url="https://github.com/eggnogdb/eggnog-mapper",
-        command="""emapper.py -i "$inputs/proteins.fa" --itype proteins -m diamond --cpu "$threads" --data_dir "$inputs" -o plant"""),
+        command="""emapper.py -i "$inputs/proteins.fa" --itype proteins -m diamond --cpu "$threads" --data_dir "$db_dir" -o plant"""),
 }
 
 GUIDE = """PhytoFlow · Offline templates / 离线任务模板
@@ -72,11 +72,11 @@ Generated scripts only. No compute job was submitted or validated by generating 
    No tools, databases, inputs or credentials are included. HTTPS links are references.
    先审阅脚本和清单，在合规的 Linux 节点上自行核对版本、许可、内存、磁盘和组装。
 2. Extract to a new private folder. Run sha256sum --strict -c SHA256SUMS.
-   Place data under inputs/<step>/ exactly as listed. No links. Keep a copy of your
+   Place data under inputs/<step>/ exactly as listed. Links are off by default. Keep a copy of your
    source checksums and environment versions. Each recipe runs independently.
-   解压到独立目录并核对校验和。按清单准备各任务的 inputs/<任务名>/，不使用链接。
+   解压到独立目录并核对校验和。按清单准备各任务的 inputs/<任务名>/，默认禁用链接。
 3. Start from the extracted root. Run bash run.sh for Bash, or sbatch run.sh for Slurm.
-   PF_THREADS and PF_MEMORY_GIB override Bash defaults. The memory value is an estimate,
+   PF_THREADS (1–256) and PF_MEMORY_GIB override Bash defaults. The memory value is an estimate,
    enforced only if your scheduler enforces its allocation. No scheduler auto-detection.
    在解压根目录手动启动。Bash 可覆盖线程数和预估内存，实际资源限制以集群配置为准。
 4. Re-running resumes by step. Each completed step verifies inputs, commands, executable
@@ -85,67 +85,148 @@ Generated scripts only. No compute job was submitted or validated by generating 
    after completion, then follow M1_MAPPING.tsv. Scientific validation remains separate.
    再次运行时按任务检查点续跑。失败记录保留。输入或软件变化请重新解压到新目录。
    完成后执行 bash verify.sh，再按 M1_MAPPING.tsv 核查和回导。文件校验不能代替科学复核。
+5. PF_EGGNOG_DATA_DIR may point to a shared absolute database directory. Keep proteins.fa
+   in inputs/eggnog_mapper/. PF_ALLOW_INPUT_SYMLINKS=1 permits links to readable nonempty
+   regular input files. Output and job paths must never be links. Use immutable data.
+   PF_EGGNOG_DATA_DIR 可指定共享库绝对目录。蛋白仍放在任务输入目录。显式允许输入文件
+   链接时会记录实际路径。请勿对外分发包含本地路径的日志和检查点。
+6. PF_INPUT_HASH_MODE defaults to full. quick records byte count, mtime in nanoseconds
+   and SHA-256 of the first and last 1 MiB together (whole file up to 2 MiB). Changes
+   in the middle can escape detection. Prefer full for final analyses. Keep the same
+   mode, threads, paths and link settings for resume and verification. Scripts, tools
+   and outputs always use full hashes. Use GNU coreutils, findutils, Bash 4+ and flock.
+   quick 仅抽查大文件首尾，可能漏掉中间改动。最终分析建议用默认 full。续跑和核验使用
+   相同设置。脚本、工具及输出始终全量校验。
 """
 
 # No free-form strings from requests are inserted into a script.
 COMMON = r'''set -Eeuo pipefail
 umask 077
 export LC_ALL=C
-cd -- "$ROOT"
+cd -P -- "$ROOT"
+ROOT="$PWD"
+# Verify the fixed member set as well as its contents, even in quick mode.
+kit=(run.sh verify.sh README.txt M1_MAPPING.tsv manifest.json)
+for f in SHA256SUMS "${kit[@]}"; do [[ -f $f && ! -L $f ]]; done
+sha256sum -- "${kit[@]}" | cmp - SHA256SUMS
 sha256sum --strict --check SHA256SUMS
-threads=${SLURM_CPUS_PER_TASK:-${PF_THREADS:-@THREADS@}}
-memory_gib=${PF_MEMORY_GIB:-@RAM@}
-[[ $threads =~ ^[1-8]$ && $memory_gib =~ ^[1-9][0-9]{0,3}$ && $memory_gib -le 4096 ]] || exit 64
+threads=${SLURM_CPUS_PER_TASK-${PF_THREADS-@THREADS@}}
+memory_gib=${PF_MEMORY_GIB-@RAM@}
+allow_links=${PF_ALLOW_INPUT_SYMLINKS-0}
+hash_mode=${PF_INPUT_HASH_MODE-full}
+[[ $threads =~ ^[1-9][0-9]{0,2}$ && 10#$threads -le 256 ]] || exit 64
+[[ $memory_gib =~ ^[1-9][0-9]{0,3}$ && 10#$memory_gib -le 4096 ]] || exit 64
+[[ $allow_links == 0 || $allow_links == 1 ]] || exit 64
+[[ $hash_mode == full || $hash_mode == quick ]] || exit 64
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-[[ ! -L runs && ! -L inputs ]]
+[[ ! -L runs && ! -L inputs && ! -L runs/.lock ]]
 mkdir -p runs
-exec 9>runs/.lock
+[[ -d runs && ( ! -e runs/.lock || -f runs/.lock ) ]]
+exec 9>>runs/.lock
 flock -n 9 || { echo "Another run is active" >&2; exit 75; }
+printf 'hash_mode=%s allow_input_symlinks=%s\n' "$hash_mode" "$allow_links"
+fingerprint=
+trap 'if [[ -n $fingerprint && -f $fingerprint && ! -L $fingerprint ]]; then rm -- "$fingerprint"; fi' EXIT
+
+input_record() {
+  local f=$1 path="$inputs/$1" resolved bytes stamp ns
+  if [[ $step == eggnog_mapper && $f != proteins.fa ]]; then path="$db_dir/$f"; fi
+  [[ $allow_links == 1 || ! -L $path ]] || { echo "Linked input $step/$f" >&2; return 1; }
+  [[ -f $path && -s $path && -r $path ]] || { echo "Check $step/$f" >&2; return 1; }
+  resolved=$(readlink -f -- "$path")
+  [[ -f $resolved && -s $resolved && -r $resolved && ! -L $resolved && $path -ef $resolved ]]
+  printf 'input=%s path=%q\n' "$f" "$resolved"
+  if [[ $hash_mode == full ]]; then
+    sha256sum -- "$resolved"
+    return
+  fi
+  bytes=$(stat -Lc '%s' -- "$resolved")
+  stamp=$(stat -Lc '%y' -- "$resolved")
+  ns=$(date -d "$stamp" '+%s%N')
+  printf 'bytes=%s mtime_ns=%s ' "$bytes" "$ns"
+  if (( bytes <= 2097152 )); then
+    printf 'full_sha256='
+    sha256sum < "$resolved"
+  else
+    printf 'head_tail_sha256='
+    { head -c 1048576 -- "$resolved" && tail -c 1048576 -- "$resolved"; } | sha256sum
+  fi
+}
 
 inspect() {
   local f exe
   sha256sum manifest.json SHA256SUMS
   printf 'threads=%s memory_gib=%s\n' "$threads" "$memory_gib"
-  for f in "${sources[@]}"; do
-    [[ -f "$inputs/$f" && -s "$inputs/$f" && ! -L "$inputs/$f" ]] || { echo "Check $step/$f" >&2; return 1; }
-    (cd "$inputs" && sha256sum -- "$f")
-  done
+  printf 'hash_mode=%s allow_input_symlinks=%s\n' "$hash_mode" "$allow_links"
+  if [[ $step == eggnog_mapper ]]; then printf 'db_dir=%q\n' "$db_dir"; fi
+  for f in "${sources[@]}"; do input_record "$f"; done
   for exe in "${tools[@]}"; do
     type -P "$exe" >/dev/null || { echo "Missing $exe" >&2; return 1; }
     sha256sum -- "$(type -P "$exe")"
   done
 }
 
+check_targets() {
+  local target linked
+  linked=$(find . -type l -print -quit)
+  [[ -z $linked ]] || { echo "Linked output or temporary file refused" >&2; return 1; }
+  for target in "${targets[@]}"; do [[ -s $target && -f $target && ! -L $target ]]; done
+}
+
 process_step() {
-  local inputs="$ROOT/inputs/$step" done_file="runs/$step.done" attempt fingerprint
+  local inputs="$ROOT/inputs/$step" done_file="runs/$step.done" attempt db_dir marker
   [[ -d "$inputs" && ! -L "$inputs" && ! -L "$done_file" ]]
+  if [[ $step == eggnog_mapper ]]; then
+    db_dir=${PF_EGGNOG_DATA_DIR:-$inputs}
+    [[ $db_dir == /* && -d $db_dir && ! -L $db_dir ]]
+    db_dir=$(readlink -f -- "$db_dir")
+  fi
   fingerprint=$(mktemp "runs/$step.check.XXXXXX")
   inspect > "$fingerprint"
-  if [[ -f "$done_file" ]]; then
-    read -r attempt < "$done_file"
+  if [[ -e "$done_file" ]]; then
+    [[ -s $done_file && -f $done_file ]]
+    mapfile -t marker < "$done_file"
+    [[ ${#marker[@]} == 3 && ${marker[1]} == "hash_mode=$hash_mode" ]] || {
+      echo "Checkpoint hash mode changed or invalid" >&2; exit 65;
+    }
+    attempt=${marker[0]}
     [[ $attempt =~ ^runs/$step\.[A-Za-z0-9]{8}$ && -d $attempt && ! -L $attempt ]]
-    cmp "$fingerprint" "$attempt/inputs.sha256"
-    (cd "$attempt" && sha256sum --strict --check outputs.sha256)
+    (
+      cd "$attempt"
+      check_targets
+      [[ -f inputs.sha256 && -f outputs.sha256 && -d tmp ]]
+      [[ ${marker[2]} == "$(sha256sum inputs.sha256 outputs.sha256 | sha256sum)" ]]
+      cmp "$ROOT/$fingerprint" inputs.sha256
+      sha256sum --strict --check outputs.sha256
+    )
     rm -- "$fingerprint"
+    fingerprint=
     printf 'Verified %s\n' "$step"
     return
   fi
   [[ $mode == run ]] || { echo "Incomplete $step" >&2; exit 65; }
   attempt=$(mktemp -d "runs/$step.XXXXXXXX")
   mv -- "$fingerprint" "$attempt/inputs.sha256"
+  fingerprint=
   (
     cd "$attempt"
-    trap 'rc=$?; printf "%s\n" "$rc" > exit-code.txt' EXIT
+    mkdir tmp
+    export TMPDIR="$PWD/tmp" TMP="$PWD/tmp" TEMP="$PWD/tmp"
+    set -C
+    trap 'rc=$?; [[ ! -L exit-code.txt ]] && printf "%s\n" "$rc" > exit-code.txt' EXIT
+    printf 'hash_mode=%s allow_input_symlinks=%s\n' "$hash_mode" "$allow_links"
     set -x
     execute_step
     set +x
-    for target in "${targets[@]}"; do [[ -s $target && -f $target && ! -L $target ]]; done
+    check_targets
     sha256sum -- "${targets[@]}" > outputs.sha256
     sha256sum --strict --check outputs.sha256
   ) > "$attempt/stdout.log" 2> "$attempt/stderr.log"
-  inspect > "$attempt/after.sha256"
+  [[ ! -L runs && ! -L $attempt && ! -L $done_file && ! -L $attempt/after.sha256 ]]
+  (set -C; inspect > "$attempt/after.sha256")
   cmp "$attempt/inputs.sha256" "$attempt/after.sha256"
-  printf '%s\n' "$attempt" > "$done_file"
+  marker=$(cd "$attempt" && sha256sum inputs.sha256 outputs.sha256 | sha256sum)
+  (set -C; printf '%s\nhash_mode=%s\n%s\n' "$attempt" "$hash_mode" "$marker" > "$done_file")
 }
 '''
 
@@ -178,7 +259,16 @@ def generate(req):
     manifest = dict(format="phytoflow.assembly-bundle/1", version=__version__,
                     status="generated_only", submitted=False, scheduler=req.scheduler,
                     threads=req.threads, memory_gib=req.memory_gib, steps=req.steps,
-                    requires=["bash", "coreutils", "flock", "cmp"],
+                    requires=["bash", "coreutils", "findutils", "flock", "cmp"],
+                    overrides={
+                        "PF_THREADS": {"min":1, "max":256, "precedence":"SLURM_CPUS_PER_TASK first"},
+                        "PF_MEMORY_GIB": {"min":1, "max":4096},
+                        "PF_EGGNOG_DATA_DIR": {"default":"inputs/eggnog_mapper", "type":"absolute directory",
+                                               "files":RECIPES["eggnog_mapper"]["inputs"][1:]},
+                        "PF_ALLOW_INPUT_SYMLINKS": {"default":"0", "choices":["0","1"]},
+                        "PF_INPUT_HASH_MODE": {"default":"full", "choices":["full","quick"],
+                                               "quick":"bytes, mtime_ns, SHA256(head+tail 1 MiB), full at <=2 MiB"}
+                    },
                     recipes={key: RECIPES[key] for key in req.steps},
                     sha256={k: _digest(v) for k, v in files.items()})
     files["manifest.json"] = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode()

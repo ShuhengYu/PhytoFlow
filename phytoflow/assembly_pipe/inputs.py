@@ -14,7 +14,9 @@ from phytoflow.genome_qc.model import MAX_SEQUENCES
 
 MIB = 1024**2
 GIB = 1024 * MIB
-MAX_TRANSFER = GIB - 4 * MIB  # room for the trusted worker kit in the 1 GiB bridge
+MAX_TRANSFER = 16 * GIB  # Raw streams have a separate budget from the worker ZIP.
+MAX_SESSION = 24 * GIB
+MAX_READ_BYTES = 64 * GIB  # Bound decompression independently from the on-disk transfer.
 MAX_EXPANDED = 10 * GIB
 MAX_LINE = 4 * MIB
 MAX_ASSEMBLY_BP = 500_000_000
@@ -51,7 +53,7 @@ def check_manifest(text):
         need(len(row) == 4 and len(ids) < 18, err)
         role, key, size, digest = row
         need(role in ROLES and FILE_ID.fullmatch(key) and key not in ids and
-             re.fullmatch(r"[1-9]\d{0,9}", size) and int(size) <= GIB and
+             re.fullmatch(r"[1-9][0-9]{0,10}", size) and int(size) <= MAX_TRANSFER and
              DIGEST.fullmatch(digest), err)
         need(role == "reads" or not roles[role], err)
         need((role, digest) not in digests, "Duplicate input data / 输入数据重复")
@@ -73,7 +75,7 @@ def _lines(stream, limit):
         yield line, raw.rstrip(b"\r\n")
 
 
-def check_reads(stream, limit=MAX_EXPANDED):
+def check_reads(stream, limit=MAX_READ_BYTES):
     """Four-line HiFi FASTQ. A quality string may itself begin with '@' or '+'."""
     records = bases = 0
     lines = iter(_lines(stream, limit))
@@ -92,12 +94,12 @@ def check_reads(stream, limit=MAX_EXPANDED):
     return dict(records=records, bases=bases)
 
 
-def _fasta_lines(stream):
+def _fasta_lines(stream, limit=MAX_EXPANDED):
     """Allow unwrapped chromosomes while rejecting a '>' inside a sequence line."""
     line, total, continued = 1, 0, False
     while raw := stream.readline(MAX_LINE):
         total += len(raw)
-        need(total <= MAX_EXPANDED and not (continued and raw.startswith(b">")),
+        need(total <= limit and not (continued and raw.startswith(b">")),
              f"Invalid FASTA or size limit / FASTA 格式异常或解压大小超限 L{line}")
         yield line, raw.rstrip(b"\r\n")
         continued = not raw.endswith(b"\n")
@@ -109,7 +111,7 @@ def _fasta(stream, reads):
     lengths = {}
     name = None
     bases = records = size = 0
-    for pos, raw in _fasta_lines(stream):
+    for pos, raw in _fasta_lines(stream, MAX_READ_BYTES if reads else MAX_EXPANDED):
         if not raw:
             continue
         if raw.startswith(b">"):

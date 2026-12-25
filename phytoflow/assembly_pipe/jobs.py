@@ -19,7 +19,7 @@ from phytoflow.evolution.remote import fingerprint, validate
 from phytoflow.genome_qc.engine import assess
 from phytoflow.genome_qc.model import Options
 from . import receipts, transport
-from .inputs import FILE_ID, GIB, MIB, file_kind, inspect_file
+from .inputs import FILE_ID, GIB, MIB, MAX_SESSION, MAX_TRANSFER, file_kind, inspect_file
 from .models import JOB, Staged, plan
 
 PENDING = {"queued", "running"}
@@ -60,9 +60,9 @@ class Uploads:
             suffix += ".gz"
         with self.lock:
             need(not self.receiving, "Finish the current upload first / 请等待当前文件上传完成")
-            need(len(self.items) < 24 and 0 < size <= GIB
-                 and sum(item.size for item in self.items.values()) + size <= 4 * GIB,
-                 "Max 1 GiB per file, 4 GiB per session / 单文件上限 1 GiB，会话总计 4 GiB")
+            need(len(self.items) < 24 and type(size) is int and 0 < size <= MAX_TRANSFER
+                 and sum(item.size for item in self.items.values()) + size <= MAX_SESSION,
+                 "Max 16 GiB per file, 24 GiB and 24 files per session / 单文件上限 16 GiB，会话共 24 GiB、24 个文件")
             need(shutil.disk_usage(self.temp.name).free > size + 64 * MIB,
                  "Insufficient staging space / 暂存空间不足")
             self.receiving = True
@@ -141,7 +141,8 @@ class Jobs:
 
     def _local(self, req, params, blockers):
         budget = params["resources"]
-        required = budget["upload_bytes"] + 3 * GIB
+        # Stream already-staged inputs directly. Only reserve space for the results here.
+        required = 3 * GIB
         if shutil.disk_usage(self.root).free < required:
             blockers.append("Insufficient local disk space / 本机归档空间不足")
         blocked = dict(ready=False, blockers=blockers, resources=budget, tools={},
@@ -337,6 +338,11 @@ class Jobs:
             audit = stats["liftoff"]
             note += (f" · Liftoff mapped {audit['mapped']}, review {audit['review']}, "
                      f"unmapped {audit['unmapped']}, unreported {audit['unreported']}")
+            if audit["conflict"]:
+                note += (f" · Liftoff conflicts {audit['conflict']} — mapped.gff3 withheld from M1 import; "
+                         "review gene_audit.tsv and low_support.tsv")
+            elif not audit["reported_genes"]:
+                note += " · No reported genes, mapped.gff3 withheld from M1 import"
             if "target_cds" in audit:
                 note += (f" · Missing CDS phase (reference) {audit['reference_missing_phase']}/{audit['reference_cds']}"
                          f" (target) {audit['target_missing_phase']}/{audit['target_cds']}")

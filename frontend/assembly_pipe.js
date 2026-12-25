@@ -20,7 +20,7 @@ window.AssemblyPipe = (() => {
     lineage:"embryophyta_odb10", threads:"2", liftoff:false, min_coverage:"0.5", min_identity:"0.5",
     expected_bp:"", ploidy:"2", purge_level:"3", seed:"731"};
   const recipes = {yahs:"Hi-C · YaHS", edta:"EDTA", braker3:"BRAKER3", eggnog_mapper:"eggNOG-mapper"};
-  const bundle = {scheduler:"bash", threads:"4", memory_gib:"32", ...Object.fromEntries(Object.keys(recipes).map(k=>[k,true]))};
+  const bundle = {scheduler:"bash", threads:"8", memory_gib:"32", ...Object.fromEntries(Object.keys(recipes).map(k=>[k,true]))};
   const selected = new Map();
   let root, importM1, open=false, tab="asm_qc", check=null, job=null, history=null;
   let task="", issue="", ticket=0, timer;
@@ -99,7 +99,7 @@ window.AssemblyPipe = (() => {
       </div>
       <div class="ap-section">
         <h3>3　${L("核对后提交","Review and submit")}</h3>
-        <p>${L("输入合计上限 1,020 MiB。直接运行限单倍体或二倍体且不超过 500 Mb，内存和磁盘为估值。大任务请在集群另行规划。","Combined input limit 1,020 MiB. Direct runs are limited to haploid or diploid plants up to 500 Mb. RAM and storage figures are estimates. Plan larger runs on a cluster.")}</p>
+        <p>${L("单文件和单次提交合计均限 16 GiB，会话暂存限 24 GiB。提交时分块传输并逐文件核对 SHA-256。直接运行限单倍体或二倍体且不超过 500 Mb，内存和磁盘为估值。大任务请在集群另行规划。","Up to 16 GiB per file and per submission, 24 GiB staged per session. Files stream in chunks with SHA-256 verification. Direct runs are limited to haploid or diploid plants up to 500 Mb. RAM and storage figures are estimates. Plan larger runs on a cluster.")}</p>
         <div id="ap-check">${preflightResult()}</div>
         <div class="ap-inline">
         ${button("probe",L("预检文件与环境","Check files and tools"),!check?.ready,locked())}
@@ -118,6 +118,8 @@ window.AssemblyPipe = (() => {
     ];
     if(budget.input_coverage!=null)metrics.push([L("读段深度估计","Input depth"),
       budget.input_coverage>0 && budget.input_coverage<0.01?"<0.01×":fmt(budget.input_coverage)+"×"]);
+    if(cap?.cpus)metrics.push([L("预检可用逻辑核","Visible CPUs at preflight"),fmt(cap.cpus)]);
+    if(check.cpu_affinity)metrics.push([L("计算调度","CPU policy"),check.cpu_affinity.mode==="scheduler"?L("系统调度","System scheduler"):"PF_PIN_CPUS · "+check.cpu_affinity.requested.join(",")]);
     if(cap?.available)metrics.push([L("可用内存","Available RAM"),size(cap.available)]);
     if(cap?.disk)metrics.push([L("可用磁盘","Free disk"),size(cap.disk)]);
     return `<div class="ap-review">
@@ -139,9 +141,10 @@ window.AssemblyPipe = (() => {
       <div class="ap-grid">${Object.entries(recipes).map(([key,name])=>field(bundle,key,name,"check")).join("")}</div>
       <div class="ap-grid">
         ${field(bundle,"scheduler",L("脚本类型","Script format"),"select",[["bash","Bash"],["slurm","Slurm"]])}
-        ${numeric(bundle,"threads",L("线程","Threads"),1,8)}
+        ${numeric(bundle,"threads",L("离线线程 · 1–256","Offline threads · 1–256"),1,256)}
         ${numeric(bundle,"memory_gib",L("内存（GiB）","Memory (GiB)"),1,4096)}
       </div>
+      <small>${L("默认全量校验且禁用输入软链。共享 eggNOG 库、只读输入链接和大文件抽查的设置见包内 README。抽查可能漏掉文件中部的变更。","Full verification and no input links by default. See README for a shared eggNOG directory, input links and quick checks. Sampling can miss changes in the middle.")}</small>
       <p>${L("仅在本机生成，不包含所选样本。ZIP 附执行说明、依赖版本提示、续跑和校验脚本、清单及 M1 文件映射表。","Generated locally without your samples. Includes instructions, dependency hints, resume and verification hooks, a manifest and M1 input mapping.")}</p>
       ${button("bundle",L("生成脚本 ZIP","Generate scripts ZIP"),true,!!task)}
     </div>`;
@@ -162,7 +165,9 @@ window.AssemblyPipe = (() => {
         ${b.stop_pct!=null?" ("+fmt(b.stop_pct)+"%)":""}</p>`:""}
       ${tr?`<h3>Liftoff</h3>${facts([[L("参考基因","Reference genes"),fmt(tr.reference_genes)],
         [L("映射通过","Mapped"),fmt(tr.mapped)],[L("低支持或缺指标","Review"),fmt(tr.review)],
-        [L("未映射","Unmapped"),fmt(tr.unmapped)],[L("未报告","Unreported"),fmt(tr.unreported)]])}
+        [L("未映射","Unmapped"),fmt(tr.unmapped)],[L("未报告","Unreported"),fmt(tr.unreported)],
+        [L("冲突 (Conflict)","Conflict"),fmt(tr.conflict)]])}
+        ${tr.conflict>0?`<p class="ap-warn" role="alert"><strong>${L("注释已保留在结果 ZIP 中，但未自动导入 M1，请先复核冲突清单。","Annotation remains in the result ZIP and is withheld from M1. Review conflicts first.")}</strong> gene_audit.tsv · low_support.tsv</p>`:tr.annotation_importable===false?`<p class="ap-warn">${L("未报告基因。回导仅包含组装和质控。","No genes reported. Only assembly and QC will be imported.")}</p>`:""}
         ${tr.target_cds!=null?`<p>${L("CDS 缺失相位（行）","CDS rows missing phase")} · ${L("参考","Reference")} ${fmt(tr.reference_missing_phase)} / ${fmt(tr.reference_cds)}
           · ${L("迁移","Target")} ${fmt(tr.target_missing_phase)} / ${fmt(tr.target_cds)}</p>`:""}
         ${tr.target_missing_phase || tr.reference_missing_phase?`<p class="ap-warn">${L("保留了原始相位缺失值。请先核实阅读框，勿直接翻译这些 CDS。","Missing phases are preserved. Verify reading frames before translating these CDS features.")}</p>`:""}
@@ -188,7 +193,7 @@ window.AssemblyPipe = (() => {
       ${active?button("cancel",L("取消作业","Cancel job"),false,!!task||job.stage==="cancelling"):""}
       ${job.status==="interrupted" && job.attempted?button("reattach",L("重连监控","Reconnect"),true,!!task):""}
       ${job.archive_sha256?button("download",complete?L("保存结果 ZIP","Save results ZIP"):L("保存诊断 ZIP","Save diagnostic ZIP"),false,!!task):""}
-      ${complete?button("import",L("回导至 M1 评估","Import into M1"),true,!!task):""}
+      ${complete?button("import",job.stats.liftoff?.annotation_importable===false?L("仅回导组装与质控至 M1","Import assembly & QC only"):L("回导至 M1 评估","Import into M1"),true,!!task):""}
       </div>
     </article>`;
   }

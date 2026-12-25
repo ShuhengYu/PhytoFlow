@@ -81,8 +81,9 @@ def _stage_assembly(rec, scratch, files):
         prefix = scratch / "primary"
         args = ["-o", prefix, "-t", rec.threads, "--primary", "--n-hap", settings["ploidy"],
                 "-l", settings["purge_level"]]
-        if settings["expected_bp"] < 100_000_000:
-            args += ["-f", "0"]
+        # This workflow admits only small genomes. Avoid the initial 16 GiB
+        # Bloom filter of the human-sized preset even on a complete plant dataset.
+        args += ["-f", "0"]
         rec.run("hifiasm", [*args, *files["reads"]], cwd=scratch, timeout=12 * 3600)
         graphs = [p for p in (scratch / "primary.p_ctg.gfa", scratch / "primary.bp.p_ctg.gfa")
                   if p.is_file() and not p.is_symlink()]
@@ -171,25 +172,37 @@ def _genes(gff, audit, prefix):
                 yield attrs["ID"], attrs, tuple(fields[i] for i in (0, 3, 4, 6))
 
 
+AUDIT_FIELDS = ["gene_id", "status", "coverage", "sequence_ID", "flags",
+                "reference_seq", "reference_start", "reference_end", "reference_strand",
+                "target_seq", "target_start", "target_end", "target_strand"]
+
+
+def safe_row(row):
+    return ["'" + s if s.lstrip().startswith(("=", "+", "-", "@")) and s not in ("+", "-")
+            else s for s in row]
+
+
+def conflict_warning(count):
+    return (f"Liftoff conflicts {count} — mapped.gff3 withheld from M1 import. Review gene_audit.tsv and "
+            f"low_support.tsv. / {count} 个基因存在冲突。注释保留在结果 ZIP 中，未自动导入 M1。"
+            "请先复核 gene_audit.tsv 与 low_support.tsv。")
+
+
 def transfer_audit(source, mapped, unmapped, out, coverage, identity, *, same_assembly=False):
-    def safe(row):
-        return ["'" + s if s.lstrip().startswith(("=", "+", "-", "@")) and s not in ("+", "-")
-                else s for s in row]
 
     audit = dict(same_assembly=same_assembly, boundary_changes=0 if same_assembly else None)
     original = {gene: coords for gene, _, coords in _genes(source, audit, "reference")}
     missing = {line.strip() for line in unmapped.read_text(encoding="utf-8").splitlines() if line.strip()}
     counts, observed = Counter(), set()
-    fields = ["gene_id", "status", "coverage", "sequence_ID", "flags",
-              "reference_seq", "reference_start", "reference_end", "reference_strand",
-              "target_seq", "target_start", "target_end", "target_strand"]
+    # Classify the first copy too. Keep every target row, but count a conflicting ID only once.
+    copies = Counter(gene for gene, _, _ in _genes(mapped, {}, "target"))
     blank = ("NA",) * 4
     with (out / "gene_audit.tsv").open("x", encoding="utf-8", newline="") as ledger, \
             (out / "low_support.tsv").open("x", encoding="utf-8", newline="") as low:
         rows = csv.writer(ledger, delimiter="\t", lineterminator="\n")
         flags = csv.writer(low, delimiter="\t", lineterminator="\n")
-        rows.writerow(fields)
-        flags.writerow(fields)
+        rows.writerow(AUDIT_FIELDS)
+        flags.writerow(AUDIT_FIELDS)
         for gene, a, coords in _genes(mapped, audit, "target"):
             labels = []
             if same_assembly and gene in original and original[gene] != coords:
@@ -203,21 +216,32 @@ def transfer_audit(source, mapped, unmapped, out, coverage, identity, *, same_as
                     need(0 <= value <= 1, f"Liftoff {key} outside 0–1 / 迁移指标超出范围")
                     if value < limit or a.get(flag, "").lower() == "true":
                         labels.append(flag)
-            if gene in missing or gene not in original or gene in observed:
+            if gene in missing or gene not in original or copies[gene] > 1:
                 labels.append("conflict")
-            observed.add(gene)
             status = "conflict" if "conflict" in labels else "review" if labels else "mapped"
             item = [gene, status, a.get("coverage", "NA"), a.get("sequence_ID", "NA"),
                     ",".join(labels) if labels else ".", *original.get(gene, blank), *coords]
-            rows.writerow(safe(item))
-            counts[status] += 1
+            rows.writerow(safe_row(item))
+            if gene not in observed:
+                counts[status] += 1
+            observed.add(gene)
             if labels:
-                flags.writerow(safe(item))
+                flags.writerow(safe_row(item))
         for gene in sorted((original.keys() | missing) - observed):
             status = "conflict" if gene not in original else "unmapped" if gene in missing else "unreported"
-            rows.writerow(safe([gene, status, "NA", "NA", ".", *original.get(gene, blank), *blank]))
+            label = "conflict" if status == "conflict" else "."
+            item = safe_row([gene, status, "NA", "NA", label, *original.get(gene, blank), *blank])
+            rows.writerow(item)
+            if status == "conflict":
+                flags.writerow(item)
             counts[status] += 1
     audit["warnings"] = []
+    audit["annotation_importable"] = counts["conflict"] == 0 and bool(observed)
+    audit["target_gene_rows"] = sum(copies.values())
+    if counts["conflict"]:
+        audit["warnings"].append(conflict_warning(counts["conflict"]))
+    elif not observed:
+        audit["warnings"].append("No genes reported. Annotation withheld from M1 / 未报告基因，注释未导入 M1。")
     if audit["reference_missing_phase"] or audit["target_missing_phase"]:
         audit["warnings"].append("Missing CDS phase. Verify reading frames before translation. "
                                  "/ 存在缺失的 CDS 相位，翻译前须核实阅读框。")
@@ -279,7 +303,6 @@ def _run_liftoff(rec, scratch, assembly, files):
                            same_assembly=hash_file(ref) == hash_file(assembly))
     rec.stats["liftoff"] = audit
     save(rec.out / "liftoff_audit.json", audit)
-    need(audit["conflict"] == 0, "Liftoff conflict. Review gene_audit.tsv / 迁移有冲突，请核对清单")
 
 
 def run(rec, scratch, lineage, guard):

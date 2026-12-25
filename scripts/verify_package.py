@@ -224,5 +224,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("results", type=Path)
-    parser.add_argument("--version", default="0.9.4a1")
+    parser.add_argument("--version", default="0.9.4a2")
     verify(parser.parse_args())

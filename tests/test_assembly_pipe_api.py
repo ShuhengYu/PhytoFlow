@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from phytoflow.api.app import create_app
-from phytoflow.assembly_pipe import asm_worker, receipts, transport
+from phytoflow.assembly_pipe import asm_analysis, asm_worker, node, receipts, transport
 from phytoflow.comparative.tools import hash_file, save
 from phytoflow.genome_qc.engine import BUNDLE
 
@@ -40,7 +40,7 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def build_fixture(work, settings):
+def build_fixture(work, settings, *, conflict=False):
     out = work / "outputs"
     out.mkdir(parents=True)
     (out / "assembly.fa").write_bytes(INPUT)
@@ -56,12 +56,13 @@ def build_fixture(work, settings):
         gfa.write_bytes(b"S\tchr\tACGTACGT\n")
         stats["assembly"].update(gfa_sha256=hash_file(gfa), links=0)
     if settings["liftoff"]:
-        (out / "mapped.gff3").write_text(ANNOTATION)
-        for name in ("unmapped_features.txt", "low_support.tsv", "gene_audit.tsv"):
-            (out / name).touch()
-        stats["liftoff"] = dict(mapped=1, conflict=0, review=0, unmapped=0, unreported=0,
-                                reference_cds=1, reference_missing_phase=0, target_cds=1,
-                                target_missing_phase=1, reported_genes=1)
+        ref = work.parent / "ref.gff3"
+        ref.write_text(ANNOTATION.replace("\t+\t.\tParent=t1", "\t+\t0\tParent=t1"))
+        mapped = out / "mapped.gff3"
+        mapped.write_text(ANNOTATION.replace("ID=g1", "ID=g1;coverage=1;sequence_ID=1"))
+        missing = out / "unmapped_features.txt"
+        missing.write_text("g1\n" if conflict else "")
+        stats["liftoff"] = asm_analysis.transfer_audit(ref, mapped, missing, out, .5, .5)
         save(out / "liftoff_audit.json", stats["liftoff"])
     (work / "logs").mkdir()
     tools, commands = {}, []
@@ -92,8 +93,9 @@ class FixtureBridge:
         self.data = b""
         self.disconnect = False
         self.blocked = False
+        self.conflict = False
 
-    def __call__(self, folder, backend, profile, action, *, envelope=None, dest=None):
+    def __call__(self, folder, backend, profile, action, *, envelope=None, dest=None, files=None, stopped=None):
         self.actions.append(action)
         if envelope:
             with zipfile.ZipFile(envelope) as z:
@@ -102,15 +104,24 @@ class FixtureBridge:
                     assert digest(z.read("code/"+name)) == expected
                 entries = [name for name in z.namelist() if name.startswith("job/inputs/")]
                 assert not any("private" in name for name in z.namelist())
+                assert not entries
                 if action == "probe":
-                    assert not entries
+                    assert not files and settings["input_streams"] == {}
                     return dict(ready=not self.blocked, blockers=["missing BUSCO"] if self.blocked else [],
                                 resources=settings["resources"], tools={})
-                assert entries and sorted(entries) == sorted("job/inputs/"+s for s in settings["inputs"])
+                assert settings["input_streams"] == {k: f.size for k, f in files.items()}
+                wire = io.BytesIO()
+                transport._write_streams(wire, envelope, files, stopped)
+                raw = envelope.read_bytes()
+                assert wire.getvalue() == raw + b"".join(files[name].path.read_bytes() for name in sorted(files))
+                inbound = self.root / (folder.name + "-incoming")
+                inbound.mkdir(parents=True)
+                wire.seek(0)
+                node.receive(inbound, action, len(raw), digest(raw), src=wire)
                 for name, meta in settings["inputs"].items():
-                    assert digest(z.read("job/inputs/"+name)) == meta["sha256"]
+                    assert hash_file(inbound/"job/inputs"/name) == meta["sha256"]
             work = self.root / folder.name / "job"
-            build_fixture(work, settings)
+            build_fixture(work, settings, conflict=self.conflict)
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w") as z:
                 for file in work.rglob("*"):
@@ -311,4 +322,85 @@ def test_desktop_verification_rejects_contradictions(tmp_path,problem):
             commands[-1]["argv"].remove("--offline" if problem=="offline" else "--opt-out-run-stats")
         save(work/"commands.json",commands)
     with pytest.raises(ValueError):
+        receipts.verify(work,state)
+
+
+def test_upload_content_length_accepts_eleven_digits_within_bound(client,monkeypatch):
+    from contextlib import contextmanager
+
+    @contextmanager
+    def accept(role, name, size):
+        yield lambda chunk: None, lambda: {"bytes":size}
+
+    monkeypatch.setattr(client.app.state.assembly_pipe.uploads,"upload",accept)
+    for n in (2**30+1,10_000_000_000,16*2**30,16*2**30+1):
+        result = client.post(PREFIX+"/inputs", params=dict(role="reads", name="a.fq"),
+                             headers={"Content-Length":str(n)},content=INPUT)
+        if n <= 16*2**30:
+            assert result.json()["bytes"] == n
+        else:
+            assert result.status_code == 413
+
+
+@pytest.mark.parametrize("threads", [0, 32, 64, 256, 257, "2; x"])
+def test_offline_threads_api(client, threads):
+    data = dict(steps=["eggnog_mapper"], scheduler="slurm", threads=threads)
+    response = client.post(PREFIX+"/bundles",json=data)
+    if threads in (32,64,256):
+        assert response.is_success
+        with zipfile.ZipFile(io.BytesIO(response.content)) as z:
+            assert json.loads(z.read("manifest.json"))["threads"] == threads
+    else:
+        assert response.status_code == 422
+    assert client.post(PREFIX+"/bundles",json={**data,"script":"input"}).status_code == 422
+
+
+def test_conflict_keeps_raw_annotation_and_imports_only_qc(client,tmp_path,monkeypatch):
+    bridge = FixtureBridge(tmp_path)
+    bridge.conflict = True
+    monkeypatch.setattr(transport, "control", bridge)
+    req = payload(client,"asm_hifi",True)
+    key = client.post(PREFIX+"/jobs",json=req).json()["key"]
+    job = wait_for(client,key)
+    assert job["status"] == "complete", job
+    assert any("withheld" in msg and "冲突" in msg for msg in job["warnings"])
+    audit = job["stats"]["liftoff"]
+    assert audit["conflict"] == 1 and audit["mapped"] == 0 and audit["annotation_importable"] is False
+    archive = client.get(PREFIX+"/file/"+key+"/results.zip")
+    with zipfile.ZipFile(io.BytesIO(archive.content)) as z:
+        assert b"ID=g1" in z.read("outputs/mapped.gff3")
+        assert json.loads(z.read("outputs/liftoff_audit.json")) == audit
+        for name in ("gene_audit", "low_support"):
+            assert b"g1\tconflict" in z.read("outputs/"+name+".tsv")
+    api = PREFIX+"/jobs/"+key+"/import-m1"
+    result = client.post(api).json()["result"]
+    assert set(result["inputs"]) == set(receipts.M1)
+    source = result["options"]["source"]
+    assert "Liftoff conflicts 1" in source and "mapped.gff3 withheld" in source
+    folder = client.app.state.assembly_pipe.folder(key)
+    (folder/"job/outputs/mapped.gff3").write_bytes(b"tampered")
+    assert client.post(api).status_code == 422
+    for item in req["files"]:
+        assert client.delete(PREFIX+"/inputs/"+item).is_success
+
+
+@pytest.mark.parametrize("defect",["conflict","annotation_importable","missing","ledger","low","counterfeit","type"])
+def test_liftoff_conflict_audit_must_match_all_records(tmp_path,defect):
+    work = tmp_path / "job"
+    state = build_fixture(work, dict(task="asm_qc",liftoff=True,lineage="plant_odb10"),conflict=True)
+    audit = state["stats"]["liftoff"]
+    out = work/"outputs"
+    if defect in ("ledger","low"):
+        (out/("gene_audit.tsv" if defect=="ledger" else "low_support.tsv")).write_bytes(b"")
+    elif defect=="missing":
+        (out/"unmapped_features.txt").write_bytes(b"")
+    elif defect=="counterfeit":
+        audit.update(conflict=0,mapped=1,annotation_importable=True)
+    elif defect=="type":
+        audit["annotation_importable"] = 0
+    else:
+        audit[defect] = 0 if defect=="conflict" else True
+    if defect not in ("ledger","low","missing"):
+        save(out/"liftoff_audit.json",audit)
+    with pytest.raises(ValueError,match="Liftoff"):
         receipts.verify(work,state)

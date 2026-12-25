@@ -260,3 +260,150 @@ def test_scripts_are_reproducible_and_never_submitted(scheduler, monkeypatch):
         Bundle(steps=["yahs","yahs"])
     with pytest.raises(ValidationError):
         Bundle(steps=["edta; echo x"])
+
+
+@pytest.mark.parametrize("threads", [1, 8, 32, 64, 256, 0, 257, -1, "32", False, 2.0])
+def test_offline_threads_separate_from_shared_server(threads):
+    if type(threads) is not int or not 1 <= threads <= 256:
+        with pytest.raises(ValidationError):
+            Bundle(steps=["yahs"], threads=threads)
+        return
+    assert Bundle(steps=["yahs"]).threads == 8
+    req = Bundle(steps=["eggnog_mapper"], scheduler="slurm", threads=threads)
+    with zipfile.ZipFile(io.BytesIO(generate(req))) as z:
+        man = json.loads(z.read("manifest.json"))
+        assert man["overrides"]["PF_INPUT_HASH_MODE"]["default"] == "full"
+        assert man["overrides"]["PF_ALLOW_INPUT_SYMLINKS"]["default"] == "0"
+        assert man["overrides"]["PF_EGGNOG_DATA_DIR"]["files"] == RECIPES["eggnog_mapper"]["inputs"][1:]
+        for script in ("run.sh", "verify.sh"):
+            body = z.read(script).decode()
+            assert 'sha256sum --strict --check SHA256SUMS' in body
+            assert '--data_dir "$db_dir"' in body
+            assert "10#$threads -le 256" in body
+        assert f"#SBATCH --cpus-per-task={threads}" in z.read("run.sh").decode()
+    if threads > 8:
+        with pytest.raises(ValidationError):
+            request(["a"*32], threads=threads)
+
+
+def test_all_copies_of_duplicate_gene_are_quarantined(tmp_path):
+    from phytoflow.assembly_pipe import receipts
+    source, mapped, missing = [tmp_path / n for n in ("source","mapped.gff3","unmapped_features.txt")]
+    row = "chr\tx\tgene\t1\t10\t.\t+\t.\tID={};coverage=1;sequence_ID=1\n"
+    source.write_text(row.format("a")+row.format("b"))
+    mapped.write_text(row.format("a")*2+row.format("b"))
+    missing.write_text("foreign\n")
+    before = tools.hash_file(mapped)
+    audit = asm_analysis.transfer_audit(source,mapped,missing,tmp_path,.5,.5)
+    assert audit["mapped"] == 1 and audit["conflict"] == 2 and audit["reported_genes"] == 2
+    assert audit["target_gene_rows"] == 3 and audit["annotation_importable"] is False
+    assert "annotation" not in receipts.roles(dict(liftoff=audit))
+    assert (tmp_path/"low_support.tsv").read_text().count("a\tconflict") == 2
+    assert "a\tmapped" not in (tmp_path/"gene_audit.tsv").read_text()
+    assert tools.hash_file(mapped) == before
+    tools.save(tmp_path/"liftoff_audit.json",audit)
+    receipts._verify_transfer(tmp_path,audit)
+
+
+@pytest.mark.parametrize("size", [10_000_000, 135_000_000, 500_000_000])
+def test_small_genome_hifi_command_and_primary_graph(tmp_path, size):
+    from types import SimpleNamespace
+
+    def run(tool, args, *, cwd, timeout):
+        assert tool == "hifiasm" and args[args.index("-t")+1] == 3
+        assert args[args.index("-f")+1] == "0" and "--primary" in args
+        assert args[-1] == "reads_00.fq"
+        (cwd/"primary.p_ctg.gfa").write_bytes(b"S\tctg1\tACGT\n")
+
+    scratch = tmp_path/"scratch"
+    scratch.mkdir()
+    rec = SimpleNamespace(run=run, out=tmp_path, threads=3, stats={}, notify=lambda stage:None,
+                          settings=dict(task="asm_hifi", expected_bp=size, ploidy=2, purge_level=3))
+    target = asm_analysis._stage_assembly(rec,scratch,{"reads":["reads_00.fq"]})
+    assert target.read_bytes().splitlines() == [b">ctg1", b"ACGT"]
+    assert rec.stats["assembly"]["length"] == 4
+
+
+def test_empty_annotation_withheld_with_no_conflict(tmp_path):
+    from phytoflow.assembly_pipe import receipts
+    source, mapped, missing = [tmp_path / n for n in ("source","mapped.gff3","unmapped_features.txt")]
+    source.write_text("chr\tx\tgene\t1\t10\t.\t+\t.\tID=a\n")
+    mapped.write_text("##gff-version 3\n")
+    missing.write_text("a\n")
+    audit = asm_analysis.transfer_audit(source,mapped,missing,tmp_path,.5,.5)
+    assert audit["conflict"] == audit["reported_genes"] == 0 and audit["annotation_importable"] is False
+    assert set(receipts.roles(dict(liftoff=audit))) == set(receipts.M1)
+    tools.save(tmp_path/"liftoff_audit.json",audit)
+    receipts._verify_transfer(tmp_path,audit)
+
+
+def _fake_node(monkeypatch, tmp_path, pin=None, priority=10):
+    from types import SimpleNamespace
+    visible = {1,3,5,7,9,11}
+    order = []
+    def apply(pid, cpus):
+        order.append("apply")
+        visible.clear()
+        visible.update(cpus)
+    fake = SimpleNamespace(sched_getaffinity=lambda pid:visible.copy(),sched_setaffinity=apply,
+                           environ={} if pin is None else {"PF_PIN_CPUS":pin}, chdir=lambda _:None,
+                           getpriority=lambda *a:priority, PRIO_PROCESS=0, umask=lambda _:None)
+    monkeypatch.setattr(asm_worker,"os",fake)
+    monkeypatch.setattr(asm_worker.tempfile,"tempdir",str(tmp_path))
+    def inventory(folder,settings,required):
+        order.append("inventory")
+        cap = dict(writable=True,disk=10**12,cpus=len(visible),available=10**12)
+        return dict(tools={k:dict(state="ready") for k in required},capacity=cap)
+    monkeypatch.setattr(asm_worker,"inventory",inventory)
+    lineage = tmp_path/"plant_odb10"
+    lineage.mkdir()
+    (lineage/"dataset.cfg").write_text("name=plant_odb10")
+    monkeypatch.setattr(asm_worker,"_lineage",lambda *a:lineage)
+    monkeypatch.setattr(asm_worker,"_busco_options",lambda *a:None)
+    work = tmp_path/"job"
+    (work/"inputs").mkdir(parents=True)
+    cfg = dict(backend="native",bin_dirs=[],threads=2,inputs={},seed=1,task="asm_qc",liftoff=False,
+               resources={"memory_bytes":10**6,"disk_bytes":10**6})
+    tools.save(work/"settings.json",cfg)
+    return fake, visible, order
+
+
+@pytest.mark.parametrize("pin",[None,"3,9", "9,9,3"])
+def test_preflight_before_compute_affinity(monkeypatch,tmp_path,pin):
+    node,visible,order = _fake_node(monkeypatch,tmp_path,pin)
+    report = asm_worker.probe(tmp_path)
+    assert report["ready"] and report["capacity"]["cpus"] == 6
+    assert not report["cpu_affinity"]["applied"] and order == ["inventory"]
+    assert node.environ["OMP_NUM_THREADS"] == "2" and node.environ["OPENBLAS_NUM_THREADS"] == "1"
+    if pin is not None:
+        node.environ["PF_PIN_CPUS"] = pin
+    def compute(rec,*args):
+        order.append("compute")
+        for k in asm_worker.required(rec.settings):
+            rec.commands.append({"tool":k,"exit":0})
+    monkeypatch.setattr(asm_worker.asm_analysis,"run",compute)
+    asm_worker.run(tmp_path)
+    receipt = json.loads((tmp_path/"job/run.json").read_bytes())
+    assert receipt["status"] == "complete", receipt
+    checked = json.loads((tmp_path/"job/preflight.json").read_bytes())
+    assert checked["capacity"]["cpus"] == 6
+    assert checked["cpu_affinity"]["applied"] is (pin is not None)
+    assert order == ["inventory","inventory"] + (["apply"] if pin is not None else []) + ["compute"]
+    assert visible == ({3,9} if pin is not None else {1,3,5,7,9,11})
+
+
+@pytest.mark.parametrize("pin",["","0,1","3,3","7","1, 3","01,3","-1,3","3,9,","1;id","1,9999999"])
+def test_bad_explicit_pin_blocks_without_affinity_change(tmp_path,monkeypatch,pin):
+    _,visible,order = _fake_node(monkeypatch,tmp_path,pin)
+    report = asm_worker.probe(tmp_path)
+    assert not report["ready"] and "PF_PIN_CPUS" in report["blockers"][0]
+    assert order == ["inventory"] and len(visible)==6
+
+
+def test_nice_and_active_thread_limit_are_unconditional(tmp_path,monkeypatch):
+    _fake_node(monkeypatch,tmp_path,priority=9)
+    with pytest.raises(ValueError,match="nice"):
+        asm_worker._environment(tmp_path,dict(backend="ssh",threads=1))
+    for n in [0,9,True]:
+        with pytest.raises(ValueError,match="threads"):
+            asm_worker._environment(tmp_path,dict(backend="ssh",threads=n))

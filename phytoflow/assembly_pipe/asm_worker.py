@@ -41,6 +41,9 @@ def required(settings):
 
 def _environment(base, settings):
     # Version probes, plotting libraries and all tool-created temp files remain here.
+    need(type(settings["threads"]) is int and 1 <= settings["threads"] <= 8,
+         "Use 1–8 assembly threads / 组装线程数须在 1 至 8 之间")
+    pin = os.environ.get("PF_PIN_CPUS")
     os.umask(0o077)
     os.chdir(base)
     temp = base / "tmp"
@@ -53,15 +56,39 @@ def _environment(base, settings):
                       XDG_CACHE_HOME=str(temp), XDG_CONFIG_HOME=str(temp), MPLCONFIGDIR=str(temp / "mpl"),
                       OMP_NUM_THREADS=str(settings["threads"]), OPENBLAS_NUM_THREADS="1",
                       MKL_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1", BLIS_NUM_THREADS="1")
-    if settings["backend"] == "ssh":
-        need(os.getpriority(os.PRIO_PROCESS, 0) >= 10, "SSH worker needs nice -n 10 / 远端作业需降低优先级")
-    if hasattr(os, "sched_setaffinity"):
-        try:
-            chosen = sorted(os.sched_getaffinity(0))[:settings["threads"]]
-            need(len(chosen) == settings["threads"], "Reduce threads to match CPU affinity / 请按可用 CPU 降低线程")
-            os.sched_setaffinity(0, chosen)
-        except OSError:
-            need(settings["backend"] != "ssh", "Cannot enforce CPU limit / 无法约束远端 CPU")
+    need(os.getpriority(os.PRIO_PROCESS, 0) >= 10, "Assembly needs nice -n 10 / 组装作业需降低优先级")
+    return pin
+
+
+def _requested_cpus(pin, threads):
+    """Read the node administrator's opt-in without changing the process mask."""
+    if pin is None:
+        return []
+    need(len(pin) <= 4096 and re.fullmatch(r"(?:0|[1-9][0-9]{0,6})(?:,(?:0|[1-9][0-9]{0,6}))*", pin),
+         "Invalid PF_PIN_CPUS / 请输入用逗号分隔的 CPU 编号")
+    cpus = set(map(int, pin.split(",")))
+    try:
+        visible = os.sched_getaffinity(0)
+    except (AttributeError, OSError) as exc:
+        raise ValueError("Cannot check PF_PIN_CPUS / 无法核对可用 CPU") from exc
+    need(hasattr(os, "sched_setaffinity") and cpus <= visible and len(cpus) >= threads,
+         "PF_PIN_CPUS unavailable or too few unique CPUs / 指定核不可用或去重后数量不足")
+    return sorted(cpus)
+
+
+def _apply_affinity(report):
+    policy = report["cpu_affinity"]
+    cpus = policy["requested"]
+    if not cpus:
+        return
+    need(report["ready"], "Preflight blocked / 预检未通过")
+    try:
+        need(set(cpus) <= os.sched_getaffinity(0), "PF_PIN_CPUS no longer available / 指定 CPU 已不可用")
+        os.sched_setaffinity(0, cpus)
+        need(os.sched_getaffinity(0) == set(cpus), "PF_PIN_CPUS mismatch / 实际绑定核不符")
+    except (AttributeError, OSError) as exc:
+        raise ValueError("Cannot apply PF_PIN_CPUS / 无法应用指定核") from exc
+    policy["applied"] = True
 
 
 def _lineage(root, settings):
@@ -127,7 +154,7 @@ def _busco_options(work, settings, tool):
          "BUSCO telemetry opt-out unavailable / 无法核实 BUSCO 匿名统计关闭选项")
 
 
-def preflight(work, settings):
+def preflight(work, settings, pin=None):
     root = work.parent.parent
     _check_bins(root, settings)
     keys = required(settings)
@@ -137,6 +164,11 @@ def preflight(work, settings):
     report = inventory(work / "probe", settings, required=probe)
     report["install"] = INSTALL
     blockers = []
+    report["cpu_affinity"] = dict(mode="scheduler" if pin is None else "explicit", requested=[], applied=False)
+    try:
+        report["cpu_affinity"]["requested"] = _requested_cpus(pin, settings["threads"])
+    except ValueError as exc:
+        blockers.append(str(exc))
     for k, info in report["tools"].items():
         if info["state"] != "ready":
             blockers.append(k + " · " + info["repair"])
@@ -181,8 +213,8 @@ def preflight(work, settings):
 def probe(base):
     work = base / "job"
     settings = json.loads((work / "settings.json").read_bytes())
-    _environment(base, settings)
-    report, _ = preflight(work, settings)
+    pin = _environment(base, settings)
+    report, _ = preflight(work, settings, pin)
     # Keep raw argv, logs and executable paths in the private run receipt.
     for info in report["tools"].values():
         for key in ("path", "argv", "banner", "error"):
@@ -245,14 +277,15 @@ def _run(base, active):
 
     rec = None
     try:
-        _environment(base, settings)
+        pin = _environment(base, settings)
         notify("preflight")
         if settings["backend"] == "ssh":
             active.enter_context(admission.heavy(base.parent, settings["load_guard_ratio"], settings["threads"]))
         with tempfile.TemporaryDirectory(dir=work, prefix="stage-") as folder:
             _verify_inputs(work, settings)
-            report, lineage = preflight(work, settings)
+            report, lineage = preflight(work, settings, pin)
             need(report["ready"], " · ".join(report["blockers"]) + ". " + INSTALL)
+            _apply_affinity(report)
             info = report["lineage"]
             info.update(_lineage_digest(lineage))
             save(work / "preflight.json", report)

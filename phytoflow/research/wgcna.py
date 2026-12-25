@@ -159,15 +159,20 @@ def package(root, complete):
     return stream.getvalue()
 
 
-def command(engine, root):
+def local_r_command(engine, root, script):
     check(engine in ("native", "wsl"), "Unsupported local engine")
+    check(script in ("fit.R", "design.R"), "Unsupported R task")
     binary = shutil.which("Rscript" if engine == "native" else "wsl.exe")
     check(binary and (engine == "native" or sys.platform == "win32"),
-          "Rscript unavailable / 未找到可用 R 环境，请安装 R 与 WGCNA 或导出计算包")
+          "Rscript unavailable / 未找到可用 R 环境，请检查所选计算位置和 Rscript")
     prefix = [binary] if engine == "native" else [binary, "--cd", str(root.resolve()), "--exec", "/usr/bin/Rscript"]
     if engine == "wsl":
         prefix[-1:] = ["/usr/bin/env", "OMP_NUM_THREADS=1", "OPENBLAS_NUM_THREADS=1", "MKL_NUM_THREADS=1", "/usr/bin/Rscript"]
-    return [*prefix, "--vanilla", "fit.R"]
+    return [*prefix, "--vanilla", script]
+
+
+def command(engine, root):
+    return local_r_command(engine, root, "fit.R")
 
 
 def invoke(engine, root, poll):

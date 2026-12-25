@@ -30,42 +30,91 @@ def check(ok, message):
         raise ValueError(message)
 
 
-def receive(base, mode, size, digest):
-    check(0 < size <= GIB and re.fullmatch("[a-f0-9]{64}", digest), "Invalid request size or digest")
-    check(shutil.disk_usage(base).free > size * 2 + 64 * 1024**2, "Insufficient disk for staging")
+BLOCK = 1024**2
+MAX_STREAM_BYTES = 16 * GIB
+INPUT_NAME = re.compile(r"(?:(?:assembly|reference)\.fa|reads_[0-9]{2}\.(?:fa|fq)|annotation\.gff3)(?:\.gz)?")
+
+
+def _unique(pairs):
+    result = dict(pairs)
+    check(len(result) == len(pairs), "Duplicate job metadata key")
+    return result
+
+
+def _copy_exact(src, dest, amount, expected, label):
     checksum = hashlib.sha256()
-    data = base / "request.zip"
-    with data.open("xb") as out:
-        remaining = size
-        while remaining:
-            chunk = sys.stdin.buffer.read(min(remaining, 1024**2))
-            check(chunk, "Incomplete request")
+    with dest.open("xb") as out:
+        while amount:
+            chunk = src.read(min(amount, BLOCK))
+            check(chunk, "Incomplete " + label)
             checksum.update(chunk)
             out.write(chunk)
-            remaining -= len(chunk)
-    check(checksum.hexdigest() == digest, "Request SHA-256 mismatch")
-    (base / "code").mkdir()
-    (base / "job/inputs").mkdir(parents=True)
-    with zipfile.ZipFile(data) as z:
-        check(len(z.infolist()) <= 30 and sum(i.file_size for i in z.infolist()) <= GIB,
-              "Oversized job envelope")
-        for item in z.infolist():
-            name = item.filename
-            program = name.startswith("code/") and name[5:] in CODE
-            payload = mode == "launch" and re.fullmatch(
-                r"job/inputs/(?:(?:assembly|reference|reads_\d{2})\.fa|reads_\d{2}\.fq|annotation\.gff3)(?:\.gz)?",
-                name)
-            check(name == "job/settings.json" or program or payload, "Unexpected job entry")
-            with z.open(item) as src, (base / name).open("xb") as dest:
-                shutil.copyfileobj(src, dest, 1024**2)
-    data.unlink()
-    meta = base / "job/settings.json"
-    check(meta.stat().st_size <= 128 * 1024, "Invalid metadata")
-    settings = json.loads(meta.read_bytes())
-    check(set(settings["workers"]) == CODE, "Missing worker module")
-    for name in CODE:
-        raw = (base / "code" / name).read_bytes()
-        check(hashlib.sha256(raw).hexdigest() == settings["workers"][name], "Worker changed in transit")
+            amount -= len(chunk)
+    check(checksum.hexdigest() == expected, label + " SHA-256 mismatch")
+
+
+def _stream_plan(settings, mode):
+    inputs = settings.get("inputs")
+    streams = settings.get("input_streams", {})
+    check(isinstance(inputs, dict) and 0 < len(inputs) <= 18 and isinstance(streams, dict),
+          "Invalid stream manifest")
+    check(streams.keys() == inputs.keys() if mode == "launch" else not streams,
+          "Input streams do not match request")
+    total = 0
+    for name, meta in inputs.items():
+        check(INPUT_NAME.fullmatch(name) and isinstance(meta, dict), "Invalid input name")
+        role = name.split(".")[0].split("_")[0]
+        amount = meta.get("bytes")
+        check(meta.get("role") == role and type(amount) is int and amount > 0
+              and isinstance(meta.get("sha256"), str) and re.fullmatch("[a-f0-9]{64}", meta["sha256"]),
+              "Invalid input metadata")
+        if mode == "launch":
+            check(type(streams[name]) is int and streams[name] == amount, "Invalid stream size")
+        total += amount
+    check(total <= MAX_STREAM_BYTES, "Combined input exceeds 16 GiB")
+    return sorted(streams.items())
+
+
+def receive(base, mode, size, digest, *, src=None):
+    """Publish a job only after authenticating the kit, every byte and the final EOF."""
+    check(mode in {"probe", "launch"} and 0 < size <= GIB and re.fullmatch("[a-f0-9]{64}", digest),
+          "Invalid request size or digest")
+    check(base.is_dir() and base.resolve() == base, "Unsafe staging directory")
+    check(shutil.disk_usage(base).free > size * 2 + 64 * BLOCK, "Insufficient disk for staging")
+    if src is None:
+        src = sys.stdin.buffer
+    with tempfile.TemporaryDirectory(dir=base, prefix=".upload-") as temp:
+        stage = Path(temp)
+        data = stage / "request.zip"
+        _copy_exact(src, data, size, digest, "request")
+        (stage / "code").mkdir()
+        (stage / "job/inputs").mkdir(parents=True)
+        allowed = {"job/settings.json"} | {"code/" + name for name in CODE}
+        with zipfile.ZipFile(data) as z:
+            check(len(z.infolist()) == len(allowed) and set(z.namelist()) == allowed,
+                  "Unexpected job entry")
+            for item in z.infolist():
+                limit = 128 * 1024 if item.filename == "job/settings.json" else 4 * BLOCK
+                check(item.orig_filename == item.filename and 0 < item.file_size <= limit and
+                      (item.external_attr >> 16) & 0o170000 in (0, 0o100000), "Invalid job entry")
+                with z.open(item) as entry, (stage / item.filename).open("xb") as dest:
+                    shutil.copyfileobj(entry, dest, BLOCK)
+        settings = json.loads((stage / "job/settings.json").read_bytes(), object_pairs_hook=_unique)
+        check(isinstance(settings, dict) and isinstance(settings.get("workers"), dict)
+              and set(settings["workers"]) == CODE, "Missing worker module")
+        for name in CODE:
+            raw = (stage / "code" / name).read_bytes()
+            check(hashlib.sha256(raw).hexdigest() == settings["workers"][name], "Worker changed in transit")
+        plan = _stream_plan(settings, mode)
+        check(shutil.disk_usage(stage).free > sum(n for _, n in plan) * 2 + 64 * BLOCK,
+              "Insufficient disk for input streams")
+        for name, amount in plan:
+            _copy_exact(src, stage / "job/inputs" / name, amount, settings["inputs"][name]["sha256"], "input")
+        check(not src.read(1), "Unexpected trailing bytes")
+        for name in ("code", "job"):
+            check(not os.path.lexists(base / name), "Occupied job directory")
+        (stage / "code").rename(base / "code")
+        (stage / "job").rename(base / "job")
 
 
 def handle():
@@ -94,7 +143,13 @@ def handle():
     base = root / key
     if action == "launch":
         base.mkdir(mode=0o700, exist_ok=False)
-        receive(base, action, int(amount), digest)
+        try:
+            receive(base, action, int(amount), digest)
+        except Exception:
+            # Only a newly created, empty job may be removed here.
+            if not any(base.iterdir()):
+                base.rmdir()
+            raise
         progress = dict(key=key, status="running", stage="starting", updated=time.time())
         (base / "progress.json").write_text(json.dumps(progress))
         with (base / "launcher.log").open("xb") as log:

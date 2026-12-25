@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from phytoflow.api.evidence import user_errors
 from phytoflow.api.genome_qc import _error
 from phytoflow.assembly_pipe.bundles import Bundle, generate
-from phytoflow.assembly_pipe.inputs import GIB
+from phytoflow.assembly_pipe.inputs import MAX_TRANSFER
 from phytoflow.assembly_pipe.jobs import Jobs
 from phytoflow.assembly_pipe.models import Submission
 
@@ -26,8 +26,8 @@ def install_assembly_pipe(app, data_dir, genome_store):
     @router.post("/inputs")
     async def upload(request: Request, role: str = Query(max_length=20), name: str = Query(max_length=255)):
         size = request.headers.get("content-length", "")
-        if not size.isdecimal() or len(size) > 10 or not 0 < int(size) <= GIB:
-            raise HTTPException(413, "One nonempty file up to 1 GiB / 单文件不得为空或超过 1 GiB")
+        if not size.isascii() or not size.isdecimal() or len(size) > 11 or not 0 < int(size) <= MAX_TRANSFER:
+            raise HTTPException(413, "One nonempty file up to 16 GiB / 单文件不得为空或超过 16 GiB")
         with user_errors(), jobs.uploads.upload(role, name, int(size)) as (write, finish):
             async for chunk in request.stream():
                 if chunk:

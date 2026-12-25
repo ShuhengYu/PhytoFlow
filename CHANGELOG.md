@@ -2,6 +2,13 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v0.9.4a2] · Internal preview
+
+- Stream up to 16 GiB of assembly inputs with per-file SHA-256 verification, cancellation and 24 GiB of session storage. [Assembly guide](docs/ASSEMBLY_PIPELINE.md)
+- Measure the visible CPU set before any optional pinning. Direct assembly retains its eight-thread ceiling. Offline Bash and Slurm templates support up to 256 threads, shared eggNOG databases and explicit input policies.
+- Retain disputed Liftoff models for review while importing verified sequences, QUAST and BUSCO into M1. Audit duplicate gene IDs as conflicts across every copy.
+- Add optional local R fits for the batch-adjusted contrast. DESeq2 and limma-voom include a replay kit, version receipts and signed statistics for GSEA. [RNA analysis guide](docs/RNA_ANALYSIS.md)
+
 ## [v0.9.4a1] · Development preview
 
 - Evaluate existing assemblies or run small HiFi jobs with hifiasm, QUAST and offline BUSCO. Transfer reference annotations with Liftoff, review low support, missing genes and CDS phase, then import verified outputs into genome assessment. [Assembly guide](docs/ASSEMBLY_PIPELINE.md)

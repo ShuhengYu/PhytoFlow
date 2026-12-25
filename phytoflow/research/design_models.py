@@ -23,6 +23,8 @@ class CountInput(BaseModel):
 
 
 class DesignInput(CountInput):
+    method: Literal["ols", "deseq2", "limma_voom"] = "ols"
+    engine: Literal["native", "wsl"] = "native"
     control: str = Field(min_length=1, max_length=160)
     contrast: str = Field(min_length=1, max_length=160)
     formula: Literal["~ batch + condition"] = "~ batch + condition"
@@ -51,7 +53,7 @@ def read_design(text):
     return header, samples
 
 
-def _expression(text, samples, report):
+def _expression(text, samples, report, *, raw=False):
     headers, rows = table(text, ["gene_id"], max_rows=150000, max_width=201, max_cells=4000000)
     check(headers[0] == "gene_id" and set(headers[1:]) == set(samples),
           "Count columns must match sample IDs exactly / 首列须为 gene_id，计数列与样本表须完全一致")
@@ -76,7 +78,7 @@ def _expression(text, samples, report):
     status = np.full(len(genes), "ok", dtype=object)
     status[np.count_nonzero(cpm >= 1, axis=1) < 2] = "low_expression"
     status[~mat.any(axis=1)] = "all_zero"
-    return genes, np.log2(cpm + 0.5), status
+    return genes, mat if raw else np.log2(cpm + 0.5), status
 
 
 def _design(inp):
@@ -114,9 +116,7 @@ def _design(inp):
     return samples, batches, repeats, design, rank, df, warnings
 
 
-def analyse_design(inp, report):
-    samples, batches, repeats, design, rank, df, warnings = _design(inp)
-    genes, y, status = _expression(inp.counts, samples, report)
+def _ols(y, status, design, rank, df):
     # Solve via a reduced QR. SE for the condition coefficient is sigma times
     # the norm of the final row of inv(R), without forming the normal equations.
     q, r = np.linalg.qr(design, mode="reduced")
@@ -133,11 +133,40 @@ def analyse_design(inp, report):
     check(np.isfinite(p).all(), "Non-finite test probabilities / 检验概率非有限值")
     adjusted = _bh_adjust(p)
     margin = student.ppf(0.975, df) * se
-    fields = ["effect", "se", "t", "pvalue", "padj", "ci95_low", "ci95_high"]
     estimates = np.column_stack((effect[tested], se, statistic, p, adjusted, effect[tested] - margin,
                                  effect[tested] + margin))
-    table_data = np.full((len(genes), len(fields)), np.nan)
+    table_data = np.full((len(y), 7), np.nan)
     table_data[tested] = estimates
+    return table_data, tested
+
+
+def analyse_design(inp, report):
+    samples, batches, repeats, design, rank, df, warnings = _design(inp)
+    use_r = inp.method != "ols"
+    check(use_r or inp.engine == "native", "OLS uses local Python / OLS 仅使用本机 Python")
+    genes, y, status = _expression(inp.counts, samples, report, raw=use_r)
+    if use_r:
+        from . import design_r
+        table_data, tested, backend = design_r.fit(inp, y, status, design, sorted(samples), report)
+        if backend["warnings"]:
+            topics = {"convergence": "收敛", "dispersion": "离散度", "variance": "方差",
+                      "weights": "权重", "replication": "重复数", "other": "其他"}
+            names = backend["warning_topics"]
+            warnings.append([f"R 拟合出现 {backend['warnings']} 条警告（{'、'.join(topics[k] for k in names)}）。"
+                             "请复核模型。可在导出包的 r 目录复算并查看 warnings.txt。",
+                             f"R reported {backend['warnings']} warnings ({', '.join(names)}). "
+                             "Review the fit. Rerun the exported R script to inspect warnings.txt."])
+        if backend["method"] == "deseq2" and backend["fit"] != "parametric":
+            warnings.append(["DESeq2 实际离散度拟合方式为 " + backend["fit"],
+                             "DESeq2 dispersion fit used " + backend["fit"]])
+        if np.any(status == "r_not_tested"):
+            warnings.append(["部分基因缺少有效检验值，已列为 NA。请复核异常点及可估计性。",
+                             "Some genes lack valid tests. Check outliers and estimability."])
+    else:
+        table_data, tested = _ols(y, status, design, rank, df)
+    statistic, adjusted = table_data[tested, 2], table_data[tested, 4]
+    stat_name = {"ols":"t", "limma_voom":"moderated_t", "deseq2":"wald"}[inp.method]
+    fields = ["effect", "se", stat_name, "pvalue", "padj", "ci95_low", "ci95_high"]
     columns = ["gene_id", "status", *fields]
 
     def row(i):
@@ -155,7 +184,7 @@ def analyse_design(inp, report):
     preview = sorted(tested, key=lambda i: (table_data[i, 4], table_data[i, 3], genes[i]))[:100]
     # Transfer all finite signed statistics or none. A cropped ranking changes the null universe.
     ranking = [[genes[i], float(t)] for i, t in zip(tested, statistic)] if 2 <= len(tested) <= 50000 else []
-    return dict(metrics=dict(samples=len(samples), genes=len(genes), tested=len(tested), rank=rank,
+    result = dict(metrics=dict(samples=len(samples), genes=len(genes), tested=len(tested), rank=rank,
                              residual_df=df, batches=len(batches), significant_bh_05=int((adjusted < .05).sum())),
                 formula=inp.formula, control=inp.control, contrast=inp.contrast, batch_reference=batches[0],
                 replicates=repeats, statuses=dict(Counter(status)), warnings=warnings,
@@ -169,6 +198,24 @@ def analyse_design(inp, report):
                           "批次与条件均为分类变量，效应为处理减对照。假定样本独立、残差近似正态、基因内方差相等。"
                           "未拟合交互、配对或经验贝叶斯收缩。双侧 t 检验和 95% 置信区间，仅对已检验基因做 BH 校正。"
                           "要求至少两个样本 CPM ≥ 1，残差标准差大于 1e-10。")
+    if use_r:
+        result["r_backend"] = backend
+        if inp.method == "deseq2":
+            en = ("DESeq2 negative binomial GLM, median-ratio size factors on retained genes. "
+                  "Unshrunken log2 fold change, two-sided Wald test and normal 95% CI. "
+                  "Cook's filtering on, no automatic count replacement or independent filtering. ")
+            zh = ("DESeq2 负二项模型。用保留基因的中位数比值估计大小因子。报告未收缩的 log₂ 倍数变化、"
+                  "双侧 Wald 检验和正态近似 95% 置信区间。保留 Cook 距离过滤，关闭自动替换与独立过滤。")
+        else:
+            en = ("limma-voom weighted linear model. TMM on retained genes using full library totals. "
+                  "Log2 fold change, empirical Bayes moderated t and 95% CI using posterior variance. ")
+            zh = ("limma-voom 加权线性模型。保留全表文库总量，在过滤后做 TMM 归一化。"
+                  "报告 log₂ 倍数变化、经验贝叶斯调节 t 检验及基于后验方差的 95% 置信区间。")
+        result["method"] = en + ("Treatment minus control, additive batch adjustment. Independent samples, "
+                                 "no pairing or interactions. CPM ≥ 1 in ≥ 2 samples. BH across valid tests.")
+        result["method_zh"] = zh + ("处理减对照，校正批次。假定样本独立，无配对和交互项。"
+                                   "至少两个样本 CPM ≥ 1，仅对有效检验做 BH 校正。")
+    return result
 
 
 def _distance(x, centers):

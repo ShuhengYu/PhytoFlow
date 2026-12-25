@@ -35,19 +35,34 @@ Choose absolute or uniform weights. Each draw samples a uniform subset of genes 
 
 ## 原始计数 · Raw counts
 
-两个计数模式均要求基因与样本 ID 各自唯一，计数列与样本表逐一对应。确认输入为未归一化的非负整数，避免将 TPM、FPKM 或已取对数的值四舍五入后送入。先用输入全表每列总数计算 CPM，再取 `log2(CPM + 0.5)`。保留至少两个样本 CPM ≥ 1 的基因。空文库会报错。筛选过的计数表会改变归一化分母，强组成偏移或离群样本会影响结果。
+两个计数模式均要求基因与样本 ID 各自唯一，计数列与样本表逐一对应。确认输入为未归一化的非负整数，避免将 TPM、FPKM 或已取对数的值四舍五入后送入。用全表每列总数计算 CPM，保留至少两个样本 CPM ≥ 1 的基因。仅探索性 OLS 和时间轨迹使用 `log2(CPM + 0.5)`，两个 R 模型以原始计数为输入。空文库会报错。筛选过的计数表会改变归一化分母，强组成偏移或离群样本会影响结果。
 
-Both count tabs require unique genes and sample IDs, exact agreement between count columns and the sample sheet, and unnormalized nonnegative integer counts. Avoid rounded TPM, FPKM or transformed values. CPM uses each full input column total before filtering. Empty libraries fail validation. Analyses use `log2(CPM + 0.5)` and require CPM ≥ 1 in at least two samples. Prefiltering the input changes library totals. Check for composition shifts and outliers.
+Both count tabs require unique genes and sample IDs, exact agreement between count columns and the sample sheet, and unnormalized nonnegative integer counts. Avoid rounded TPM, FPKM or transformed values. CPM uses each full input column total before filtering. Empty libraries fail validation. All models require CPM ≥ 1 in at least two samples. Exploratory OLS and time profiles use `log2(CPM + 0.5)`. Both R models start from raw counts. Prefiltering the input changes library totals. Check for composition shifts and outliers.
 
 ### 多因素比较 · Batch-adjusted contrast
 
 只接受分类加性模型 `~ batch + condition`。填入对照与处理标签，恰好两个条件，每组至少两个独立重复。至少两个批次，每批至少两个样本。检查每批两组的重复数。不满秩、完全混杂或残差自由度不足 2 时停止。存在空单元时，只有同时含两组的批次能识别条件效应。
 
-逐基因普通最小二乘拟合，`effect` 是校正批次后的处理减对照，单位为上述对数表达量。假定样本独立、残差近似正态、同一基因方差相等且各批次处理效应一致。探索性双侧 t 检验、95% 置信区间及已检验基因内的 BH 校正。残差标准差 ≤ `1e−10` 时不检验。模型未拟合交互、配对或负二项分布，未调用 DESeq2。页面最多预览 100 个基因。可将全部已检验基因的 t 值送入 GSEA，超过 50,000 时停止传送。
+**探索性 OLS（默认）** 逐基因普通最小二乘拟合，`effect` 是校正批次后的处理减对照，单位为上述对数表达量。假定样本独立、残差近似正态、同一基因方差相等且各批次处理效应一致。探索性双侧 t 检验、95% 置信区间及已检验基因内的 BH 校正。残差标准差 ≤ `1e−10` 时不检验。模型未拟合交互、配对或负二项分布，未调用 DESeq2。页面最多预览 100 个基因。可将全部已检验基因的 t 值送入 GSEA，超过 50,000 时停止传送。
 
-The fixed categorical model `~ batch + condition` compares treatment minus control on the transformed scale. Supply exactly two conditions with ≥2 independent replicates each and ≥2 batches with ≥2 samples each. Inspect the batch-by-condition counts. A deficient rank, complete confounding or residual degrees of freedom below two stops the fit. With empty cells, only batches containing both conditions identify the contrast.
+The fixed categorical model `~ batch + condition` estimates treatment minus control on the scale of the selected model. Supply exactly two conditions with ≥2 independent replicates each and ≥2 batches with ≥2 samples each. Inspect the batch-by-condition counts. A deficient rank, complete confounding or residual degrees of freedom below two stops the fit. With empty cells, only batches containing both conditions identify the contrast.
 
-Exploratory per-gene ordinary least squares assumes independent samples, approximately normal residuals, equal within-gene variance and a common treatment effect across batches. Results include a two-sided Student t test, a 95% confidence interval and BH adjustment across tested genes. Residual SD ≤ `1e−10` precludes testing. The fit omits interactions, pairing, negative-binomial modeling and DESeq2. Preview up to 100 genes. Send all tested t statistics to GSEA when there are 2–50,000 tested genes.
+**Exploratory OLS (default)** assumes independent samples, approximately normal residuals, equal within-gene variance and a common treatment effect across batches. Results include a two-sided Student t test, a 95% confidence interval and BH adjustment across tested genes. Residual SD ≤ `1e−10` precludes testing. The fit omits interactions, pairing, negative-binomial modeling and DESeq2. Preview up to 100 genes. Send all tested t statistics to GSEA when there are 2–50,000 tested genes.
+
+#### 本地 R 选项 · Local R options
+
+方法与执行位置分别选择。可用本机 PATH 中的 `Rscript`，或从 Windows 选择默认 WSL 发行版中的 `/usr/bin/Rscript`。在选定位置安装匹配的 R 和 Bioconductor 包。应用仅传递数字矩阵给固定脚本。缺 R、依赖不可用、过滤后少于两个基因或拟合失败时停止。请根据研究设计选择方法，避免按命中数量选模型。这里仍假定独立样本和跨批次共同效应，无交互和配对。
+
+| 方法 · Method | 拟合与推断 · Fit and inference |
+|---|---|
+| [DESeq2](https://bioconductor.org/packages/release/bioc/vignettes/DESeq2/inst/doc/DESeq2.html) | 保留基因估计中位数比值大小因子，负二项模型，未收缩 log₂ 倍数变化、Wald 统计量与正态近似区间。保留 Cook 距离过滤，关闭自动替换与独立过滤。Median-ratio normalization on retained genes, negative-binomial GLM, unshrunken log₂ fold change, Wald statistic and normal interval. Cook's filtering stays active. Count replacement and independent filtering are disabled. |
+| [limma-voom](https://bioconductor.org/packages/release/bioc/manuals/limma/man/limma.pdf) + edgeR | 沿用全表文库总量，过滤后用 edgeR 做 TMM 归一化。voom 精度权重、经验贝叶斯调节 t 检验和后验方差区间。TMM on retained genes with full input library totals. Voom precision weights, moderated t tests and intervals using posterior variance and total degrees of freedom. |
+
+Select native Rscript on PATH, or the default WSL distribution's `/usr/bin/Rscript` from Windows. Install the requested packages in that environment. Missing dependencies or model errors stop the analysis. The fixed local script receives numeric matrices only. The design assumes independent samples and a common treatment effect across batches, without pairing or interactions.
+
+两种方法均输出处理减对照、标准误、双侧 P、95% 置信区间和有效检验范围内的 BH。缺乏有效检验的行标为 `r_not_tested`，不插补。仅传递全部有效的有向统计量给 GSEA。导出时重新拟合，包内 `r/` 可按原版本运行 `Rscript --vanilla design.R`。行号按输入基因顺序从 1 开始，样本列顺序见 `samples.tsv`。检查 `normalization.tsv`、`manifest.json` 和版本表后再解读结果。
+
+Both R methods report treatment minus control, SE, two-sided P, 95% CI and BH across valid tests. Rows without a valid test have status `r_not_tested` and missing values. Only a complete ranking of tested statistics transfers to GSEA. Export refits the model. To reproduce it, use matching package versions and run `Rscript --vanilla design.R` inside `r/`. Indices follow original gene order starting at one. Check `samples.tsv`, `normalization.tsv`, `manifest.json` and the version table.
 
 ### 时间趋势 · Time trends
 
