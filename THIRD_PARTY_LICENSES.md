@@ -14,6 +14,13 @@ the SHA-256 digests of the original notice files. Multiple packages can share a
 text. Supplementary texts may also cover optional components. Use the actual
 package's inventory when checking a version.
 
+The panel composer uses Matplotlib for vector PDF drawing and pypdf
+(BSD-3-Clause) for independent structural checks. fontTools inspects local
+font permissions and Pillow handles raster output. Retain each package's
+notices. A locally installed typeface is subject to the provider's license.
+Check font rights before sharing editable outputs or embedding typefaces.
+The application does not distribute the user's system font files.
+
 For the refreshed 0.5.2 binaries built from 81f9b8e, see the companion archive
 PhytoFlow-v0.5.2-Third-Party-Notices.zip on the
 [release page](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.5.2).
@@ -44,7 +51,8 @@ third-party software, reference data or publications. Check the actual tool or
 package release before installing or redistributing it.
 
 Examples include fastp, Salmon, HISAT2, SAMtools, featureCounts (Subread),
-DESeq2, edgeR, HMMER, BLAST+, MAFFT, IQ-TREE and FastTree. This is a usage
+DESeq2, edgeR, HMMER, BLAST+, MAFFT, IQ-TREE, FastTree, OrthoFinder,
+DIAMOND, MCL, FastME, MMseqs2, minimap2 and SyRI. This is a usage
 guide, not a list of binaries in an installer. See the plugins for the commands
 and version records. Optional comparison software such as TBtools-II is not
 included in the desktop downloads.

@@ -1,9 +1,12 @@
 # PhytoFlow · Plant genomics workbench
 
-## 0.9.4a2 试用入口 · Preview workflows
+## 0.9.5a1 试用入口 · Preview workflows
 
 | 从这里开始 · Start here | 能做什么 · Scope |
 |---|---|
+| [组装与注释建表 · Pan-genome preparation](docs/PAN_PREP.md) | 按同种材料选代表蛋白，核对排除记录，分别交接计数与 PAV。 / Select representatives, audit exclusions and transfer counts or presence separately. |
+| [双组装变异比较 · Pairwise assembly comparison](docs/SYRI_PAIR.md) | 核对染色体方向，按原坐标复查 SyRI 候选，显式选择是否纳入未评估事件。 / Check chromosome orientation, inspect SyRI calls in original coordinates and decide how to handle unassessed events. |
+| [多面板矢量拼图 · Panel composer](docs/PANEL_COMPOSER.md) | 组合 2–16 张可核验来源的图，按实际尺寸检查文字和裁切，保存可重开的 ZIP。 / Arrange 2–16 sources, inspect text and clipping at print size and save a reusable ZIP. |
 | [组装与注释评估 · Assembly and annotation](docs/ASSEMBLY_PIPELINE.md) | 从已有组装或小型 HiFi 数据开始，检查质量、迁移注释并回导评估。重型下游步骤只生成离线任务包。 / Run assembly QC, optional HiFi assembly and annotation transfer. The separate Bash and Slurm templates require external execution. |
 | [位点与读深 · Locus projects and depth](docs/LOCUS_PROJECTS.md) | 用向导整理四种项目，比较两种缺失核查证据，从索引 BAM 和 BED 计算读深。 / Prepare four project types, compare translated and splice-aware hits, and derive depth from indexed BAM and BED files. |
 | [GSEA 与实验设计 · GSEA and design](docs/RNA_ANALYSIS.md) | 用固定种子计算排序富集，选择探索性 OLS、DESeq2 或 limma-voom 校正批次，探索时间轨迹。 / Run ranked enrichment, adjust for batch with exploratory OLS or optional local R packages (DESeq2 or limma-voom), and cluster time profiles. |
@@ -24,15 +27,15 @@ Open Pan-families for anchored alleles and promoters, or Pan-genomes for existin
 
 Use advanced pan-genome analyses for accumulation, distances, ordination, trees, intersections and comparisons across strata. Compare accessions within a species, review missing loci with BLAST+ or examine local gene order. Inspect subgenome expression and independently measured dosage in the locus workbench.
 
-**0.9.4a2 开发预览**　首页按基因组与比较进化、基因家族与泛基因家族、转录组组织工具。首次打开「比较进化」可离线操作[八物种真实示例](docs/EVOLUTION_ATLAS.md)。点树枝核对推断的家族增减，点颜色条查看标记，再切换到点图。带问号的视图可查看所缺输入。标记序位只反映样本内的相对顺序，不能代替物理坐标。
+**0.9.5a1 开发预览**　首页按基因组与比较进化、基因家族与泛基因家族、转录组组织工具。首次打开「比较进化」可离线操作[八物种真实示例](docs/EVOLUTION_ATLAS.md)。点树枝核对推断的家族增减，点颜色条查看标记，再切换到点图。带问号的视图可查看所缺输入。标记序位只反映样本内的相对顺序，不能代替物理坐标。
 
 [多物种与位点工作台](docs/COMPARATIVE.md) · [组装与注释评估](docs/GENOME_ASSESSMENT_zh.md) · [数据来源与限制](docs/PLANT_STUDIES.md) · [绘图工坊的 60 种图型与 270 个植物模板](docs/BIOCHART_PLANT_CASES_zh.md) · [WGCNA 统计说明](docs/RESEARCH_v0.7.0a3_zh.md)
 
 通过「运行工具」选择任务和执行环境，核对外部软件后再提交。泛基因组可读取进化项目的全量拷贝表与外类群。反向传表时，需确认各列分别代表不同物种，目标行没有缺测且记录的是拷贝数。家族成员联查使用所选物种的精确基因 ID。请先核对注释版本。绘图工坊默认打开图型和用途，模拟模板需手动选择。
 
-**Development preview 0.9.4a2** opens an editable [Brassicaceae worked project](docs/EVOLUTION_ATLAS.md) offline. Select a branch to inspect family changes, then compare gene counts and ordered markers. The three workbenches share the plot studio, reports and execution settings. Use the [comparative guide](docs/COMPARATIVE.md) for external tools and input formats.
+**Development preview 0.9.5a1** opens an editable [Brassicaceae worked project](docs/EVOLUTION_ATLAS.md) offline. Select a branch to inspect family changes, then compare gene counts and ordered markers. The three workbenches share the plot studio, reports and execution settings. Use the [comparative guide](docs/COMPARATIVE.md) for external tools and input formats.
 
-Keep the Windows preview in its complete folder. Without an explicit PHYTOFLOW_DATA_DIR it uses PhytoFlow-preview-0.9.4a2, separate from stable projects. The small, credited drawing inputs are included. The larger study packs are optional and have separate terms. No example files are fetched at startup. This preview has no public download.
+Keep the Windows preview in its complete folder. Without an explicit PHYTOFLOW_DATA_DIR it uses PhytoFlow-preview-0.9.5a1, separate from stable projects. The small, credited drawing inputs are included. The larger study packs are optional and have separate terms. No example files are fetched at startup. This preview has no public download.
 
 ## v0.8.0 正式版下载与首次启动
 

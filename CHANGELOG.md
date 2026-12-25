@@ -2,6 +2,14 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v0.9.5a1] · Internal preview
+
+- Prepare within-species count and presence matrices from assemblies and GFF3 with explicit representative and exclusion audits. Keep [OrthoFinder groups and MMseqs2 clusters](docs/PAN_PREP.md) distinct.
+- Check chromosome pairing and coordinates across [two assemblies](docs/SYRI_PAIR.md). Review the resulting candidate events and inclusion settings before a local structural variant analysis.
+- Compose [2–16 panels](docs/PANEL_COMPOSER.md) from current single-chart renders or validated SVG. Inspect geometry, warnings and format availability before exporting. Reopen a bundle with input checks or recompose static sources.
+- Preserve small vector collections in individual SVG charts. Pin registered bytes through download and native save, including when a chart is evicted during transfer.
+- Extend the opt-in empty-profile desktop diagnostic and package checks for the three new workflows. External analysis programs remain separate installations.
+
 ## [v0.9.4a2] · Internal preview
 
 - Stream up to 16 GiB of assembly inputs with per-file SHA-256 verification, cancellation and 24 GiB of session storage. [Assembly guide](docs/ASSEMBLY_PIPELINE.md)
