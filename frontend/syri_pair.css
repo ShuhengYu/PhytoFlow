@@ -1,0 +1,8 @@
+.cv.syri-pair .b4-sides { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--b4-gap); margin-bottom: var(--b4-gap); }
+.syri-pair .b4-sides h3 { font-size: 14px; margin: 0; color: var(--cv-a); }
+.syri-pair .b4-sides .b4-file + .b4-file { margin-top: 12px; }
+.syri-pair [data-b4=review]:not(:empty) { padding-top: 6px; }
+.syri-pair [data-b4=review] .b4-strip span { font-variant-numeric: tabular-nums; }
+@container (max-width: 700px) {
+  .cv.syri-pair .b4-sides { grid-template-columns: minmax(0,1fr); }
+}
