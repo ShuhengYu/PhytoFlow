@@ -197,7 +197,10 @@ def invoke(engine, root, poll):
                     except subprocess.TimeoutExpired:
                         proc.kill()
                     raise ValueError("Cancelled or timed out / 已取消或超过 15 分钟")
-                time.sleep(0.4)
+                try:
+                    proc.wait(timeout=0.4)
+                except subprocess.TimeoutExpired:
+                    continue
     if proc.returncode or not path.exists() or path.read_text().strip() != "complete":
         detail = (root / "engine.log").read_bytes()[-720:].decode("utf-8", errors="replace").replace("\x00", "")
         raise ValueError("R / WGCNA · " + detail)

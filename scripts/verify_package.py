@@ -108,41 +108,44 @@ def native_window(exe, parent, version):
     require(proc.returncode == 0 and result["native"] and result["version"] == version
             and result["rna_modes"] == 3 and result["assembly_panel"] and result["locus_project"]
             and result["branches"] == 14 and result["branch_selected"] and result["views"] == 24
-            and result["second_view"] == "dots" and result["gallery"] == 60 and result["editor"] == "pca_score",
+            and result["second_view"] == "dots" and result["gallery"] == 60 and result["editor"] == "pca_score"
+            and result["pan_preparation"] and result["syri_pair"] and result["panel_composer"],
             f"Window test failed: {result.get('error', 'check version and renderer')}")
     return result
 
 
 @contextmanager
 def started(exe, profile, version):
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        port = listener.getsockname()[1]
-    proc = subprocess.Popen([str(exe), "--web", "--no-browser", "--port", str(port)],
-                            cwd=profile.parent, env=environment(profile),
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    try:
-        for _ in range(160):
+    with socket.socket() as signal:
+        signal.bind(("127.0.0.1", 0))
+        signal.listen(1)
+        signal.settimeout(80)
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+        proc = subprocess.Popen([str(exe), "--web", "--no-browser", "--port", str(port),
+                                 "--ready-port", str(signal.getsockname()[1])],
+                                cwd=profile.parent, env=environment(profile),
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        try:
+            with signal.accept()[0] as client:
+                client.settimeout(5)
+                with client.makefile("rb") as stream:
+                    require(stream.read(5) == b"ready", "Unexpected startup signal")
             require(proc.poll() is None, f"Service exited ({proc.returncode})")
-            try:
-                with urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2) as response:
-                    health = json.load(response)
-            except OSError:
-                time.sleep(.5)
-                continue
+            with urlopen(f"http://127.0.0.1:{port}/api/health", timeout=10) as response:
+                health = json.load(response)
             require(health["version"] == version and Path(health["data_dir"]).resolve() == profile.resolve(),
                     "Not the extracted build or not a fresh profile")
             yield port
-            return
-        raise TimeoutError("App did not start")
-    finally:
-        if proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
 
 
 def preflight(port):
@@ -153,20 +156,16 @@ def preflight(port):
     def request(path, data=None):
         req = Request(base + "api/comparative/jobs" + path, data=data,
                       headers={"X-PhytoFlow-Token": token, "Content-Type": "application/json"})
-        with urlopen(req, timeout=25) as response:
+        with urlopen(req, timeout=135) as response:
             return json.load(response)
 
     row = request("", b'{"backend":"native","task":"preflight"}')
-    for _ in range(240):
-        row = request("/" + row["key"])
-        if row["status"] not in ("queued", "running"):
-            break
-        time.sleep(.5)
+    row = request("/" + row["key"] + "?wait_seconds=120")
     require(row["status"] == "complete", "Preflight failed to return a report")
     pf = row["preflight"]
     required = {"tblastn", "miniprot", "samtools", "bedtools", "mosdepth", "quast", "busco", "liftoff",
-                "minimap2", "hifiasm"}
-    require(pf["backend"] == "native" and len(pf["tools"]) == 25 and required <= set(pf["tools"]),
+                "minimap2", "hifiasm", "mmseqs2", "syri"}
+    require(pf["backend"] == "native" and len(pf["tools"]) == 27 and required <= set(pf["tools"]),
             "Missing native tool inventory or BLAST+ review probe")
     # No paths, command lines, profiles or credentials in the portable report.
     return {"native_check_only": {k: v["state"] for k, v in pf["tools"].items()},
@@ -224,5 +223,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("results", type=Path)
-    parser.add_argument("--version", default="0.9.4a2")
+    parser.add_argument("--version", default="0.9.5a1")
     verify(parser.parse_args())

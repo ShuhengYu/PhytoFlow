@@ -4,7 +4,6 @@ import io
 import json
 from pathlib import Path
 import threading
-import time
 import zipfile
 
 import pytest
@@ -162,13 +161,12 @@ def payload(client, task="asm_qc", liftoff=False):
 
 
 def wait_for(client, key):
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        status = client.get(PREFIX+"/jobs/"+key).json()
-        if status["status"] not in {"queued","running"}:
-            return status
-        time.sleep(.02)
-    pytest.fail("assembly fixture timed out")
+    slot = client.app.state.assembly_pipe.slot
+    assert slot.acquire(timeout=30), "assembly fixture timed out"
+    slot.release()
+    status = client.get(PREFIX+"/jobs/"+key).json()
+    assert status["status"] not in {"queued","running"}
+    return status
 
 
 def test_authorization_size_and_scripts(client):

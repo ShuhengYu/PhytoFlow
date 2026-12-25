@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -25,8 +24,9 @@ def assert_term_counts(job):
     assert f"参与检验 {len(all_rows)} 项" in html
 
 
-def test_local_demo_pipeline_and_interactive_replot_e2e(tmp_path: Path) -> None:
+def test_local_demo_pipeline_and_interactive_replot_e2e(tmp_path: Path, observe_jobs) -> None:
     app = create_app(data_dir=tmp_path)
+    pending = observe_jobs(app)
     client = TestClient(app)
 
     # Health, static frontend assets & plugins check
@@ -51,14 +51,9 @@ def test_local_demo_pipeline_and_interactive_replot_e2e(tmp_path: Path) -> None:
                                       "execution_mode":"local","threads":2}).json()
     job_id = job["job_id"]
 
-    # Poll until completed (should finish within ~5-10 seconds)
-    final = None
-    for _ in range(60):
-        final = client.get(f"/api/jobs/{job_id}").json()
-        if final["status"] in ("completed", "failed"):
-            break
-        time.sleep(0.3)
-
+    assert len(pending) == 1
+    pending[0].result(timeout=18)
+    final = client.get(f"/api/jobs/{job_id}").json()
     assert final is not None
     assert final["status"] == "completed", f"Job failed: {final.get('error')}"
     metrics = final["summary_metrics"]

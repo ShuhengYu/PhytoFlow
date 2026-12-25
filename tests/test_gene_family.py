@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from io import BytesIO
 from pathlib import Path
 from xml.etree import ElementTree
@@ -127,7 +126,7 @@ def test_kaks_small_histogram_has_integer_pair_counts(tmp_path: Path) -> None:
     assert ticks == ["0", "1", "2"]
 
 
-def test_local_gene_family_fixture_via_api(tmp_path: Path, monkeypatch) -> None:
+def test_local_gene_family_fixture_via_api(tmp_path: Path, monkeypatch, observe_jobs) -> None:
     # A parser/report integration test with test-only data and process doubles.
     # External execution is tested separately, never inferred from this test.
     from types import SimpleNamespace
@@ -159,6 +158,7 @@ def test_local_gene_family_fixture_via_api(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(gf, "subprocess", SimpleNamespace(run=process))
 
     app = create_app(data_dir=tmp_path)
+    pending = observe_jobs(app)
     client = TestClient(app)
 
     job = client.post(
@@ -177,13 +177,9 @@ def test_local_gene_family_fixture_via_api(tmp_path: Path, monkeypatch) -> None:
     ).json()
     job_id = job["job_id"]
 
-    final = None
-    for _ in range(80):
-        final = client.get(f"/api/jobs/{job_id}").json()
-        if final["status"] in ("completed", "failed"):
-            break
-        time.sleep(0.3)
-
+    assert len(pending) == 1
+    pending[0].result(timeout=24)
+    final = client.get(f"/api/jobs/{job_id}").json()
     assert final is not None
     assert final["status"] == "completed", f"Gene family job failed: {final.get('error')}"
     assert observed == ["fixture_hmmsearch", "fixture_mafft"]

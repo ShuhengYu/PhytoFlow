@@ -5,7 +5,7 @@ import io
 import json
 import math
 import os
-import time
+import threading
 import zipfile
 from types import SimpleNamespace
 
@@ -80,11 +80,15 @@ def test_header_only_edges_and_provenance():
 def test_auth_cancel_exclusive_and_kit(tmp_path, monkeypatch):
     prefix = "/api/coexpression/"
 
+    entered, release = threading.Event(), threading.Event()
+    runner = []
+
     def wait(engine, root, poll):
-        for _ in range(500):
-            if poll("tom"):
-                raise ValueError("stop")
-            time.sleep(.01)
+        runner.append(threading.current_thread())
+        entered.set()
+        assert release.wait(10)
+        if poll("tom"):
+            raise ValueError("stop")
         raise AssertionError("cancel missed")
 
     monkeypatch.setattr(wgcna, "invoke", wait)
@@ -97,12 +101,12 @@ def test_auth_cancel_exclusive_and_kit(tmp_path, monkeypatch):
         job = c.post(prefix+"start", json=tables()).json()["id"]
         assert c.post(prefix+"start", json=tables()).status_code == 429
         assert c.get(prefix+"result/"+job).status_code == 409
+        assert entered.wait(10)
         assert c.post(prefix+"cancel/"+job).is_success
-        for _ in range(100):
-            res = c.get(prefix+"status/"+job).json()
-            if res["state"] != "running":
-                break
-            time.sleep(.015)
+        release.set()
+        runner[0].join(10)
+        assert not runner[0].is_alive()
+        res = c.get(prefix+"status/"+job).json()
         assert res["state"] == "cancelled" and not res["result"]
         assert not list(tmp_path.glob("fit-*"))
 

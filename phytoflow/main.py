@@ -11,7 +11,6 @@ import socket
 import sys
 import tempfile
 import threading
-import time
 import traceback
 import webbrowser
 from typing import Tuple
@@ -174,13 +173,24 @@ def _start_api_server(
     app = create_app(api_token=api_token)
     # log_config=None avoids uvicorn calling sys.stdout.isatty() under pythonw / GUI bundles
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", log_config=None)
-    server = uvicorn.Server(config)
-    t = threading.Thread(target=lambda: server.run(sockets=[sock]), daemon=True)
+    ready = threading.Event()
+
+    class LocalServer(uvicorn.Server):
+        async def startup(self, sockets=None):
+            await super().startup(sockets=sockets)
+            ready.set()
+
+    server = LocalServer(config)
+
+    def serve():
+        try:
+            server.run(sockets=[sock])
+        finally:
+            ready.set()  # A startup exception must also release the launcher.
+
+    t = threading.Thread(target=serve, daemon=True)
     t.start()
-    deadline = time.monotonic() + 15.0
-    while not server.started and t.is_alive() and time.monotonic() < deadline:
-        time.sleep(0.05)
-    if not server.started:
+    if not ready.wait(15.0) or not server.started or not t.is_alive():
         server.should_exit = True
         t.join(timeout=2.0)
         sock.close()
@@ -199,7 +209,14 @@ def cli() -> None:
     parser.add_argument("--port", type=int, default=0, help="Local API port (0 = auto-pick free port).")
     parser.add_argument("--check-window", action="store_true",
                         help="Verify the native window in a new, empty PHYTOFLOW_DATA_DIR, then exit.")
+    parser.add_argument("--check-save", action="store_true",
+                        help="With --check-window, also open a native Save As dialog for a demo plate.")
+    parser.add_argument("--ready-port", type=int, default=0, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.check_save and not args.check_window:
+        parser.error("--check-save requires --check-window.")
+    if args.ready_port and not (args.web and args.no_browser and 1024 <= args.ready_port <= 65535):
+        parser.error("--ready-port requires --web --no-browser and a non-privileged loopback port.")
     if args.check_window:
         if args.web or args.no_browser or not empty_profile:
             parser.error("--check-window requires an empty dedicated PHYTOFLOW_DATA_DIR and native mode.")
@@ -211,12 +228,14 @@ def cli() -> None:
 
     try:
         if args.web:
+            if args.ready_port:
+                with socket.create_connection(("127.0.0.1", args.ready_port), timeout=5.0) as ack:
+                    ack.sendall(b"ready")
             print(f"[{__app_name__} v{__version__}] Running in web mode at {url}", flush=True)
             if not args.no_browser:
                 webbrowser.open(url)
             try:
-                while server_thread.is_alive():
-                    time.sleep(0.5)
+                server_thread.join()
             except KeyboardInterrupt:
                 pass
             return
@@ -290,7 +309,7 @@ def cli() -> None:
             if args.check_window:
                 from phytoflow.desktop_check import run
 
-                run(webview, window, url, get_app_data_dir())
+                run(webview, window, url, get_app_data_dir(), check_save=args.check_save)
             else:
                 webview.start()
         except Exception as exc:
@@ -300,8 +319,7 @@ def cli() -> None:
             traceback.print_exc()
             webbrowser.open(url)
             try:
-                while server_thread.is_alive():
-                    time.sleep(0.5)
+                server_thread.join()
             except KeyboardInterrupt:
                 pass
     finally:
