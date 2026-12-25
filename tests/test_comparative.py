@@ -131,7 +131,7 @@ def test_missing_tools_block_run_and_leave_auditable_archive(monkeypatch, tmp_pa
     assert task["status"] == "queued" and info["status"] == "failed"
     assert "Unavailable tools" in info["error"]
     assert set(info["preflight"]["tools"]) == set(tools.SPECS)
-    assert len(tools.SPECS) == 25
+    assert len(tools.SPECS) == 27
     assert "tblastn" in info["preflight"]["tools"] and tools.REQUIRES["absence"]==("tblastn",)
     assert all(r["state"] == "missing" and r["repair"] for r in info["preflight"]["tools"].values())
     target = manager.download(info["key"])

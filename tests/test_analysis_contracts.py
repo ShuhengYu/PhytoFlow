@@ -40,7 +40,7 @@ def test_selected_commands_and_optional_dependencies():
         "depth_mosdepth": ("samtools", "mosdepth"),
     }
     assert {k: tools.REQUIRES[k] for k in expected} == expected
-    assert len(tools.REQUIRES) == 18
+    assert len(tools.REQUIRES) == 20
     assert set(tools.SPECS) == set().union(*tools.REQUIRES.values())
     assert not {"yahs", "edta", "braker3", "eggnog_mapper"} & set(tools.SPECS)
 

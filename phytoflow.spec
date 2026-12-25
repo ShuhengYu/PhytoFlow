@@ -84,7 +84,8 @@ a = Analysis(
         *example_data,
         *((f"phytoflow/comparative/{module}.py", "phytoflow/comparative")
           for module in ("tools", "family", "species", "sequences", "runtime", "locus_io", "locus_search", "hap_alignment",
-                         "miniprot_search", "depth_extract")),
+                         "miniprot_search", "depth_extract", "b4_streams", "pan_prep", "pan_prep_io",
+                         "pan_prep_models", "syri_pair", "syri_pair_events")),
         ("plugins", "plugins"),
         ("phytoflow/research/fit.R", "phytoflow/research"),
         ("phytoflow/research/design.R", "phytoflow/research"),

@@ -20,7 +20,7 @@ def test_registry_has_unique_bilingual_formats_without_requiring_data_pack(monke
     monkeypatch.setattr(pack,"available",lambda:False)
     rows = json.loads(Path(formats.__file__).with_name("schema.json").read_bytes())
     index = formats.catalog()
-    assert rows == index and len({s["id"] for s in rows}) == len(rows) == 51
+    assert rows == index and len({s["id"] for s in rows}) == len(rows) == 56
     assert {"asm_files", "asm_hifi_fastq", "depth_bams", "depth_targets_bed", "depth_reference_bed",
             "gsea_ranks", "gsea_sets", "rna_design"} <= set(formats.SCHEMA)
     assert {"hap_targets", "hap_sequences", "hap_motifs", "hap_traits",

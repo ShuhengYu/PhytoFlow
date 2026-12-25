@@ -26,8 +26,12 @@
     model.file=file;
     model.fromWizard=false;
   }
-  function open(task="species"){
-    if(projectKind(model.task)!==projectKind(task))setProject(null);
+  function open(task="species",key=""){
+    if(key){
+      if(task!=="sv"||!/^cmp_\d{8}_\d{6}_[a-f0-9]{12}$/.test(key))throw Error(L("无效的结构变异任务","Invalid SV job"));
+      setProject(null);
+      Object.assign(model,{key,backend:"native",source:"upload"});
+    }else if(projectKind(model.task)!==projectKind(task))setProject(null);
     model.task=task;$("view-research").dataset.currentTool="";Workspace.open("family");
   }
   let mountNo=0;
@@ -228,19 +232,19 @@
       if(c===input("absence_backend")&&model.key)watch(model.key);
     });
     sync();
-    let timer,seq=0;
-    async function watch(key){
-      const stamp=++seq;clearTimeout(timer);model.key=key;
+    let seq=0;
+    async function watch(key,wait=false){
+      const stamp=++seq;model.key=key;
       if(!key){result.innerHTML=`<small>${L("暂无运行记录","No runs yet")}</small>`;return;}
       try{
-        const s=await get("/jobs/"+key);
+        const s=await get("/jobs/"+key+(wait?"?wait_seconds=60":""));
         if(!alive()||stamp!==seq)return;
         const mode=input("absence_backend").value;
         const task=model.task==="absence"&&mode!=="tblastn"?"absence_"+mode:model.task;
         ComparativeResults.display(result,s,task);
         const current=[...history.options].find(el=>el.value===key);
         if(current)current.textContent=title(s);
-        if(["queued","running"].includes(s.status))timer=setTimeout(()=>{if(alive())watch(key);},2200);
+        if(["queued","running"].includes(s.status)&&alive())watch(key,true);
       }catch(e){if(stamp===seq)msg(notice,e.message,"error");}
     }
     const title=s=>`${new Date(s.started*1000).toLocaleString()} · ${s.task} · ${s.backend} · ${s.status}`;

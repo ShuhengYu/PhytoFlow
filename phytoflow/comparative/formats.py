@@ -31,6 +31,9 @@ def _required(v):
 
 
 def _table(spec, raw):
+    if spec["kind"] in {"pan_prep_materials", "pan_gene_counts", "pan_isoform_audit", "syri_pairs", "syri_blocks"}:
+        from .pan_prep_io import check_format
+        return check_format(spec["kind"], raw)
     if spec["id"] in {"depth_bams", "depth_targets_bed", "depth_reference_bed"}:
         from .depth_extract import parse
         fields, rows = parse(spec["id"], raw)

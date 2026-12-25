@@ -3,8 +3,8 @@
 window.Workspace = (() => {
   "use strict";
   const L=(zh,en)=>state.lang==="zh"?zh:en;
-  const topics=["quality","assembly","pan","rna","rna_analysis","network","family","panfamily"];
-  const parents={quality:"research",assembly:"research",rna:"rnaseq",rna_analysis:"rnaseq",network:"rnaseq",family:"genefamily"};
+  const topics=["quality","assembly","pan","pan_prep","syri_pair","rna","rna_analysis","network","family","panfamily"];
+  const parents={pan_prep:"pan",syri_pair:"pan",quality:"research",assembly:"research",rna:"rnaseq",rna_analysis:"rnaseq",network:"rnaseq",family:"genefamily"};
   const parent=k=>parents[k]||k;
   const section=k=>t("nav_"+(k==="genefamily"?"gf":k));
   const desks={
@@ -13,12 +13,14 @@ window.Workspace = (() => {
     transcript:["rnaseq","rna","network","evidence","rna_analysis"]
   };
   function groupLabel(k){
-    const id=Object.keys(desks).find(d=>desks[d].includes(k));
+    const id=Object.keys(desks).find(d=>desks[d].includes(k)||desks[d].includes(parent(k)));
     return id?t("bench_"+id):["studio","story"].includes(k)?t("group_work"):"PhytoFlow";
   }
   const label=k=>({
     quality:L("组装与注释评估","Genome assessment"),
     assembly:L("多组装比较","Compare assemblies"),
+    pan_prep:L("组装与注释建表","Build matrices"),
+    syri_pair:L("双组装变异比较","Pairwise SV discovery"),
     rnaseq:L("双组比较","Two groups"),
     genefamily:L("家族鉴定","Identification"),
     rna:L("多处理比较","Multiple treatments"),
@@ -26,9 +28,9 @@ window.Workspace = (() => {
     family:L("物种与材料比较","Species & accessions"),
     network:L("WGCNA 共表达","Co-expression"),
   })[k]||section(k);
-  const short=k=>({quality:"Genome QC",assembly:"Assembly Nx",pan:"PAV · CNV",panfamily:"Pan-family",rna:"RNA-seq",
+  const short=k=>({quality:"Genome QC",assembly:"Assembly Nx",pan:"PAV · CNV",pan_prep:"OrthoFinder · MMseqs2",syri_pair:"SyRI",panfamily:"Pan-family",rna:"RNA-seq",
     network:"WGCNA",rna_analysis:"GSEA · RNA-seq",family:"Gene family"})[k]||"";
-  const tabs={research:["quality","assembly"],rnaseq:["rnaseq","rna","rna_analysis","network"],genefamily:["genefamily","family"]};
+  const tabs={pan:["pan","pan_prep","syri_pair"],research:["quality","assembly"],rnaseq:["rnaseq","rna","rna_analysis","network"],genefamily:["genefamily","family"]};
   const recents=[];
   const navIcon=k=>document.querySelector('.nav-btn[data-view="'+parent(k)+'"] .nav-icon')?.innerHTML||"";
   const arrow='<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg>';
@@ -146,7 +148,7 @@ window.Workspace = (() => {
     d.showModal();
     return d;
   }
-  const searchKeys=["quality","assembly","pan","rnaseq","rna","rna_analysis","network","genefamily","family","panfamily","evolution","studio",
+  const searchKeys=["quality","assembly","pan","pan_prep","syri_pair","rnaseq","rna","rna_analysis","network","genefamily","family","panfamily","evolution","studio",
     "evidence","story","jobs","servers","plugins","home"];
   const simplify=s=>String(s).normalize("NFKC").toLowerCase().replace(/[\s_.\-·]/g,"");
   let catalog;

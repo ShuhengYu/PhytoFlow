@@ -12,11 +12,11 @@ import zipfile
 if __package__:
     from .family import family
     from .species import species
-    from .tools import REQUIRES, Recorder, check_ssh_load, dependency_group, hash_file, inventory, need, save
+    from .tools import REQUIRES, Recorder, check_ssh_load, dependency_group, hash_file, inventory, need, preparation_request, save
 else:
     from family import family
     from species import species
-    from tools import REQUIRES, Recorder, check_ssh_load, dependency_group, hash_file, inventory, need, save
+    from tools import REQUIRES, Recorder, check_ssh_load, dependency_group, hash_file, inventory, need, preparation_request, save
 
 
 def fingerprints(folder):
@@ -25,6 +25,12 @@ def fingerprints(folder):
 
 
 def execute(root, settings, notify, cancelled):
+    if preparation_request(settings):
+        if __package__:
+            from .b4_streams import execute_b4
+        else:
+            from b4_streams import execute_b4
+        return execute_b4(root, settings, notify, cancelled)
     probe = settings["task"] == "preflight"
     rec = None
     state = dict(status="failed", settings=settings, started=time.time(), stage="preflight")

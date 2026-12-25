@@ -50,10 +50,10 @@ def panel(run, taxa):
     return loci
 
 
-def traced_orthofinder(run, args):
+def traced_orthofinder(run, args, *, cwd=None):
     """Record the actual dependency argv. Do not claim an installed version was used if PATH was overridden."""
     if os.name != "posix":
-        run.run("orthofinder", args)
+        run.run("orthofinder", args, cwd=cwd)
         run.stats["dependency_trace"] = "OrthoFinder native log only; child commands not independently verified"
         return
     interp = shutil.which("python3", path=run.env["PATH"]) if getattr(sys, "frozen", False) else sys.executable
@@ -77,7 +77,7 @@ def traced_orthofinder(run, args):
     previous = run.env["PATH"]
     run.env["PATH"] = str(folder) + os.pathsep + previous
     try:
-        run.run("orthofinder", args)
+        run.run("orthofinder", args, cwd=cwd)
     finally:
         run.env["PATH"] = previous
     calls = [json.loads(p.read_bytes()) for p in records.glob("*.json")]

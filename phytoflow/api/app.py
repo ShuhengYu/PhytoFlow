@@ -6,9 +6,11 @@ import hashlib
 import hmac
 import os
 import platform
+import re
 import secrets
 import subprocess
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -90,8 +92,22 @@ class ChartRenderRequest(BaseModel):
     options: Dict[str, object] = {}
 
 
+_DOWNLOAD_PATH = re.compile(
+    r"/api/(?:charts/file/[^/]+/[^/]+|jobs/[^/]+/file/[^/]+|"
+    r"comparative/file/(?:example/[^/]+\.zip|format/[^/]+)|"
+    r"(?:assembly-pipe|comparative(?:/depth|/pan-prep|/syri-pair)?)/file/[^/]+/results\.zip)"
+)
+
+
 def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None) -> FastAPI:
-    app = FastAPI(title=f"{__app_name__} API", version=__version__)
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            yield
+        finally:
+            app.state.b4_jobs.close()
+
+    app = FastAPI(title=f"{__app_name__} API", version=__version__, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 
     file_token = (
@@ -109,7 +125,7 @@ def create_app(data_dir: Optional[Path] = None, api_token: Optional[str] = None)
                 ok = bool(hdr) and secrets.compare_digest(hdr, api_token)
                 # Allow SameSite=Strict HttpOnly cookie OR dedicated read-only file_token (?token=)
                 # ONLY for read-only artifact views (never exposes master API token in URLs)
-                if not ok and request.method == "GET" and "/file/" in path:
+                if not ok and request.method == "GET" and _DOWNLOAD_PATH.fullmatch(path):
                     ck = request.cookies.get("phytoflow_token", "")
                     qt = request.query_params.get("token", "")
                     ok = (

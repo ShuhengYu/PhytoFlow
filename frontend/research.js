@@ -185,7 +185,61 @@ window.Research = (() => {
     else if(draft().requested&&!draft().busy){loadStudy(kind,draft());paint();}
     else if(studyDraft(draft())&&!draft().started&&!draft().busy)run();
   }
+  // Keep the two upload forms alive without mixing their handles or files.
+  const preparationHosts=new Map();
+  function showPreparation(){
+    const isPan=kind==="pan_prep",screen=isPan?PanPrep:SyriPair;
+    let host=preparationHosts.get(kind);
+    if(!host){host=document.createElement("div");preparationHosts.set(kind,host);}
+    const description=isPan?L("先核对每份注释的可用代表，再选择拷贝计数或独立的存在与缺失矩阵。",
+      "Review eligible representatives before choosing copy counts or the separate presence matrix."):
+      L("核对染色体的对应关系与方向，再检查结构变异候选和过滤证据。",
+        "Check chromosome pairs and orientation, then review candidate events and filter evidence.");
+    root.dataset.currentTool=kind+":"+state.lang;
+    root.innerHTML=`<header class="view-header"><div><h1>${Workspace.section("pan")}<small>${Workspace.short(kind)}</small></h1>
+      <p>${description}</p></div></header>${Workspace.tabBar(kind)}`;
+    root.appendChild(host);
+    screen.mount(host).catch(e=>{if(host.isConnected)toast(e.message);});
+  }
+  async function fromPanPrep({inputs,provenance,warnings}){
+    if(inputs?.analysis!=="pan"||!["copies","presence"].includes(inputs.matrix_type)||
+        inputs.matrix_type!==provenance?.matrix_type||!["strict","eligible_only"].includes(provenance.scope)||
+        !/^[a-f0-9]{64}$/.test(provenance.matrix_sha256)||!Array.isArray(warnings))
+      throw Error(L("请重新核对矩阵来源","Recheck the matrix source"));
+    if(window.crypto?.subtle){
+      const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(inputs.primary));
+      if(Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,"0")).join("")!==provenance.matrix_sha256)
+        throw Error(L("矩阵摘要不符，请重新预览","Matrix fingerprint changed. Preview it again."));
+    }
+    if(!replaceOK("pan"))return;
+    const d=fresh("pan",false);
+    d.preparation={provenance,warnings};d.started=true;
+    for(const k of ["primary","matrix_type","subset","exclude","soft"])d.data[k]=inputs[k];
+    if(inputs.matrix_type==="presence")d.mode={chart:"pav",pav:true};
+    drafts.set("pan",d);go("pan");
+  }
+  function showOrigin(d){
+    const {provenance:p,warnings}=d.preparation,limited=p.scope==="eligible_only";
+    const note=document.createElement("section");
+    note.className="rs-pan-source";note.id="rs-pan-source";
+    const scope=limited?L("探索性 · 仅合格且入组的代表","Exploratory · eligible assigned representatives"):L("严格矩阵","Strict matrix");
+    note.innerHTML=`<strong>${scope}</strong><small>${esc(p.cluster_engine)} · ${esc(p.selector)} · ${esc(p.job_key)}</small>
+      ${warnings.map(w=>`<p>${esc(w.split(" / ")[zh()?1:0]||w)}</p>`).join("")}
+      <details ${limited?"open":""}><summary>${L("分母与来源","Denominators & provenance")}</summary>
+      <table><thead><tr><th>${L("材料","Material")}</th><th>${L("候选","Candidates")}</th><th>${L("入组","Assigned")}</th>
+      <th>${L("排除率","Excluded")}</th></tr></thead><tbody>${p.columns.map(k=>{
+        const r=p.denominators[k];return `<tr><th>${esc(k)}</th><td>${+r.candidates}</td><td>${+r.assigned}</td><td>${(100*r.exclusion_fraction).toFixed(2)}%</td></tr>`;
+      }).join("")}</tbody></table><small>SHA-256 · ${L("矩阵","Matrix")}<br>${esc(p.matrix_sha256)}<br>${L("清单","Manifest")}<br>${esc(p.manifest_sha256)}</small></details>
+      <small>${L("本页锁定原表。来源记录须随结果 ZIP 单独保留。","The matrix is locked. Keep the source receipt alongside the results ZIP.")}</small>
+      <div class="rs-actions">${button("save-source",L("另存来源记录","Save source receipt"))}${button("clear-source",L("新建空白表","Start empty"))}</div>`;
+    $("rs-form").before(note);
+    $("rs-primary").readOnly=true;
+    $("rs-primary").closest(".rs-area").querySelector(".rs-file").hidden=true;
+    $("rs-save-source").onclick=()=>saveBlob(new Blob([JSON.stringify(d.preparation,null,2)+"\n"],{type:"application/json"}),p.job_key+"-"+p.scope+"-"+p.matrix_type+"-source.json");
+    $("rs-clear-source").onclick=()=>{if(!d.busy&&replaceOK("pan")){drafts.set("pan",fresh("pan",false));show();}};
+  }
   function show(){
+    if(kind==="pan_prep"||kind==="syri_pair"){showPreparation();return;}
     if(kind==="quality"){GenomeQC.show(root);return;}
     if(kind==="rna_analysis"){
       const source=drafts.get("rna");
@@ -222,6 +276,7 @@ window.Research = (() => {
       <div id="rs-output"></div>
       <div class="rs-limit"><strong>${L("解读与算力","Scope & resources")}</strong>${limit}</div>
       </article></div>`;
+    if(d.preparation)showOrigin(d);
     if(d.formatOnly){
       const note=document.createElement("div");
       note.className="cv";
@@ -280,6 +335,7 @@ window.Research = (() => {
       d.busy=true;d.error="";paint();
       try{
         const {primary,exclude,demo}=await api("/api/evolution/"+encodeURIComponent(key)+"/pan");
+        delete d.preparation;
         d.data={...defaults(),primary,exclude};d.demo=demo;d.real=d.formatOnly=false;dirty(d);
         d.progress=L("已带入全表和外类群，请核对内群范围后计算。","Full table loaded. Verify ingroup and outgroups before running.");
       }catch(e){d.error=e.message;}
@@ -308,6 +364,7 @@ window.Research = (() => {
   function usePan(){
     const src=drafts.get("pan");
     if(!src?.result||src.busy)throw Error(L("请先完成泛基因组计算。","Run the pan-genome comparison first."));
+    if(src.preparation)throw Error(L("请单独核对全局基因与家族映射，准备矩阵仅供泛基因组复核。","Review global gene and family mappings separately. Prepared matrices stay in the pan-genome view."));
     if(src.result.plot.binary_only)throw Error(L("输入仅含二元值或缺测。请导入实测拷贝表，或使用泛基因家族页的公开案例。","Binary-only data. Import measured copy counts or use the pan-family study."));
     if(!replaceOK("panfamily"))return;
     const d=fresh("panfamily",false),{primary,exclude,soft,subset}=src.data;
@@ -329,7 +386,7 @@ window.Research = (() => {
     $("rs-run").disabled=$("rs-reset").disabled=$("rs-template").disabled=!!d.busy;
     if(d.formatOnly){$("rs-run").disabled=true;$("rs-badge").textContent=L("格式片段","Format excerpt");}
     $("rs-fields").disabled=!!d.busy||!!d.formatOnly;
-    if($("rs-matrix_type"))$("rs-matrix_type").disabled=!!d.real;
+    if($("rs-matrix_type"))$("rs-matrix_type").disabled=!!d.real||!!d.preparation;
     if($("rs-other-study")){
       $("rs-other-study").disabled=!!d.busy;
       if(!d.real)$("rs-other-study").textContent=L("载入油菜萌发 · 4 个比较","Rapeseed germination · 4 contrasts");
@@ -504,6 +561,13 @@ window.Research = (() => {
     return next;
   }
   const analysisBody=(k,data)=>JSON.stringify({...data,analysis:k,...(k==="rna"?{unit:"counts"}:{})});
+  function payload(k,d,data,template=false){
+    if(!template&&d.preparation){
+      const {primary,matrix_type,exclude,subset,soft,pan_options}=data;
+      return analysisBody(k,{primary,matrix_type,exclude,subset,soft,pan_options});
+    }
+    return analysisBody(k,{...data,synthetic:template?false:d.demo,public_case:(template||d.real)?(d.real?d.caseKey:k):""});
+  }
   async function download(k,data,template){
     const d=draft(); if(d.busy)return;
     d.busy=true; d.error="";d.progress=L("正在生成 ZIP…","Building ZIP…");repaint(d);
@@ -511,7 +575,7 @@ window.Research = (() => {
       const study=d.real?d.caseKey:k;
       if(template)data={...defaults(),...await PlantStudies.table(study)};
       const native=Story.native();
-      const res=await enqueueAnalysis(()=>fetch("/api/research/"+k+"?export=true"+(native?"&native=true":""),{method:"POST",headers:{"Content-Type":"application/json","X-PhytoFlow-Token":API_TOKEN},body:analysisBody(k,{...data,synthetic:template?false:d.demo,public_case:(template||d.real)?study:""})}));
+      const res=await enqueueAnalysis(()=>fetch("/api/research/"+k+"?export=true"+(native?"&native=true":""),{method:"POST",headers:{"Content-Type":"application/json","X-PhytoFlow-Token":API_TOKEN},body:payload(k,d,data,template)}));
       if(!res.ok)throw Error((await res.json()).detail||res.status);
       if(native){await Story.save(await res.json());return;}
       saveBlob(await res.blob(),"PhytoFlow_"+k+(template?"_example":d.demo?"_demo":"")+".zip");
@@ -524,7 +588,7 @@ window.Research = (() => {
     d.started=true; d.busy=true; d.error=""; d.progress=L("正在计算…","Computing…");repaint(d);
     try{
       const res=await enqueueAnalysis(()=>drafts.get(k)===d&&d.rev===rev?
-        api("/api/research/"+k,{method:"POST",body:analysisBody(k,{...d.data,synthetic:d.demo,public_case:d.real?d.caseKey:""})}):null);
+        api("/api/research/"+k,{method:"POST",body:payload(k,d,d.data)}):null);
       if(res&&rev===d.rev){
         d.result=res;
         if(k==="pan"&&res.plot.binary&&!d.mode.chart)d.mode={chart:"pav",pav:true};
@@ -658,11 +722,11 @@ window.Research = (() => {
       ${L("条边已转入。度数及孤立节点仅代表导出子图。","edges transferred. Degree and isolates describe this subgraph only.")}</p>`:""}
       ${k==="network"?networkActions(d,p):`<div class="rs-actions">${b("studio",L("送入绘图工坊 · ","Studio · ")+chart)}
       ${plant?b("plant-plot",L("绘图工坊 · ","Studio · ")+plant.label):""}
-      ${k==="pan"&&!p.binary_only?b("to-evolution",L("拷贝数 → 比较进化","Copy counts → Evolution"))+b("to-pf",L("拷贝表与外类群 → 泛基因家族","Counts & outgroups → Pan-families")):""}
+      ${k==="pan"&&!d.preparation&&!p.binary_only?b("to-evolution",L("拷贝数 → 比较进化","Copy counts → Evolution"))+b("to-pf",L("拷贝表与外类群 → 泛基因家族","Counts & outgroups → Pan-families")):""}
       ${k==="family"?b("go-rna",L("与同版转录组联查","Join with matching RNA")):""}
       ${k==="rna"?b("wgcna",L("计数与分组 → WGCNA","Counts and design → WGCNA")):""}</div>`}
       ${k==="panfamily"?`<small>${L("按本页各行汇总全部内群，区分检出、未检出和未知。外类群不计入。","All ingroup materials per displayed row. Present, absent and unknown are kept separate. Outgroups excluded.")}</small>`:""}
-      ${k==="pan"?`<small>${p.binary_only?L("存在／缺失记录不能推断拷贝数。仅含二元值的输入不转入进化或家族分析。","Presence alone cannot establish copy number. Binary-only tables cannot be transferred."):
+      ${k==="pan"?`<small>${d.preparation?L("本次按材料比较。计数不自动转入物种进化或剂量分析。","These materials stay separate from species phylogeny and dosage analysis."):p.binary_only?L("存在／缺失记录不能推断拷贝数。仅含二元值的输入不转入进化或家族分析。","Presence alone cannot establish copy number. Binary-only tables cannot be transferred."):
         L("比较进化沿用目标同源群和外类群，传入完整行列。图中高亮类别只用于预览。","Evolution uses target group IDs and outgroups, with all columns. Class highlighting is for preview only.")}</small>`:""}
       ${k==="family"?`<label class="rs-field"><span>${L("联查物种 · 按同版基因 ID 匹配","Reference for matching gene IDs")}</span>
         <select id="rs-family-ref"><option value="">${L("稍后选择参考","Choose later")}</option>${options(p.species.filter(r=>r[2]>0).map(r=>r[0]))}</select></label>
@@ -814,6 +878,7 @@ window.Research = (() => {
         delete d.data.fit_origin;
         d.demo=false;
       }
+      if(target==="primary"||target==="restore")delete d.preparation;
       dirty(d);
     }catch(e){d.error=e.message;}
     finally{
@@ -977,5 +1042,5 @@ window.Research = (() => {
     if(!replaceOK(k))return;
     drafts.set(k,fresh(k,true));go(k);
   }
-  return {show,languageChanged,navigate,accept,preview,updateCapacity:assess,get kind(){return kind;}};
+  return {show,languageChanged,navigate,accept,fromPanPrep,preview,updateCapacity:assess,get kind(){return kind;}};
 })();

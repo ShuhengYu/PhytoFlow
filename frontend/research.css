@@ -126,3 +126,11 @@
 .pf-call-stats strong{color:var(--primary)}
 .pf-call p{margin:6px 0 0;padding-top:6px;border-top:1px solid var(--border)}
 .pf-call button{display:block;margin-top:7px}
+.rs-pan-source {margin:14px 0;padding:12px 14px;border-left:3px solid var(--primary);background:var(--surface2);border-radius:5px;line-height:1.5;overflow-wrap:anywhere}
+.rs-pan-source p,.rs-pan-source summary {font-size:13px;margin:7px 0}
+.rs-pan-source summary {cursor:pointer;color:var(--primary)}
+.rs-pan-source details {max-height:260px;overflow:auto}
+.rs-pan-source table {width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+.rs-pan-source th,.rs-pan-source td {padding:4px 5px;border-bottom:1px solid var(--border)}
+.rs-pan-source .rs-actions {margin-top:9px}
+.rs-pan-source + form .rs-area .rs-file[hidden] {display:none}

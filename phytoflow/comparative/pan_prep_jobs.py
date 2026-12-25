@@ -18,6 +18,7 @@ import time
 from phytoflow import __version__
 from . import b4_streams as wire
 from . import bridge, pan_prep, pan_prep_handoff, syri_pair, syri_pair_project
+from .results import PREPARATION_COORDINATES
 from .b4_streams import PAN, SYRI, PROBE
 from .pan_prep_io import (GiB, MiB, HEX32, HEX64, Issue, canonical, digest, is_gzip, require,
                           safe_code, safe_name, unique_json, validate_materials)
@@ -317,9 +318,7 @@ def _seal(job, folder, state, check):
     manifest = dict(format="phytoflow.b4-result/1", version=__version__, task=task, job_key=record["key"],
                     importable=state["status"] == "complete", plan_sha256=record["plan_sha256"],
                     policy=wire.POLICY, inputs=job["inputs"], metadata=job["meta"],
-                    coordinates=("GFF3 and CDS parts: 1-based inclusive" if task == PAN else
-                        "syri.out and GFF3: 1-based inclusive. BED, blocks and event_map: 0-based half-open. "
-                        "INS: cut. VCF: 1-based anchor. TRA: two reference loci."),
+                    coordinates=PREPARATION_COORDINATES[task],
                     files=wire.entries(dest, files))
     save(dest/"manifest.json", manifest)
     pending = job["folder"]/"sealed.zip"
@@ -633,8 +632,8 @@ class Jobs:
         return self.jobs[key]["done"].wait(timeout)
 
     def status(self, task, key, wait_seconds=0):
-        job = self._job(task, key)
         need(type(wait_seconds) is int and 0 <= wait_seconds <= 120, "Invalid wait duration")
+        job = self._job(task, key)
         if wait_seconds:
             job["done"].wait(wait_seconds)
         with self.lock:

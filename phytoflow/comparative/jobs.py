@@ -88,6 +88,7 @@ class Jobs:
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pf-comparative")
         self.lock = threading.RLock()
         self.active = {}
+        self.finished = {}
 
     def path(self, key):
         need(KEY.fullmatch(key), "Invalid task ID")
@@ -116,6 +117,7 @@ class Jobs:
                 info["absence_backend"] = req.absence_backend
             save(folder / "state.json", info)
             self.active[key] = stop
+            self.finished[key] = threading.Event()
             self.pool.submit(self._run, folder, req, profile, info.copy(), stop)
         return info
 
@@ -162,9 +164,15 @@ class Jobs:
         finally:
             with self.lock:
                 self.active.pop(info["key"], None)
+                self.finished.pop(info["key"]).set()
 
-    def status(self, key, details=True):
+    def status(self, key, details=True, *, wait_seconds=0):
         folder = self.path(key)
+        if wait_seconds:
+            with self.lock:
+                event = self.finished.get(key)
+            if event is not None:
+                event.wait(wait_seconds)
         with self.lock:
             info = json.loads((folder / "state.json").read_bytes())
             if key not in self.active and info["status"] in ("queued", "running"):

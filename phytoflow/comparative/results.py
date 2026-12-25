@@ -83,6 +83,13 @@ def compare_features(root, stats):
     save(out / "summary.json", stats)
 
 
+PREPARATION_COORDINATES = {
+    "pan_prepare": "GFF3 and CDS parts: 1-based inclusive. CDS lengths exclude a verified terminal stop for ranking.",
+    "syri_pair": ("syri.out and GFF3: 1-based inclusive. BED, blocks and event_map: 0-based half-open. "
+                  "INS: cut. VCF: 1-based anchor. TRA: two reference loci."),
+}
+
+
 def seal(work, state, archive):
     save(work / "run.json", state)
     included = [p for p in sorted(work.rglob("*")) if p.is_file() and not p.is_symlink()

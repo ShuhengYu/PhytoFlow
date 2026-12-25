@@ -17,7 +17,7 @@ from phytoflow.core import remote_ssh
 from phytoflow.evolution import jobs, remote
 from phytoflow.research import compute_node
 from . import runtime
-from .tools import hash_file, need, save
+from .tools import hash_file, need, preparation_request, save
 
 # Both processes have a byte-clean stdin. A separate progress stream keeps stderr out of the result ZIP.
 # Only code packaged by PhytoFlow is placed in the import directory.
@@ -98,8 +98,9 @@ RESULT_ROOTS = {"run.json", "traceback.log", "preflight.json", "commands.json", 
 MAX_BYTES = 1024**3
 
 
-def workers(*, assembly=False):
+def workers(*, assembly=False, b4=False):
     here = Path(__file__).resolve().parent
+    need(not (assembly and b4), "Choose a single worker protocol")
     if assembly:
         pipeline = here.parent / "assembly_pipe"
         return {
@@ -115,19 +116,24 @@ def workers(*, assembly=False):
               "miniprot_search", "depth_extract", "admission")}
     files["evo_worker.py"] = jobs.worker_path()
     files["compute_node.py"] = Path(compute_node.__file__).with_suffix(".py")
+    if b4:
+        for name in ("b4_streams", "pan_prep", "pan_prep_io", "pan_prep_models", "syri_pair", "syri_pair_events"):
+            files[name + ".py"] = here / (name + ".py")
     return files
 
 
-def command_for(backend, profile=None, interpreter="python3"):
+def command_for(backend, profile=None, interpreter="python3", *, bootstrap=None):
+    program = BOOTSTRAP if bootstrap is None else bootstrap
     if backend == "wsl":
         need(sys.platform == "win32" and shutil.which("wsl.exe"),
              "WSL unavailable / 需要 Windows、WSL 与 Ubuntu-22.04。运行 wsl --list --verbose")
-        return ["wsl.exe", "-d", "Ubuntu-22.04", "--exec", "python3", "-I", "-B", "-c", BOOTSTRAP]
+        priority = [] if bootstrap is None else ["nice", "-n", "10"]
+        return ["wsl.exe", "-d", "Ubuntu-22.04", "--exec", *priority, "python3", "-I", "-B", "-c", program]
     need(backend == "ssh", "Unknown compute backend")
     remote.validate(profile, "")
     need(interpreter == "python3" or re.fullmatch(r"/[A-Za-z0-9_.+/-]+/python3(?:\.\d{1,2})?", interpreter)
          and ".." not in PurePosixPath(interpreter).parts, "Select a Python 3 interpreter on the compute node")
-    cmd = remote.command("", BOOTSTRAP, profile.remote_work_root, str(profile.max_threads),
+    cmd = remote.command("", program, profile.remote_work_root, str(profile.max_threads),
                          str(profile.load_guard_ratio)).replace("python3 -I -c", "nice -n 10 " + interpreter + " -I -B -c", 1)
     return remote_ssh._ssh_base_cmd(profile, connect_timeout=12) + [cmd]
 
@@ -177,6 +183,9 @@ def diagnostic(data, backend):
 
 
 def bridge(work, settings, profile, notify, stopped, interpreter="python3"):
+    if preparation_request(settings):
+        from .b4_streams import bridge_b4
+        return bridge_b4(work, settings, profile, notify, stopped, interpreter)
     backend = settings["backend"]
     if backend == "ssh":
         remote.validate(profile, "")
@@ -255,7 +264,10 @@ def bridge(work, settings, profile, notify, stopped, interpreter="python3"):
                     limit = 180 if settings["task"] == "preflight" else 24*3600
                     need(time.monotonic()-start < limit, "Compute transport timed out")
                     need(result.stat().st_size <= MAX_BYTES, "Worker response exceeds 1 GiB")
-                    time.sleep(.18)
+                    try:
+                        child.wait(timeout=.18)
+                    except subprocess.TimeoutExpired:
+                        continue
             finally:
                 if child.poll() is None:
                     child.kill()

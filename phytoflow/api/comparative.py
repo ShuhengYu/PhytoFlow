@@ -54,7 +54,11 @@ def export_loci(result):
 
 def install_comparative(app, data_dir):
     from .comparative_depth import install_depth
+    from .pan_prep import install_pan_prep
+    from .syri_pair import install_syri_pair
     install_depth(app, data_dir)
+    install_pan_prep(app, data_dir)
+    install_syri_pair(app, data_dir)
     router = APIRouter(prefix="/api/comparative", tags=["Comparative workflows"])
     jobs = Jobs(data_dir, app.state.profile_store)
     app.state.comparative = jobs
@@ -102,9 +106,9 @@ def install_comparative(app, data_dir):
             return jobs.history()
 
     @router.get("/jobs/{key}")
-    def status(key: str):
+    def status(key: str, wait_seconds: int = Query(default=0, ge=0, le=120)):
         with user_errors():
-            return jobs.status(key)
+            return jobs.status(key, wait_seconds=wait_seconds)
 
     @router.post("/jobs/{key}/cancel")
     def cancel(key: str):

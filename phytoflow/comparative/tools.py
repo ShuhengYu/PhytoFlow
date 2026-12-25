@@ -48,6 +48,8 @@ SPECS = {
     "mcmctree": (["mcmctree"], ["--version"], r"MCMCTREE in paml version\s+([\w.]+)", "paml"),
     "mcl": (["mcl"], ["--version"], r"mcl\s+([0-9.-]+)", "mcl"),
     "fastme": (["fastme"], ["-V"], r"FastME\s+v?([0-9.]+)", "fastme"),
+    "mmseqs2": (["mmseqs"], ["version"], r"(?m)^[ \t]*(\d+\.[a-z0-9]+)[ \t]*\r?$", "mmseqs2"),
+    "syri": (["syri"], ["--version"], r"(?m)^[ \t]*(?:syri[ \t]+)?v?(\d+\.\d+\.\d+[\w.-]*)[ \t]*\r?$", "syri"),
 }
 FAMILY_TOOLS = ("hmmsearch", "blastp", "mafft", "trimal", "FastTree", "iqtree", "pal2nal", "yn00")
 ORTHO_TOOLS = ("orthofinder", "diamond", "mcl", "fastme")
@@ -68,6 +70,8 @@ REQUIRES = {
     "family": FAMILY_TOOLS + ("diamond", "MCScanX"),
     "family_tree": FAMILY_TOOLS,
     "orthology": ORTHO_TOOLS,
+    "pan_mmseqs2": ("mmseqs2",),
+    "syri_pair": ("minimap2", "samtools", "syri"),
     "dating": TIME_TOOLS,
     "expansion": ("cafe5",),
     "species": ORTHO_TOOLS + TIME_TOOLS + ("cafe5",),
@@ -79,9 +83,28 @@ INSTALL = (
 )
 
 
+def preparation_request(settings):
+    """Never let a partial or unsupported preparation request reach legacy task dispatch."""
+    marked = any(k in settings for k in ("b4_version", "probe_task", "stream_protocol")) or \
+        settings.get("task") in ("pan_prepare", "syri_pair")
+    if marked:
+        need(type(settings.get("b4_version")) is int and settings["b4_version"] == 1,
+             "Missing or unsupported preparation protocol / 准备任务协议缺失或不受支持")
+    return marked
+
+
 def dependency_group(settings):
     """The caller chooses an analysis option, never a list of tools or commands."""
     task = settings["task"]
+    if task == "preflight" and "probe_task" in settings:
+        task = settings["probe_task"]
+        need(task in ("pan_prepare", "syri_pair"), "Unknown preparation task / 未知准备任务")
+    if task == "pan_prepare":
+        engine = settings.get("cluster_engine")
+        need(engine in ("orthofinder", "mmseqs2"), "Unknown clustering method / 未知聚类方法")
+        return "orthology" if engine == "orthofinder" else "pan_mmseqs2"
+    if task == "syri_pair":
+        return "syri_pair"
     if task == "absence":
         choice = settings.get("absence_backend", "tblastn")
         need(choice in ("tblastn", "miniprot", "both"), "Invalid locus search backend")
@@ -164,6 +187,8 @@ def detect(key, env, folder, backend):
     elif key in {"miniprot", "samtools", "bedtools", "mosdepth"}:
         item["repair"] = (f"Install in the selected environment / 请在目标环境安装并复检 · "
                           f"conda install -c conda-forge -c bioconda {key} · {key} --version")
+    elif key in {"mmseqs2", "syri"}:
+        item["repair"] = (f"Check the isolated environment / 请核对隔离环境及版本 · {aliases[0]} {flags[0]}")
     elif key in {"hifiasm", "minimap2", "quast", "busco", "liftoff"}:
         item["repair"] = (f"Install in the assembly environment / 请在组装环境安装并复检 · "
                           f"conda install -c conda-forge -c bioconda {package} · {aliases[0]} {flags[0]}")
