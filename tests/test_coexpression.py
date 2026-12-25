@@ -175,3 +175,26 @@ def test_evolution_copies_and_multiple_outgroups(tmp_path):
     res = client.post("/api/research/pan", json=data).json()
     assert res["metrics"]["ingroup"] == 2
     assert [r[1] for r in res["rows"]] == ["private","core","absent"]
+
+
+def test_wsl_fit_excludes_interpreter_from_portable_kit(tmp_path):
+    path = "/opt/my-r/bin/Rscript"
+    obj = wgcna.Fit(**tables(), engine="wsl", rscript_path=path)
+    meta = wgcna.prepare(obj, tmp_path)
+    assert "rscript_path" not in meta["settings"]
+    with zipfile.ZipFile(io.BytesIO(wgcna.package(tmp_path, False))) as z:
+        assert all(path.encode() not in z.read(k) for k in z.namelist())
+
+
+def test_wsl_start_checks_executable_before_worker(tmp_path, monkeypatch):
+    def missing(path):
+        raise ValueError("Rscript missing")
+    monkeypatch.setattr(wgcna, "check_wsl_rscript", missing)
+    with TestClient(create_app(data_dir=tmp_path, api_token="fit")) as c:
+        c.headers["X-PhytoFlow-Token"] = "fit"
+        for engine, path in [("native", "/opt/bin/Rscript"), ("wsl", "/opt/../Rscript"),
+                             ("wsl", "/opt/bin/Rscript")]:
+            r = c.post("/api/coexpression/start", json=dict(tables(), engine=engine, rscript_path=path))
+            assert r.status_code == 422
+        assert "Rscript missing" in r.text
+        assert not list(tmp_path.glob("fit-*"))

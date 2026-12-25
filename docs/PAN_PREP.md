@@ -1,5 +1,9 @@
 # B4.1　泛基因组矩阵准备 / Pan-genome preparation
 
+> **WSL · MMseqs2 工作目录**　中间文件需要符号链接，工作目录应位于 Linux 原生文件系统，避免使用 `/mnt/` 下的 Windows 挂载盘。若创建链接失败，请先调整工作目录并重新预检。
+>
+> **WSL · MMseqs2** requires a working directory on a native Linux filesystem that supports symbolic links. Avoid Windows volumes under `/mnt/`. Check the working directory and repeat preflight after a link error.
+
 本工具为同种材料选择可核验的核基因编码代表，生成计数表、独立的存在性表和成员审计。一个代表对应一个通过核验的注释基因。注释数不能推断染色体剂量。计数为 0 仅表示当前范围内未检出。
 
 ## 本地试用流程

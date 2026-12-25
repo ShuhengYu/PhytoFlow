@@ -2,6 +2,14 @@
 
 All notable changes to **PhytoFlow** are documented in this file.
 
+## [v1.0.0]
+
+- Apply a two-tier free-memory check to paired assemblies. The small-input tier covers up to 50 million combined bases. Larger inputs retain the previous budget. Insufficient or unknown capacity blocks execution.
+- Select a trusted Rscript executable in the default WSL distribution for batch-adjusted contrasts and WGCNA. Validate the path and permissions locally. Keep local paths out of exported settings.
+- Show the native Linux filesystem requirement for MMseqs2 scratch space. Keep WSL mount limitations visible before submission.
+- Accept pypdf 6.x for source installs. Preserve independent PDF image and text checks and record the renderer version with each composition.
+- Use consistent version metadata across the desktop, package and verification tools. Read the [offline guide](docs/OFFLINE_GUIDE.md) before using a stable workspace.
+
 ## [v0.9.5a1] · Internal preview
 
 - Prepare within-species count and presence matrices from assemblies and GFF3 with explicit representative and exclusion audits. Keep [OrthoFinder groups and MMseqs2 clusters](docs/PAN_PREP.md) distinct.

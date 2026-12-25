@@ -192,7 +192,7 @@ def result(root, meta, origin, verify=True):
 def inputs(archive, folder, hashes=None):
     """Validate plain input tables and rebuild ancillary files with this installation."""
     info = json_object(archive.read("manifest.json", node.MIB))
-    compatible = ("0.7.0a3", "0.7.0a4", "0.7.0a5", "0.8.0", "0.9.0a1", __version__)
+    compatible = ("0.7.0a3", "0.7.0a4", "0.7.0a5", "0.8.0", "0.9.0a1", "0.9.5a1", __version__)
     check(info.get("version") in compatible and isinstance(info.get("settings"), dict)
           and info.get("engine") in ("wsl", "native", "ssh") and type(info.get("synthetic")) is bool, BAD)
     checks = info.get("sha256")
@@ -204,7 +204,7 @@ def inputs(archive, folder, hashes=None):
         for name in wgcna.INPUTS:
             archive.read(name, 25 * node.MIB, hashes[name])
     cfg = info["settings"]
-    check(not {"expression", "traits", "engine", "synthetic"} & set(cfg), BAD)
+    check(not {"expression", "traits", "engine", "synthetic", "rscript_path"} & set(cfg), BAD)
     parsed = wgcna.Fit(expression=raw["expression.tsv"].decode("utf-8"), traits=raw["design.txt"].decode("utf-8"),
                        engine="wsl" if info["engine"] == "wsl" else "native", synthetic=info["synthetic"], **cfg)
     meta = wgcna.prepare(parsed, folder)

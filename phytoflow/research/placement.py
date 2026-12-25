@@ -92,10 +92,12 @@ def probe(plan, root, profile):
     elif plan.location == "wsl":
         binary = shutil.which("wsl.exe")
         check(sys.platform == "win32" and binary, "WSL 不可用 / WSL unavailable")
+        if plan.fit.rscript_path is not None:
+            wgcna.check_wsl_rscript(plan.fit.rscript_path)
         try:
             proc = subprocess.run(
                 [binary, "--cd", str(root.resolve()), "--exec", "/usr/bin/python3", "-I", "-",
-                 "probe", ".", "/usr/bin/Rscript"],
+                 "probe", ".", plan.fit.rscript_path or "/usr/bin/Rscript"],
                 input=node_source().encode(), capture_output=True, timeout=65, env=node.run_env(),
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except (OSError, subprocess.SubprocessError) as exc:

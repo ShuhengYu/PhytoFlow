@@ -1,4 +1,4 @@
-"""Local R WGCNA kit. The client can submit tables and parameters, never code or paths."""
+"""Local R WGCNA kit. Fixed scripts, with an optional local WSL interpreter."""
 from __future__ import annotations
 
 import csv
@@ -15,7 +15,7 @@ from collections import Counter
 from typing import Literal
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from phytoflow import __version__
 from phytoflow.config import get_bundle_root
@@ -23,11 +23,40 @@ from .tables import check, label, number, table
 from .compute_node import OPTIONAL, REQUIRED as OUTPUTS, run_env
 
 
+def validate_rscript(engine, path):
+    """Only an exact Linux Rscript pathname, never a shell fragment or an argument."""
+    if path is None:
+        return
+    check(engine == "wsl" and isinstance(path, str) and len(path) <= 700
+          and re.fullmatch(r"/(?:[A-Za-z0-9_.+@-]+/)*Rscript", path)
+          and ".." not in path and "." not in path.split("/"),
+          "Expected a WSL absolute path ending in /Rscript, without spaces or traversal "
+          "/ 仅 WSL 可填写以 /Rscript 结尾的绝对路径，不能含空格或相对路径")
+
+
+def check_wsl_rscript(path):
+    """Check in the default distribution. A directory may pass -x, so also require -f."""
+    validate_rscript("wsl", path)
+    binary = shutil.which("wsl.exe")
+    check(sys.platform == "win32" and binary, "WSL unavailable / WSL 不可用")
+    message = "WSL Rscript missing or not executable / WSL 中未找到可执行的 Rscript"
+    try:
+        for flag in ("-f", "-x"):
+            result = subprocess.run(
+                [binary, "--exec", "/usr/bin/test", flag, path], shell=False,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            check(result.returncode == 0, message)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError(message) from exc
+
+
 class Fit(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     expression: str
     traits: str
     engine: Literal["native", "wsl"] = "native"
+    rscript_path: str | None = Field(default=None, max_length=700, exclude=True, repr=False)
     scale: Literal["counts", "log"] = "counts"
     target: str = Field(default="", max_length=160)
     max_genes: int = Field(default=1500, ge=50, le=3500)
@@ -40,6 +69,11 @@ class Fit(BaseModel):
     edge_policy: Literal["coverage", "strongest"] = "coverage"
     edge_limit: int = Field(default=30000, ge=1, le=50000)
     synthetic: bool = False
+
+    @model_validator(mode="after")
+    def valid_interpreter(self):
+        validate_rscript(self.engine, self.rscript_path)
+        return self
 
 
 def engines():
@@ -159,28 +193,32 @@ def package(root, complete):
     return stream.getvalue()
 
 
-def local_r_command(engine, root, script):
+def local_r_command(engine, root, script, rscript_path=None):
+    validate_rscript(engine, rscript_path)
     check(engine in ("native", "wsl"), "Unsupported local engine")
     check(script in ("fit.R", "design.R"), "Unsupported R task")
     binary = shutil.which("Rscript" if engine == "native" else "wsl.exe")
     check(binary and (engine == "native" or sys.platform == "win32"),
           "Rscript unavailable / 未找到可用 R 环境，请检查所选计算位置和 Rscript")
-    prefix = [binary] if engine == "native" else [binary, "--cd", str(root.resolve()), "--exec", "/usr/bin/Rscript"]
+    prefix = [binary]
     if engine == "wsl":
-        prefix[-1:] = ["/usr/bin/env", "OMP_NUM_THREADS=1", "OPENBLAS_NUM_THREADS=1", "MKL_NUM_THREADS=1", "/usr/bin/Rscript"]
+        if rscript_path is not None:
+            check_wsl_rscript(rscript_path)
+        prefix.extend(["--cd", str(root.resolve()), "--exec", "/usr/bin/env", "OMP_NUM_THREADS=1",
+                       "OPENBLAS_NUM_THREADS=1", "MKL_NUM_THREADS=1", rscript_path or "/usr/bin/Rscript"])
     return [*prefix, "--vanilla", script]
 
 
-def command(engine, root):
-    return local_r_command(engine, root, "fit.R")
+def command(engine, root, rscript_path=None):
+    return local_r_command(engine, root, "fit.R", rscript_path)
 
 
-def invoke(engine, root, poll):
+def invoke(engine, root, poll, rscript_path=None):
     env = run_env()
     path = root / "progress.txt"
     start = time.monotonic()
     with (root / "engine.log").open("wb") as log:
-        proc = subprocess.Popen(command(engine, root), cwd=root, stdin=subprocess.DEVNULL,
+        proc = subprocess.Popen(command(engine, root, rscript_path), cwd=root, stdin=subprocess.DEVNULL,
                                 stdout=log, stderr=subprocess.STDOUT, env=env,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         with proc:

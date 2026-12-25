@@ -282,3 +282,14 @@ def test_project_builder_preview_is_separate_from_filter_review(tmp_path):
     result=preview(tmp_path,dict(task="sv",**opts),archive.read_bytes())
     assert result["ready"] and result["sha256"]==audit["zip_sha256"]
     assert result["counts"]["variants"]==2 and not review["eligible"]
+
+
+def test_memory_uses_combined_assembly_bases(tmp_path):
+    from phytoflow.comparative import b4_streams
+
+    files = paths(tmp_path)
+    counts, _ = pair.inspect(files, tmp_path)
+    counts["S"] = sum(p.stat().st_size for p in files.values())
+    plan = b4_streams.resource_plan(b4_streams.SYRI, counts, 2)
+    assert counts["G"] == 5 + 4
+    assert plan["required_ram_bytes"] == 2 * io.GiB + 12 * (5 + 4)

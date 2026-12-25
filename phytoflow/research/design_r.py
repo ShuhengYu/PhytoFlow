@@ -38,8 +38,8 @@ def _number(text):
     return float(text)
 
 
-def _invoke(root, method, engine):
-    binary = local_r_command(engine, root, "design.R")
+def _invoke(root, method, engine, rscript_path=None):
+    binary = local_r_command(engine, root, "design.R", rscript_path)
     env = run_env()
     env.update(TMPDIR=str(root), TEMP=str(root), TMP=str(root), R_DEFAULT_INTERNET_TIMEOUT="10")
     required = ", ".join(PACKAGES[method])
@@ -142,8 +142,13 @@ def fit(inp, counts, status, design, samples, report):
         # No user-provided text, identifiers, formulas or paths reach the R interpreter.
         for name, matrix in (("counts.tsv", counts), ("design.tsv", design), ("retained.txt", keep+1)):
             np.savetxt(root/name, matrix, fmt="%d", delimiter="\t")
-        _invoke(root, method, inp.engine)
+        if inp.rscript_path is None:
+            _invoke(root, method, inp.engine)
+        else:
+            _invoke(root, method, inp.engine, inp.rscript_path)
         meta = _metadata(root, method, inp.engine, script, samples, report)
+        if inp.rscript_path is not None:
+            meta["custom_wsl_rscript"] = True
         if meta["warnings"]:
             # R diagnostics can contain local paths. Export only fixed categories.
             detail = _read(root, "warnings.txt").lower()

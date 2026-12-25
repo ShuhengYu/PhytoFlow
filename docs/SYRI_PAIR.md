@@ -36,7 +36,7 @@ syri -c align.bam -r ref.fa -q qry.fa -F B --nc 1
 
 程序将比对标准输出写入私有 `align.sam`。SAM、BAM、索引、规范 FASTA 和临时工作区不会随结果 ZIP 交付。记录命令、版本、退出码及中间文件摘要。原始流只传参考 FASTA、查询 FASTA 和未压缩的配对表。两侧注释及目标基因表留在本机。
 
-两条 B4 工作流共用会话额度。每件和每次传输最多 16 GiB，会话最多 256 件、合计 24 GiB。工作端和桌面两层结果 ZIP 各自压缩前后均不超过 1 GiB。两侧总 bp 为 `G` 时，计算内存下界为 `4 GiB + 12G 字节 + T × 512 MiB`。本地一分钟负载须低于系统 CPU 数，同时检查可见核、内存与工作卷空间。预检只给出预算下界，不能保证高重复或大规模数据的实际峰值。超过预算、存在复杂多倍体或多对多配对时，请转独立离线评估。
+两条 B4 工作流共用会话额度。每件和每次传输最多 16 GiB，会话最多 256 件、合计 24 GiB。工作端和桌面两层结果 ZIP 各自压缩前后均不超过 1 GiB。两套组装的总碱基数记为 G，线程数 T 取 2–8。G ≤ 50,000,000 时，最低可用内存为 `1.5 GiB + 12G 字节 + T × 256 MiB`。超过这一分界点沿用 `4 GiB + 12G 字节 + T × 512 MiB`。例如合计 280 kb、双线程约需 2.003 GiB。内存未知或不足均停止。本地一分钟负载须低于系统 CPU 数，同时检查可见核、内存与工作卷空间。预检只给出预算下界，不能保证高重复或大规模数据的实际峰值。超过预算、存在复杂多倍体或多对多配对时，请转独立离线评估。
 
 ## 结果解释
 
@@ -62,6 +62,8 @@ syri -c align.bam -r ref.fa -q qry.fa -F B --nc 1
 4. 结构通过且实际可纳入事件大于 0 时，点击确认，以同一 ZIP 提交本机 T2.4。对照 `sv_variants.tsv`、`sv_excluded.tsv`、`sv_hits.tsv`。插入切点恰触边界时只记边界，不作为区域内命中。若筛选后没有事件，请保留审计，不能据此报告没有差异。
 
 ## English quick guide
+
+Add both assembly lengths to get G in bases. With T threads (2–8), the free RAM floor is 1.5 GiB + 12G bytes + 256 MiB per thread up to and including 50 million bases. Larger pairs retain 4 GiB + 12G bytes + 512 MiB per thread. Missing or insufficient free memory blocks submission. These floors do not predict peak usage.
 
 Compare a query assembly against a reference using a complete, one-to-one table of homologs. Do not infer links from sequence size, names or chromosome order. Review all missing, extra, repeated and length-mismatched sequences. An explicitly reversed query is restored to its original coordinates for reporting.
 

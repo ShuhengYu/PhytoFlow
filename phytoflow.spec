@@ -10,7 +10,7 @@ sys.path.insert(0, SPECPATH)
 from phytoflow.charts.replay_files import SOURCES
 from phytoflow.evolution.runtime import RUNTIME
 from scripts import desktop_notices
-from phytoflow import plant_studies
+from phytoflow import __version__, plant_studies
 from phytoflow.comparative import pack as comparative_pack
 
 # Package only the fixed, validated public files. Never glob research workspaces.
@@ -124,6 +124,21 @@ a.datas = [item for item in a.datas if desktop_notices.allowed(item[0])]
 a.datas += desktop_notices.build(a, Path(workpath) / "legal")
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
+# Use the package version for the native file properties as well as the app title.
+version_options = {}
+if sys.platform == "win32":
+    from PyInstaller.utils.win32 import versioninfo as vi
+
+    numeric = tuple(int(n) for n in __version__.split(".")) + (0,)
+    fields = {"FileDescription": "PhytoFlow", "ProductName": "PhytoFlow",
+              "OriginalFilename": "PhytoFlow.exe", "FileVersion": __version__,
+              "ProductVersion": __version__}
+    version_options["version"] = vi.VSVersionInfo(
+        ffi=vi.FixedFileInfo(filevers=numeric, prodvers=numeric, fileType=1),
+        kids=[vi.StringFileInfo([vi.StringTable("040904B0", [
+            vi.StringStruct(k, v) for k, v in fields.items()])]),
+              vi.VarFileInfo([vi.VarStruct("Translation", [1033, 1200])])])
+
 exe = EXE(
     pyz,
     a.scripts,
@@ -135,6 +150,7 @@ exe = EXE(
     strip=False,
     upx=True,
     console=False,
+    **version_options,
 )
 
 coll = COLLECT(
@@ -150,7 +166,6 @@ coll = COLLECT(
 
 # macOS .app bundle target (Darwin only)
 if sys.platform == "darwin":
-    from phytoflow import __version__
     import re
 
     marketing_version = re.match(r"\d+\.\d+\.\d+", __version__).group()

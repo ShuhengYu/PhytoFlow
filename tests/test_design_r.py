@@ -137,3 +137,86 @@ def test_missing_r_or_packages_never_runs_python_fallback(client,monkeypatch,met
     res = client.post(URL+"?export=true",json=dict(INPUT,method=method))
     assert res.status_code==422 and design_r.PACKAGES[method][0] in res.text
     assert client.post(URL,json=INPUT).status_code==200
+
+
+CUSTOM = "/opt/envs/plant-r_4.4/bin/Rscript"
+
+
+@pytest.mark.parametrize("path", [
+    "Rscript", "", "bin/Rscript", "/tmp/../Rscript", "/a/./Rscript", "//bin/Rscript",
+    "/a//Rscript", "/a b/Rscript", "/env/Rscript.exe", "/env/rscript", "/tmp/Rscript ",
+    "/tmp/Rscript\n", "/a\nb/Rscript", "/a;true/Rscript", "/$(pwd)/Rscript", "/a|b/Rscript",
+    "/env/Rscript --help", "/a*/Rscript", "/tmp\\Rscript", "/tmp/\0/Rscript", "/~x/Rscript",
+    "/" + "x"*700 + "/Rscript", 123, True,
+])
+def test_custom_interpreter_invalid_before_launch(client, monkeypatch, path):
+    monkeypatch.setattr(design_r, "_invoke", lambda *a: pytest.fail("invalid path reached R"))
+    response = client.post(URL, json=dict(INPUT, method="deseq2", engine="wsl", rscript_path=path))
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("method,engine", [("ols", "native"), ("ols", "wsl"), ("deseq2", "native")])
+def test_custom_interpreter_wsl_r_only(client, method, engine):
+    assert client.post(URL, json=dict(INPUT, method=method, engine=engine, rscript_path=CUSTOM)).status_code == 422
+
+
+def windows_stub(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(wgcna, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(wgcna.shutil, "which", lambda name: name)
+
+
+@pytest.mark.parametrize("script", ["design.R", "fit.R"])
+def test_default_and_custom_r_argv(monkeypatch, tmp_path, script):
+    windows_stub(monkeypatch)
+    calls = []
+
+    def test(argv, **kw):
+        assert kw["shell"] is False and 0 < kw["timeout"] <= 15
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(wgcna.subprocess, "run", test)
+    assert wgcna.local_r_command("native", tmp_path, script) == ["Rscript", "--vanilla", script]
+    default = wgcna.local_r_command("wsl", tmp_path, script)
+    assert default[-3:] == ["/usr/bin/Rscript", "--vanilla", script] and not calls
+    argv = wgcna.local_r_command("wsl", tmp_path, script, CUSTOM)
+    assert argv == ["wsl.exe", "--cd", str(tmp_path.resolve()), "--exec", "/usr/bin/env",
+                    "OMP_NUM_THREADS=1", "OPENBLAS_NUM_THREADS=1", "MKL_NUM_THREADS=1",
+                    CUSTOM, "--vanilla", script]
+    assert calls == [["wsl.exe", "--exec", "/usr/bin/test", flag, CUSTOM] for flag in ("-f", "-x")]
+
+
+@pytest.mark.parametrize("failure", ["-f", "-x", "timeout", "unavailable", "package"])
+def test_custom_execution_failure_keeps_model(client, monkeypatch, failure):
+    windows_stub(monkeypatch)
+
+    def run(argv, **kw):
+        if "/usr/bin/test" in argv:
+            if failure == "timeout":
+                raise subprocess.TimeoutExpired(argv, 15)
+            if failure == "unavailable":
+                raise OSError("no WSL")
+            return subprocess.CompletedProcess(argv, int(failure in argv))
+        assert failure == "package" and argv[-3:] == [CUSTOM, "--vanilla", "design.R"]
+        (kw["cwd"] / "missing.txt").write_text("DESeq2\n")
+        return subprocess.CompletedProcess(argv, 3)
+
+    monkeypatch.setattr(wgcna.subprocess, "run", run)
+    res = client.post(URL, json=dict(INPUT, method="deseq2", engine="wsl", rscript_path=CUSTOM))
+    assert res.status_code == 422 and CUSTOM not in res.text
+    assert ("DESeq2" if failure == "package" else "Rscript") in res.text
+
+
+def test_custom_r_export_excludes_local_path(client, monkeypatch):
+    def fake(root, method, engine, path):
+        assert path == CUSTOM
+        fixture(root, method, engine)
+
+    monkeypatch.setattr(design_r, "_invoke", fake)
+    params = dict(INPUT, method="limma_voom", engine="wsl", rscript_path=CUSTOM)
+    result = client.post(URL, json=params)
+    assert result.json()["r_backend"]["custom_wsl_rscript"] is True
+    assert CUSTOM not in result.text
+    with zipfile.ZipFile(io.BytesIO(client.post(URL+"?export=true", json=params).content)) as z:
+        assert all(CUSTOM.encode() not in z.read(k) for k in z.namelist())

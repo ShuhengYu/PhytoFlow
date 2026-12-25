@@ -88,3 +88,16 @@ def test_notice_body_integrity(tmp_path):
     path.write_bytes(header + body.replace(b"Example", b"Damaged") + b"\n")
     with pytest.raises(ValueError, match="Incorrect runtime notice body"):
         verify_notices(tmp_path)
+
+
+def test_desktop_release_metadata_and_pdf_dependency():
+    from pathlib import Path
+    from phytoflow import __version__
+
+    root = Path(__file__).resolve().parents[1]
+    read = lambda name: (root / name).read_text(encoding="utf8")
+    assert f'version = "{__version__}"' in read("pyproject.toml")
+    assert f'v{__version__}' in read("frontend/index.html")
+    assert f'default="{__version__}"' in read("scripts/verify_package.py")
+    for name in ("pyproject.toml", "requirements.txt"):
+        assert "pypdf>=6.0,<7" in read(name)

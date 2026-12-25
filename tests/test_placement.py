@@ -347,3 +347,31 @@ def test_remote_status_read_race_and_stale_state(tmp_path,monkeypatch):
     assert read()=="unknown"
     q.write_text(json.dumps({"state":"completed"}))
     assert read()=="completed" and not (tmp_path/"STOP").exists()
+
+
+def test_restore_previous_wgcna_version(api, tmp_path, monkeypatch):
+    with monkeypatch.context() as ctx:
+        ctx.setattr(wgcna, "__version__", "0.9.5a1")
+        example_output(tmp_path)
+        raw = wgcna.package(tmp_path, True)
+    restored = api.post(PATH + "restore", content=raw)
+    assert restored.status_code == 200, restored.text[:130]
+    assert restored.json()["result"]["origin"] == "imported"
+
+
+def test_wsl_probe_receives_only_checked_executable(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    path = "/opt/micromamba/envs/r/bin/Rscript"
+    monkeypatch.setattr(placement, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(placement.shutil, "which", lambda name: name)
+    seen = []
+    monkeypatch.setattr(wgcna, "check_wsl_rscript", lambda value: seen.append(value))
+
+    def probe(argv, **kwargs):
+        assert seen == [path] and argv[-3:] == ["probe", ".", path]
+        return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(host()).encode())
+
+    monkeypatch.setattr(placement.subprocess, "run", probe)
+    fit = wgcna.Fit(**matrix(), engine="wsl", rscript_path=path)
+    result = placement.probe(SimpleNamespace(location="wsl", fit=fit), tmp_path, None)
+    assert result["packages"] == host()["packages"]

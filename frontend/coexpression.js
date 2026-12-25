@@ -5,10 +5,19 @@ window.Coexpression=(()=>{
   const base="/api/coexpression/";
   const steps=["prepare","loading","read","power","tom","modules","traits","edges","complete"];
   const stage=s=>L(["校验输入","加载 R","表达过滤与样本质控","软阈值","拓扑重叠","切树与合并","性状与成员关系","提取边","完成"][steps.indexOf(s)]||s,s);
-  const initial=()=>({expression:"",traits:"",scale:"counts",engine:"native",target:"",max_genes:1500,min_size:30,
+  const initial=()=>({expression:"",traits:"",scale:"counts",engine:"native",rscript_path:"",target:"",max_genes:1500,min_size:30,
     merge:.25,power:0,fit_cut:.8,weight:.1,hub:.8,edge_policy:"coverage",edge_limit:30000,synthetic:false});
   let readOnly=false;
-  const parameters=()=>({...form,engine:form.engine==="ssh"?"native":form.engine});
+  const parameters=()=>{
+    const data={...form,engine:form.engine==="ssh"?"native":form.engine};
+    if(data.engine!=="wsl"||!data.rscript_path)delete data.rscript_path;
+    return data;
+  };
+  function interpreter(){
+    const input=$("wc-rscript");
+    input.disabled=$("wc-wsl").hidden=form.engine!=="wsl";
+    if(input.disabled)form.rscript_path=input.value="";
+  }
   let kitBusy=false,form=initial(),open=false,job="",result=null,busy=false,progress="",error="",engineInfo,transfer,saveBlob,requestStop=false,loading=false;
   const btn=(id,label,primary=false)=>`<button type="button" class="btn ${primary?"primary":"secondary"} small" id="wc-${id}">${label}</button>`;
   const area=(id,title,hint)=>`<div class="rs-area"><div><label for="wc-${id}">${title}</label>
@@ -42,6 +51,9 @@ window.Coexpression=(()=>{
       <label class="rs-field"><span>${L("计算位置","Engine")}</span><select data-w="engine">
         <option value="native">${L("本机 Rscript","Local Rscript")}</option><option value="wsl">Windows · WSL</option><option value="ssh">${L("服务器 · SSH","Server · SSH")}</option>
       </select></label></div>
+      <div id="wc-wsl" hidden><label class="rs-field"><span>${L("WSL Rscript 路径（可选）","WSL Rscript path (optional)")}</span>
+        <input type="text" data-w="rscript_path" id="wc-rscript" maxlength="700" placeholder="/usr/bin/Rscript" autocomplete="off" spellcheck="false"></label>
+        <small>${L("留空使用 /usr/bin/Rscript，或填写可信环境中无空格的 Linux 绝对路径。","Leave blank for /usr/bin/Rscript or use an absolute Linux path without spaces from a trusted environment.")}</small></div>
       <details class="wc-advanced"><summary>${L("模块、筛选和导出参数","Modules, filters and export limits")}</summary>
       <div class="wc-options">
         ${num("min_size",L("最小模块","Min. module"),5,200)}
@@ -75,7 +87,7 @@ window.Coexpression=(()=>{
     for(const el of $("wc").querySelectorAll("[data-w]")){
       const k=el.dataset.w;
       const value=form[k],large=typeof value==="string"&&value.length>200000;
-      el.value=large?value.split("\n",5).join("\n"):value;
+      el.value=large?value.split("\n",5).join("\n"):(value??"");
       if(large){
         el.readOnly=true;
         el.title=L("大表只读预览前 5 行，计算使用全表。重新导入可替换。","Read-only first 5 lines. Analysis uses all rows. Import to replace.");
@@ -84,7 +96,7 @@ window.Coexpression=(()=>{
       el.oninput=()=>{
         form[k]=el.type==="number"?el.valueAsNumber:el.value;
         window.FitLocation.invalidate();
-        if(k==="engine"){window.FitLocation.draw();engines();}
+        if(k==="engine"){interpreter();window.FitLocation.draw();engines();}
         if(result){result=null;job="";render();}
         error=progress="";track();
       };
@@ -103,7 +115,7 @@ window.Coexpression=(()=>{
       finally{loading=false;if($("wc"))mount(transfer,saveBlob);}
     };
     window.FitLocation.mount({form:()=>form,parameters,withLock,replace:()=>!result||confirm(L("替换当前查看的拟合结果？原输入草稿会保留。","Replace the selected fit? The original input draft will remain.")),restored});
-    engines();render();track();
+    interpreter();engines();render();track();
   }
   async function example(){
     if(busy||loading)throw Error(L("请等待当前任务完成。","Please wait for the active request."));

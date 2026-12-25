@@ -1,6 +1,10 @@
 # PhytoFlow · Plant genomics workbench
 
-## 0.9.5a1 试用入口 · Preview workflows
+## PhytoFlow v1.0.0 · 开始使用 / Workflows
+
+**本地桌面版**　完整解压 Windows x64 或 Linux x64 压缩包，先核对随包 SHA-256。Windows 需要 WebView2，Linux 原生窗口需要 GTK 3 和 WebKitGTK。单独设置 `PHYTOFLOW_DATA_DIR` 可隔离项目。首次使用请阅读[离线指南](docs/OFFLINE_GUIDE.md)。
+
+**Desktop**  Verify the checksums and unpack the complete application folder. See the [offline guide](docs/OFFLINE_GUIDE.md) for data isolation and external tools. A local build does not establish availability on the public release page.
 
 | 从这里开始 · Start here | 能做什么 · Scope |
 |---|---|
@@ -27,19 +31,19 @@ Open Pan-families for anchored alleles and promoters, or Pan-genomes for existin
 
 Use advanced pan-genome analyses for accumulation, distances, ordination, trees, intersections and comparisons across strata. Compare accessions within a species, review missing loci with BLAST+ or examine local gene order. Inspect subgenome expression and independently measured dosage in the locus workbench.
 
-**0.9.5a1 开发预览**　首页按基因组与比较进化、基因家族与泛基因家族、转录组组织工具。首次打开「比较进化」可离线操作[八物种真实示例](docs/EVOLUTION_ATLAS.md)。点树枝核对推断的家族增减，点颜色条查看标记，再切换到点图。带问号的视图可查看所缺输入。标记序位只反映样本内的相对顺序，不能代替物理坐标。
+**PhytoFlow v1.0.0**　首页按基因组与比较进化、基因家族与泛基因家族、转录组组织工具。首次打开「比较进化」可离线操作[八物种真实示例](docs/EVOLUTION_ATLAS.md)。点树枝核对推断的家族增减，点颜色条查看标记，再切换到点图。带问号的视图可查看所缺输入。标记序位只反映样本内的相对顺序，不能代替物理坐标。
 
 [多物种与位点工作台](docs/COMPARATIVE.md) · [组装与注释评估](docs/GENOME_ASSESSMENT_zh.md) · [数据来源与限制](docs/PLANT_STUDIES.md) · [绘图工坊的 60 种图型与 270 个植物模板](docs/BIOCHART_PLANT_CASES_zh.md) · [WGCNA 统计说明](docs/RESEARCH_v0.7.0a3_zh.md)
 
 通过「运行工具」选择任务和执行环境，核对外部软件后再提交。泛基因组可读取进化项目的全量拷贝表与外类群。反向传表时，需确认各列分别代表不同物种，目标行没有缺测且记录的是拷贝数。家族成员联查使用所选物种的精确基因 ID。请先核对注释版本。绘图工坊默认打开图型和用途，模拟模板需手动选择。
 
-**Development preview 0.9.5a1** opens an editable [Brassicaceae worked project](docs/EVOLUTION_ATLAS.md) offline. Select a branch to inspect family changes, then compare gene counts and ordered markers. The three workbenches share the plot studio, reports and execution settings. Use the [comparative guide](docs/COMPARATIVE.md) for external tools and input formats.
+**PhytoFlow v1.0.0** opens an editable [Brassicaceae worked project](docs/EVOLUTION_ATLAS.md) offline. Select a branch to inspect family changes, then compare gene counts and ordered markers. The three workbenches share the plot studio, reports and execution settings. Use the [comparative guide](docs/COMPARATIVE.md) for external tools and input formats.
 
-Keep the Windows preview in its complete folder. Without an explicit PHYTOFLOW_DATA_DIR it uses PhytoFlow-preview-0.9.5a1, separate from stable projects. The small, credited drawing inputs are included. The larger study packs are optional and have separate terms. No example files are fetched at startup. This preview has no public download.
+The v1.0.0 application uses the stable data directory by default. For testing, set `PHYTOFLOW_DATA_DIR` to a new writable folder. Keep the application folder intact. Small credited drawing inputs ship with the desktop build. Larger study packs have separate terms. No example files are fetched at startup.
 
-## v0.8.0 正式版下载与首次启动
+## 历史版本 v0.8.0 · Archived release
 
-[下载正式版](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.8.0) · [四端校验值](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.8.0/SHA256SUMS.txt) · [更新日志](CHANGELOG.md)
+[下载历史版 v0.8.0](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.8.0) · [四端校验值](https://github.com/ShuhengYu/PhytoFlow/releases/download/v0.8.0/SHA256SUMS.txt) · [更新日志](CHANGELOG.md)
 
 从 [Releases](https://github.com/ShuhengYu/PhytoFlow/releases/tag/v0.8.0) 选择 **Windows x64、Linux x64、Apple 芯片 Mac arm64 或 Intel Mac x86_64**。核对同页 SHA256SUMS.txt 后完整解压。Windows 需 WebView2，Linux 以 Ubuntu 24.04、GTK 3 及 WebKitGTK 4.1 为验证基线。原生窗口不可用时可用 `--web`。真实分析需要各自的外部工具。
 

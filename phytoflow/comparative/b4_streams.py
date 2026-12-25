@@ -78,7 +78,11 @@ def resource_plan(task, budget, threads):
     else:
         need(0 < g <= 1000000000 and not (f or p or n), "Check genome budget")
         disk = s + 2*u + 24*g + 3*GiB
-        ram = 4*GiB + 12*g + threads*512*MiB
+        # G counts both assemblies. Preserve the large-job floor above 50 Mb.
+        if g <= 50_000_000:
+            ram = 1536*MiB + 12*g + threads*256*MiB
+        else:
+            ram = 4*GiB + 12*g + threads*512*MiB
     return dict(required_free_bytes=max(2*s+64*MiB, disk), required_ram_bytes=ram,
                 policy_version=POLICY, components=budget)
 

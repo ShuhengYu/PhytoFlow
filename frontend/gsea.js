@@ -23,7 +23,7 @@ window.RnaAnalysis=(()=>{
   });
   const defaults={
     gsea:{ranks:"",sets:"",weight:"abs",min_size:"10",max_size:"500",permutations:"1000",seed:"731"},
-    design:{counts:"",design:"",control:"",contrast:"",method:"ols",engine:"native"},
+    design:{counts:"",design:"",control:"",contrast:"",method:"ols",engine:"native",rscript_path:""},
     trends:{counts:"",design:"",clusters:"4",seed:"731"}
   };
   const fresh=key=>({key,data:{...defaults[key]},files:{},busy:false,error:"",result:null,selected:0});
@@ -94,7 +94,13 @@ window.RnaAnalysis=(()=>{
         </select></label>
       <div id="ra-location"><label class="rs-field"><span>${L("本地 R 环境","Local R environment")}</span>
         <select data-ra-key="engine" id="ra-engine"><option value="native">${L("本机 Rscript","Native Rscript")}</option>
-          <option value="wsl">WSL · /usr/bin/Rscript</option></select></label>
+          <option value="wsl">Windows · WSL</option></select></label>
+        <div id="ra-wsl-path"><label class="rs-field"><span>${L("WSL Rscript 路径（可选）","WSL Rscript path (optional)")}</span>
+          <input id="ra-rscript" data-ra-key="rscript_path" type="text" maxlength="700" autocomplete="off" spellcheck="false"
+            placeholder="/usr/bin/Rscript" value="${esc(d.data.rscript_path)}" aria-describedby="ra-path-note"></label>
+          <small id="ra-path-note">${L("留空使用 /usr/bin/Rscript。仅填写可信环境中无空格的 Linux 绝对路径，如 /opt/envs/r/bin/Rscript。",
+            "Leave blank for /usr/bin/Rscript. Use an absolute Linux path without spaces from a trusted environment, e.g. /opt/envs/r/bin/Rscript.")}</small>
+        </div>
         <small>${L("需 DESeq2 或 limma 与 edgeR。依赖不可用时会停止。导出会重新拟合并附复算脚本。","Requires DESeq2 or limma with edgeR. Missing dependencies stop the fit. Export refits the model and includes the R script.")}</small></div>
       <small>${L("处理减对照","Treatment minus control")} · <code>~ batch + condition</code></small>`;
     return `<div class="rs-split">${field("clusters",L("簇数 k","Clusters k"),2,12)}${seed()}</div>`;
@@ -110,6 +116,17 @@ window.RnaAnalysis=(()=>{
         <button type="button" data-ra-edit="${key}">${L("编辑全文","Edit full text")}</button></div>
         <span class="ra-micro">${L("仅预览开头，计算使用全文。","Preview only. The complete file will be used.")}</span>`:""}
       <code class="ra-micro">${header.replaceAll("\t"," · ")}</code></div>`;
+  }
+  function syncInterpreter(d){
+    const useWsl=d.data.method!=="ols" && d.data.engine==="wsl";
+    $("ra-location").hidden=d.data.method==="ols";
+    $("ra-wsl-path").hidden=!useWsl;
+    const field=$("ra-rscript");
+    field.disabled=!useWsl;
+    if(!useWsl)d.data.rscript_path=field.value="";
+    const path=field.value;
+    const valid=!path||(/^\/(?:[A-Za-z0-9_.+@-]+\/)*Rscript$/.test(path)&&!path.includes("..")&&!path.includes("/./"));
+    field.setCustomValidity(valid?"":L("请填写以 /Rscript 结尾的 Linux 绝对路径，不含空格或相对路径。","Use an absolute Linux path ending in /Rscript without spaces or traversal."));
   }
   function show(host,source){
     root=host;earlier=source||"";root.dataset.currentTool="rna_analysis:"+state.lang;
@@ -148,7 +165,7 @@ window.RnaAnalysis=(()=>{
     if(d.key==="design"){
       $("ra-method").value=d.data.method;
       $("ra-engine").value=d.data.engine;
-      $("ra-location").hidden=d.data.method==="ols";
+      syncInterpreter(d);
     }
     bind(d);
     paint(d);
@@ -199,9 +216,9 @@ window.RnaAnalysis=(()=>{
         if(control.readOnly||d.busy)return;
         d.data[key]=control.value;
         if(key==="method"){
-          $("ra-location").hidden=control.value==="ols";
           if(control.value==="ols")d.data.engine=$("ra-engine").value="native";
         }
+        if(["method","engine","rscript_path"].includes(key))syncInterpreter(d);
         if(key==="counts")d.raw=$("ra-raw").checked=false;
         if(key==="design"&&d.key==="design"){$("ra-labels").textContent="";$("ra-conditions").replaceChildren();}
         changed(d);
@@ -240,6 +257,7 @@ window.RnaAnalysis=(()=>{
       inputs.unit="counts";
     }
     if(d.key==="design"){
+      if(inputs.engine!=="wsl"||!inputs.rscript_path)delete inputs.rscript_path;
       inputs.formula="~ batch + condition";
       inputs.control=inputs.control.trim();inputs.contrast=inputs.contrast.trim();
     }

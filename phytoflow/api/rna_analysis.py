@@ -1,4 +1,4 @@
-"""Bounded local RNA calculations. No server profile, command text or application paths in requests."""
+"""Bounded local RNA calculations. Fixed scripts only. Optional local WSL Rscript paths stay out of exports."""
 from __future__ import annotations
 
 import csv

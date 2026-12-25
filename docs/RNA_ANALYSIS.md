@@ -51,14 +51,14 @@ The fixed categorical model `~ batch + condition` estimates treatment minus cont
 
 #### 本地 R 选项 · Local R options
 
-方法与执行位置分别选择。可用本机 PATH 中的 `Rscript`，或从 Windows 选择默认 WSL 发行版中的 `/usr/bin/Rscript`。在选定位置安装匹配的 R 和 Bioconductor 包。应用仅传递数字矩阵给固定脚本。缺 R、依赖不可用、过滤后少于两个基因或拟合失败时停止。请根据研究设计选择方法，避免按命中数量选模型。这里仍假定独立样本和跨批次共同效应，无交互和配对。
+方法与执行位置分别选择。可用本机 PATH 中的 `Rscript`，或从 Windows 选择默认 WSL 发行版中的 `/usr/bin/Rscript`。留空使用该默认路径。也可在多因素比较和 WGCNA 中填写可信 Conda 或 Micromamba 环境的 Linux 绝对路径，如 `/opt/envs/r/bin/Rscript`。路径仅限英文字母、数字、下划线、点、加号、@、短横线和斜线，不得有空白、相对路径或连续两点。运行前检查文件及执行权限。切到本机或 OLS 会清空路径，导出包不写入此路径。请自行保留环境位置和包版本。在选定位置安装匹配的 R 和 Bioconductor 包。应用仅传递数字矩阵给固定脚本。缺 R、依赖不可用、过滤后少于两个基因或拟合失败时停止。请根据研究设计选择方法，避免按命中数量选模型。这里仍假定独立样本和跨批次共同效应，无交互和配对。
 
 | 方法 · Method | 拟合与推断 · Fit and inference |
 |---|---|
 | [DESeq2](https://bioconductor.org/packages/release/bioc/vignettes/DESeq2/inst/doc/DESeq2.html) | 保留基因估计中位数比值大小因子，负二项模型，未收缩 log₂ 倍数变化、Wald 统计量与正态近似区间。保留 Cook 距离过滤，关闭自动替换与独立过滤。Median-ratio normalization on retained genes, negative-binomial GLM, unshrunken log₂ fold change, Wald statistic and normal interval. Cook's filtering stays active. Count replacement and independent filtering are disabled. |
 | [limma-voom](https://bioconductor.org/packages/release/bioc/manuals/limma/man/limma.pdf) + edgeR | 沿用全表文库总量，过滤后用 edgeR 做 TMM 归一化。voom 精度权重、经验贝叶斯调节 t 检验和后验方差区间。TMM on retained genes with full input library totals. Voom precision weights, moderated t tests and intervals using posterior variance and total degrees of freedom. |
 
-Select native Rscript on PATH, or the default WSL distribution's `/usr/bin/Rscript` from Windows. Install the requested packages in that environment. Missing dependencies or model errors stop the analysis. The fixed local script receives numeric matrices only. The design assumes independent samples and a common treatment effect across batches, without pairing or interactions.
+Select native Rscript on PATH, or the default WSL distribution's `/usr/bin/Rscript` from Windows. Leave the WSL field blank for the default. For a trusted Conda or Micromamba environment, use the absolute Linux path of its executable, e.g. `/opt/envs/r/bin/Rscript`. Both the design and WGCNA forms check custom paths. Spaces, traversal, and shell syntax are rejected. Keep the location separately as it is omitted from exports. Install the requested packages in that environment. Missing dependencies or model errors stop the analysis. The fixed local script receives numeric matrices only. The design assumes independent samples and a common treatment effect across batches, without pairing or interactions.
 
 两种方法均输出处理减对照、标准误、双侧 P、95% 置信区间和有效检验范围内的 BH。缺乏有效检验的行标为 `r_not_tested`，不插补。仅传递全部有效的有向统计量给 GSEA。导出时重新拟合，包内 `r/` 可按原版本运行 `Rscript --vanilla design.R`。行号按输入基因顺序从 1 开始，样本列顺序见 `samples.tsv`。检查 `normalization.tsv`、`manifest.json` 和版本表后再解读结果。
 

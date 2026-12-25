@@ -456,3 +456,25 @@ def test_command_evidence_checks_subcommand_and_order():
     for replacement in ([rows[0],rows[2],rows[1],*rows[3:]],rows[:-1],[dict(rows[0],exit=1),*rows[1:]]):
         with pytest.raises(ValueError):
             w.verify_commands(cfg,replacement,tools,{})
+
+
+@pytest.mark.parametrize("bases,tier", [(280_000, "small"), (50_000_000, "small"),
+                                        (50_000_001, "large"), (1_000_000_000, "large")])
+@pytest.mark.parametrize("threads", [2, 8])
+def test_pair_capacity_boundaries(bases, tier, threads):
+    budget = dict(S=100, U=200, N=0, F=0, G=bases, P=0, E=1)
+    plan = w.resource_plan(w.SYRI, budget, threads)
+    base, per_thread = (1536, 256) if tier == "small" else (4096, 512)
+    ram = (base + threads * per_thread) * data.MiB + 12 * bases
+    assert plan["required_ram_bytes"] == ram
+    assert plan["required_free_bytes"] == 100 + 400 + 24 * bases + 3 * data.GiB
+    w.capacity_check(dict(CAP, available=ram), plan, threads)
+    for available in (ram - 1, None, 0):
+        with pytest.raises(data.Issue, match="memory"):
+            w.capacity_check(dict(CAP, available=available), plan, threads)
+
+
+def test_small_pair_still_requires_two_cpus():
+    plan = w.resource_plan(w.SYRI, dict(S=100, U=200, N=0, F=0, G=280000, P=0, E=1), 2)
+    with pytest.raises(data.Issue, match="CPU"):
+        w.capacity_check(dict(CAP, cpus=1), plan, 2)

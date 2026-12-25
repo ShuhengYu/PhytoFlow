@@ -2,7 +2,7 @@
 
 已有组装和染色体配对表时，先读[双组装变异比较](SYRI_PAIR.md)。默认排除未经筛选评估的事件。变更筛选条件后须重新复核项目。
 
-适用于 0.9.5a1。English instructions follow the Chinese guide.
+适用于 1.0.0。English instructions follow the Chinese guide.
 
 ## 选择入口
 

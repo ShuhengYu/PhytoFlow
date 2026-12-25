@@ -5,11 +5,12 @@ from collections import Counter
 from typing import Literal
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from scipy.stats import t as student
 
 from phytoflow.core.local_engine import _bh_adjust
 from .gsea import identifier
+from .wgcna import validate_rscript
 from .tables import check, number, table
 
 ZERO = 1e-10
@@ -25,9 +26,16 @@ class CountInput(BaseModel):
 class DesignInput(CountInput):
     method: Literal["ols", "deseq2", "limma_voom"] = "ols"
     engine: Literal["native", "wsl"] = "native"
+    rscript_path: str | None = Field(default=None, max_length=700, exclude=True, repr=False)
     control: str = Field(min_length=1, max_length=160)
     contrast: str = Field(min_length=1, max_length=160)
     formula: Literal["~ batch + condition"] = "~ batch + condition"
+
+    @model_validator(mode="after")
+    def valid_interpreter(self):
+        validate_rscript(self.engine, self.rscript_path)
+        check(self.method != "ols" or self.rscript_path is None, "OLS uses Python / OLS 不接受 R 路径")
+        return self
 
 
 class TrendInput(CountInput):

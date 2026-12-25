@@ -59,7 +59,10 @@ def install_fit(app, data_dir, slot, limit):
 
             if job.cancel.is_set():
                 return
-            wgcna.invoke(fit.engine, root, progress)
+            if fit.rscript_path is None:
+                wgcna.invoke(fit.engine, root, progress)
+            else:
+                wgcna.invoke(fit.engine, root, progress, fit.rscript_path)
             result = fit_review.result(root, meta, fit.engine)
             return result, wgcna.package(root, True)
 
@@ -218,6 +221,8 @@ def install_fit(app, data_dir, slot, limit):
             fit = wgcna.Fit.model_validate_json(await binary_input(request, limit))
             if action == "kit":
                 return await run_in_threadpool(generate, fit, None, native)
+            if fit.rscript_path is not None:
+                await run_in_threadpool(wgcna.check_wsl_rscript, fit.rscript_path)
             job = Job()
             with lock:
                 thread = threading.Thread(target=run, args=(fit, job), daemon=True)
