@@ -176,6 +176,24 @@ def test_strand_promoters_isoform_unions_and_boundaries(tmp_path):
             index.intersections(sv_io.bed(wrong,1))
 
 
+@pytest.mark.parametrize("permit", [False, True])
+def test_run_receipt_distinguishes_filter_permission_from_eligible_records(tmp_path, permit):
+    rows=[HEADER,VALID,VALID.replace("\tD\t","\tU\t").replace("PASS","."),
+          VALID.replace("\tD\t","\tF\t").replace("PASS","low"),
+          VALID.replace("\tD\t","\tS\t").replace("PASS",".").replace("140","132").replace("-50","-42")]
+    stats=analyze(setup(tmp_path,vcf="\n".join(rows)),config(sv_allow_unfiltered=permit),lambda:False)
+    assert stats["allow_unfiltered"] is permit
+    assert stats["unassessed_included"]==int(permit)
+    assert stats["included"]==1+int(permit)
+    assert stats["excluded"]["failed_filter"]==1
+    assert json.loads((tmp_path/"outputs/summary.json").read_bytes())["stats"]==stats
+
+
+def test_bed_has_no_vcf_filter_receipt(tmp_path):
+    stats=analyze(setup(tmp_path),config(sv_allow_unfiltered=True),lambda:False)
+    assert "allow_unfiltered" not in stats and "unassessed_included" not in stats
+
+
 def test_event_and_gene_counts_are_not_pseudoreplicates(tmp_path):
     stats=analyze(setup(tmp_path),config(sv_independent_targets=True),lambda:False)
     assert stats["included"]==6 and stats["excluded"]=={"below_minimum":1}

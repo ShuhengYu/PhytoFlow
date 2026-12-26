@@ -60,6 +60,7 @@ syri -c align.bam -r ref.fa -q qry.fa -F B --nc 1
 2. 复核启动子范围 1000–2000 bp，侧翼 0–100000 bp，最小长度默认 50 bp。TRA 不按长度排除。只有明确勾选才纳入过滤状态未评估的事件。应用不把当前事件选出的目标当作独立富集面板。
 3. 生成项目后，核对 ZIP、筛选回执和既有项目向导的结构预览。ZIP 只有 `project.json`、一份参考注释、一份事件文件和可选 `targets.tsv`。项目不超过 512 MiB，最多 5 万个目标基因、25 万条变异。改变参数或文件后须重新生成并预览。
 4. 结构通过且实际可纳入事件大于 0 时，点击确认，以同一 ZIP 提交本机 T2.4。对照 `sv_variants.tsv`、`sv_excluded.tsv`、`sv_hits.tsv`。插入切点恰触边界时只记边界，不作为区域内命中。若筛选后没有事件，请保留审计，不能据此报告没有差异。
+5. 交接后直接查看任务结果。VCF 回执中的 `allow_unfiltered` 记录本次是否放行未评估事件，`unassessed_included` 只统计通过其他筛选并实际纳入的 `FILTER=.` 事件。上方新任务表单恢复为默认排除，不会更改已提交的任务。
 
 ## English quick guide
 
@@ -67,4 +68,4 @@ Add both assembly lengths to get G in bases. With T threads (2–8), the free RA
 
 Compare a query assembly against a reference using a complete, one-to-one table of homologs. Do not infer links from sequence size, names or chromosome order. Review all missing, extra, repeated and length-mismatched sequences. An explicitly reversed query is restored to its original coordinates for reporting.
 
-Inspect the verified blocks, event map and exclusions before creating a local T2.4 project. The automatic PASS written by SyRI 1.8.2 does not establish independent filtering. Unassessed records use FILTER=. and are excluded by default. Rebuild the review when changing thresholds, target files or inclusion policy. Submit only after the same ZIP passes the existing project preview and the review has at least one eligible event. Save the ZIP and review receipt before closing the session.
+Inspect the verified blocks, event map and exclusions before creating a local T2.4 project. The automatic PASS written by SyRI 1.8.2 does not establish independent filtering. Unassessed records use FILTER=. and are excluded by default. Rebuild the review when changing thresholds, target files or inclusion policy. Submit only after the same ZIP passes the existing project preview and the review has at least one eligible event. Save the ZIP and review receipt before closing the session. The VCF result records the filter policy (`allow_unfiltered`) and the number of unassessed events that survived every other filter (`unassessed_included`). The new-run form above the result defaults to excluding unassessed calls.

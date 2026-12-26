@@ -365,7 +365,7 @@ window.PanPrep = (() => {
         ${button("add",L("+ 添加材料","+ Add material"),false,m.materials.length>=128)}
         <p class="cv-note">${L("3–128 份，支持 gzip。材料代码以英文字母开头，最多 12 位。仅对同版本 GFF3 做手选全检，不能把已被 M1 扣留的注释作为合格输入。",
         "3–128 materials. Gzip accepted. Codes start with a letter and have up to 12 characters. Choose matching annotations, excluding files quarantined by M1.")}</p>
-        <p class="cv-note" role="note"><strong>WSL · MMseqs2</strong> ${L(
+        <p class="cv-feedback cv-warn" role="note"><strong>WSL · MMseqs2</strong> ${L(
           "工作目录必须支持符号链接。请使用 Linux 原生文件系统，避免将工作目录设在 /mnt/ 下的 Windows 挂载盘。",
           "Use a native Linux working directory with symbolic link support. Avoid Windows volumes mounted under /mnt/.")}</p>
         <p class="cv-note">OrthoFinder 2.5.5 · NumPy 2.3.5 · SciPy 1.17.1 · DIAMOND 2.1.11 · MCL 22-282 · FastME 2.1.6.3 / MMseqs2 20.ae60e</p>

@@ -26,12 +26,16 @@
     model.file=file;
     model.fromWizard=false;
   }
+  let handoffKey="";
   function open(task="species",key=""){
     if(key){
       if(task!=="sv"||!/^cmp_\d{8}_\d{6}_[a-f0-9]{12}$/.test(key))throw Error(L("无效的结构变异任务","Invalid SV job"));
       setProject(null);
+      model.values.sv_allow_unfiltered=false;
+      model.values.sv_independent_targets=false;
       Object.assign(model,{key,backend:"native",source:"upload"});
     }else if(projectKind(model.task)!==projectKind(task))setProject(null);
+    handoffKey=key;
     model.task=task;$("view-research").dataset.currentTool="";Workspace.open("family");
   }
   let mountNo=0;
@@ -116,7 +120,7 @@
       </details>
       <div class="cv-bar">${B("probe",L("工具预检","Tool Preflight"),"secondary")}${B("submit",L("运行分析","Run analysis"),"primary")}<small data-deps></small></div>
       <div data-notice role="alert" hidden></div>
-      <div class="cv-zone"><div class="cv-bar"><h3>${L("任务与结果","Runs & results")}</h3><select aria-label="${L("任务历史","Run history")}" data-history></select>${B("refresh",L("刷新","Refresh"))}</div>
+      <div class="cv-zone" data-run-history><div class="cv-bar"><h3>${L("任务与结果","Runs & results")}</h3><select aria-label="${L("任务历史","Run history")}" data-history></select>${B("refresh",L("刷新","Refresh"))}</div>
         <div data-results aria-live="polite"></div></div>
       </section>
       <div class="cv-zone"><h3>${L("已有家族表的比较","Compare existing family tables")}</h3><p class="cv-caption">${L("下方按已鉴定成员汇总，独立于上方的联合鉴定与建树。","The summaries below use previously identified members, separately from joint reconstruction.")}</p></div>`;
@@ -294,7 +298,15 @@
         if(action==="cancel"&&model.key){await post("/jobs/"+model.key+"/cancel",{});await watch(model.key);}
       }catch(e){msg(notice,e.message,"error");}
     });
-    try{await reload(model.key);}catch(e){msg(notice,e.message,"error");}
+    const incoming=handoffKey;
+    try{
+      await reload(model.key);
+      if(incoming&&alive()&&incoming===handoffKey){
+        handoffKey="";
+        if(model.key===incoming)history.closest(".cv-zone").scrollIntoView({block:"start"});
+        else msg(notice,L("未找到刚提交的任务，请刷新任务历史。","Submitted run missing. Refresh the run history."),"error");
+      }
+    }catch(e){msg(notice,e.message,"error");}
   }
   window.Comparative={mount,open};
 })();

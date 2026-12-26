@@ -64,6 +64,9 @@
       [L("命中基因","Genes hit"),x.hit_genes],[L("事件与基因对","Event–gene pairs"),x.event_gene_pairs],
       [L("家族","Families"),x.families],
       [L("仅边界","Edges only"),x.boundary_only],[L("已检验 / 比较","Tested / comparisons"),x.expression_rows?x.tested+" / "+x.compared:"NA"]])+
+      (x.source_format==="sv_vcf"&&typeof x.allow_unfiltered==="boolean"?
+        `<p class="cv-feedback ${x.unassessed_included?"cv-warn":""}" role="note"><strong>${L("本次运行","This run")} · FILTER=.</strong> ${x.allow_unfiltered?
+          L("允许未评估事件","Unassessed events permitted") : L("排除未评估事件","Unassessed events excluded")} · ${L("实际纳入","Included")} ${esc(x.unassessed_included)} · ${L("上方表单仅用于新任务。","The form above is for new runs.")}</p>`:"")+
       `<p class="cv-note">${L("结构变异来自输入文件。区域可重叠，插入仅触及边界时不检验。表达比较左组为携带，右组为明确参考型。关联不代表因果。","Events are supplied. Regions can overlap. Boundary-only insertions are not tested. Left is carrier, right is called reference. Associations cannot establish causation.")}</p>`;
     if(s.task==="micro"&&x.windows)return metrics([[L("目标","Targets"),x.sites],[L("锚定组","Anchored groups"),x.anchored],[L("未定位","Unresolved"),x.unresolved],[L("连线","Links"),x.links]]);
     if(s.task==="absence"&&x.states)return metrics([[L("核查方式","Review mode"),x.absence_backend||"tblastn"],
@@ -106,7 +109,7 @@
       <strong>${esc(s.task)} · ${esc(s.backend)}</strong><small>${esc(s.key)} ${live?" · "+esc(s.stage):""}</small>
       <span class="cv-spacer"></span>
       ${live?B("cancel",L("停止任务","Cancel job")):""}
-      ${s.archive_sha256?`<a class="btn secondary small" href="${file(s.key+"/results.zip")}" download>${ok?L("完整结果","Results"):L("诊断包","Diagnostics")} ZIP · ${(s.archive_bytes/1048576).toFixed(1)} MiB</a>`:""}</div>
+      ${s.archive_sha256?`<a class="btn secondary small" href="${file(s.key+"/results.zip")}" download>${ok?L("完整结果","Results"):L("诊断包","Diagnostics")} ZIP · ${s.archive_bytes<1048576?Math.ceil(s.archive_bytes/1024)+" KiB":(s.archive_bytes/1048576).toFixed(1)+" MiB"}</a>`:""}</div>
       ${s.error?`<div class="cv-feedback cv-error" role="alert">${esc(s.error)}</div>`:""}
       ${summary(s)}
       ${ok&&["micro","absence"].includes(s.task)?'<div class="cv-zone" data-neighborhood></div>':""}

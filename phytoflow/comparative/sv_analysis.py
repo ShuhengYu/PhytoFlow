@@ -97,7 +97,7 @@ def analyze(root,settings,cancelled):
     sizes=defaultdict(list);totals=Counter();target_hits=Counter()
     views={}
     summary={}
-    pairs=boundaries=0
+    pairs=boundaries=unassessed_included=0
     fields=EVENT_KEYS+["carrier","reference","unknown","target_genes","boundary_only"]
     hit_fields=EVENT_KEYS+["gene_id","family","sides","regions","boundaries"]+[k+"_bp" for k in REGIONS]
     with (out/"sv_variants.tsv").open("w",encoding="utf-8",newline="") as f, \
@@ -114,6 +114,8 @@ def analyze(root,settings,cancelled):
                 excluded[reason]+=1
                 reject(dict(evt,reason=reason))
                 continue
+            if evt["filter"]==".":
+                unassessed_included+=1
             info={k:evt.get(k) for k in EVENT_KEYS}
             genotypes=expr.evidence(evt,summary["samples"])
             groups=Counter(s for _,s,_ in genotypes.values())
@@ -199,6 +201,8 @@ def analyze(root,settings,cancelled):
                permutations=max(r["permutations"] for r in enriched),seed=settings["seed"],
                independent_targets=settings["sv_independent_targets"],
                families=len(set(families.values())) if with_families else None,**comparisons)
+    if kind=="sv_vcf":
+        stats.update(allow_unfiltered=settings["sv_allow_unfiltered"],unassessed_included=unassessed_included)
     save(out/"summary.json",dict(stats=stats,source=metadata["source"],
          coordinates="VCF symbolic span [POS, END) in zero-based coordinates. BED and start0/end0 are zero-based half-open. INS is a cut after POS, interior hits have zero reference bp. TRA counts only the two point loci. Feature tables use one-based inclusive coordinates.",
          regions="Body includes all gene bases. Flanking intervals respect strand. Upstream excludes promoter. Spans are clipped to declared sequence-region bounds. Exon and intron unions are separate across transcripts and can overlap. NA means unassessed. Edge-only insertions are not tested.",

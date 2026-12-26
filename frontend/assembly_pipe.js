@@ -80,7 +80,10 @@ window.AssemblyPipe = (() => {
       ${params.liftoff?`<div class="ap-grid">${fileBox("reference")}${fileBox("annotation")}</div>
         <div class="ap-grid">${numeric(params,"min_coverage",L("最低覆盖率 · -a","Min. coverage · -a"),0,1,0.01)}
         ${numeric(params,"min_identity",L("最低一致性 · -s","Min. identity · -s"),0,1,0.01)}</div>
-        <small>${L("GFF3 须有带 ID 的 gene 行，坐标与参考组装一致。低支持映射、未映射及未报告基因分别列出。","Use gene IDs and coordinates matching the reference. Weak, unmapped and unreported genes are listed separately.")}</small>`:""}
+        <small>${L("GFF3 须有带 ID 的 gene 行，坐标与参考组装一致。低支持映射、未映射及未报告基因分别列出。","Use gene IDs and coordinates matching the reference. Weak, unmapped and unreported genes are listed separately.")}</small>
+        <p class="ap-warn" role="note"><strong>${L("迁移后请复核","Check the transfer")}</strong> · ${L(
+          "缺失的 CDS 相位会标记警告。若同一基因的映射记录冲突，注释保留在结果 ZIP，暂停自动回导。请核对 gene_audit.tsv 和 low_support.tsv。",
+          "Missing CDS phases are flagged. If a gene has conflicting mapping records, annotation stays in the result ZIP and automatic import is withheld. Review gene_audit.tsv and low_support.tsv.")}</p>`:""}
       </div>
       <div class="ap-section">
       <h3>2　${L("选择计算环境","Choose the compute environment")}</h3>

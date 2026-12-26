@@ -57,6 +57,7 @@
 .cv .btn { white-space: normal; text-align: center; }
 .cv select,.cv summary { cursor: pointer; }
 .cv summary { font-weight: 600; color: var(--cv-a); padding: 6px 0; }
+.cv [data-run-history] { scroll-margin-top: 84px; }
 .cv .cv-zone { margin-top: 14px; padding-top: 15px; border-top: 1px solid var(--border); }
 .cv .cv-pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(300px,100%),1fr)); gap: 14px; margin: 12px 0; }
 .cv .cv-light,.cv .cv-feedback { border-radius: 8px; background: var(--surface-alt); padding: 12px 14px; margin: 8px 0; }
