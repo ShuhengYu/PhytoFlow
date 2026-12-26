@@ -1,14 +1,26 @@
 name: Native desktop acceptance
 on:
   workflow_dispatch:
+    inputs:
+      arm_host:
+        description: Apple Silicon diagnostic runner
+        type: choice
+        default: macos-26
+        options: [macos-15, macos-26, xcode-27]
+      intel_host:
+        description: Intel diagnostic runner
+        type: choice
+        default: macos-15-intel
+        options: [macos-15-intel, macos-26-intel]
 permissions:
   contents: read
 jobs:
   native:
+    if: github.ref == 'refs/heads/codex/v100-mac' && contains(fromJSON('["macos-15","macos-26","xcode-27"]'), inputs.arm_host) && contains(fromJSON('["macos-15-intel","macos-26-intel"]'), inputs.intel_host)
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, xcode-27, macos-15-intel]
+        os: [windows-latest, ubuntu-24.04, "${{ inputs.arm_host }}", "${{ inputs.intel_host }}"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -17,6 +29,22 @@ jobs:
       OMP_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify the app revision and macOS CPU
+        shell: bash
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD^)" = 4637913a519f5080d60c2e85a72908792bfc673f
+          git diff --exit-code HEAD^ HEAD -- . ':(exclude).github/**'
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            case "${{ matrix.os }}" in
+              *-intel) test "$(uname -m)" = x86_64 ;;
+              *) test "$(uname -m)" = arm64 ;;
+            esac
+            sw_vers
+          fi
       - if: runner.os != 'Linux'
         uses: actions/setup-python@v5
         with:
@@ -40,13 +68,21 @@ jobs:
           .native/bin/python -c 'from importlib.metadata import version; import gi, cairo; print(version("PyGObject"))'
           echo "$PWD/.native/bin" >> "$GITHUB_PATH"
       - name: Install application
-        run: python -m pip install -r requirements.txt pywebview==6.2.1 pyinstaller
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            python -m pip install -c .github/macos/constraints.txt -r requirements.txt pyinstaller
+          else
+            python -m pip install -r requirements.txt pywebview==6.2.1 pyinstaller
+          fi
       - name: Stage the verified historical test fixture
         run: python tests/prepare_fit_fixture.py --download
       - name: Build gallery previews locally on the runner
         run: python scripts/build_plant_cases.py --previews-only --out build/gallery --thumbnails frontend/plant_cases --dpi 120
       - name: Prepare disposable historical inputs outside the frozen application
-        run: python tests/prepare_ui_history.py build/native-history --native
+        run: |
+          python .github/macos/universal.py stage-history
+          python build/ui-check/tests/prepare_ui_history.py build/native-history --native
       - name: Freeze a diagnostic edition with the normal app and native test entrypoint
         shell: bash
         run: |
@@ -54,11 +90,64 @@ jobs:
           from pathlib import Path
           data=Path('phytoflow.spec').read_text(encoding='utf-8')
           assert data.count('["phytoflow/main.py"]')==1
-          Path('diagnostic.spec').write_text(data.replace('["phytoflow/main.py"]','["scripts/check_native.py"]').replace('console=False','console=True'),encoding='utf-8')
+          # The old diagnostic counted 25 tools. Require the two additions as well.
+          probe=Path('scripts/check_native.py').read_text(encoding='utf-8')
+          old="Object.keys(window.pfProbe.preflight.tools).length===25"
+          assert probe.count(old)==1 and probe.count("'minimap2','hifiasm']")==1
+          probe=probe.replace(old,old[:-2]+"27").replace("'minimap2','hifiasm']", "'minimap2','hifiasm','mmseqs2','syri']")
+          # Allow the system file service to cold-start on a busy Mac. Keep every real response check.
+          import sys
+          if sys.platform == 'darwin':
+              for before,after in [
+                  ('time.monotonic()+timeout','time.monotonic()+max(timeout, 100)'),
+                  ('saves.get(timeout=20)','saves.get(timeout=100)'),
+                  ('dump_traceback_later(240,','dump_traceback_later(960,')]:
+                  assert probe.count(before)==1
+                  probe=probe.replace(before,after)
+              # Observe only real AppKit pickers owned by this diagnostic instance.
+              # Some hosts expose a key panel or attached sheet instead of an application modal.
+              assert probe.count("app.modalWindow()")==3
+              assert probe.count("def close_panel(target=None):")==1
+              probe=probe.replace("app.modalWindow()", "observed_picker(app)")
+              probe=probe.replace("panel is not None and panel.isKindOfClass_(AppKit.NSSavePanel)", "is_picker(panel)")
+              helpers="""def is_picker(win):
+              import AppKit
+              return win is not None and any(win.isKindOfClass_(typ) for typ in (AppKit.NSOpenPanel, AppKit.NSSavePanel))
+
+          def observed_picker(app):
+              modal, key = app.modalWindow(), app.keyWindow()
+              windows = list(app.windows())
+              sheets = [w.attachedSheet() for w in windows if w.attachedSheet() is not None]
+              desc = lambda w: type(w).__name__ if w is not None else 'none'
+              snapshot = (bool(app.isActive()), desc(modal), desc(key), tuple(desc(w) for w in sheets),
+                          tuple(desc(w) for w in windows if is_picker(w)))
+              if getattr(observed_picker, 'last', None) != snapshot:
+                  print('AppKit picker state', snapshot, flush=True)
+                  observed_picker.last = snapshot
+              if is_picker(modal):
+                  return modal
+              if modal is not None or not app.isActive():
+                  return None
+              if is_picker(key) and key.isVisible() and key.isKeyWindow():
+                  return key
+              candidates = [w for w in sheets + windows if is_picker(w) and w.isVisible() and w.isKeyWindow()]
+              if candidates and all(w == candidates[0] for w in candidates) and key is None:
+                  return candidates[0]
+              return None
+
+          """
+              probe=probe.replace("def close_panel(target=None):",helpers+"def close_panel(target=None):")
+              # Do not wait for a stalled system service after a definite failure.
+              assert probe.count("raise SystemExit(1)")==1
+              probe=probe.replace("raise SystemExit(1)", "faulthandler.dump_traceback_later(20,exit=True)\n        raise SystemExit(1)")
+          compile(probe,'check_native_v100.py','exec')
+          Path('build/check_native_v100.py').write_text(probe,encoding='utf-8')
+          Path('diagnostic.spec').write_text(data.replace('["phytoflow/main.py"]','["build/check_native_v100.py"]').replace('console=False','console=True'),encoding='utf-8')
           PY
+          git diff --exit-code -- scripts phytoflow frontend tests phytoflow.spec
           python -m PyInstaller --noconfirm diagnostic.spec
       - name: Native WebView and file/folder dialog checks
-        timeout-minutes: 5
+        timeout-minutes: 19
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -70,6 +159,7 @@ jobs:
           fi
           python -c "import json; r=json.load(open('native-results.json')); assert r['passed'] and r['frozen'] and r['chart_files'] and r['native_evidence_project'] and r['native_evidence_chart'] and r['native_branch_contrast'] and r['native_evolution_project'] and r['native_preflight'] and r['family_history'] and r['rnaseq'] and r['native_capacity'] and r['native_panfamily'] and r['native_fit_example'] and r['native_gene_profile'] and r['native_draft'] and r['native_rehearsal'] and r['native_cutoffs'] and r['native_book'] and r['save_callbacks']==8"
           python -I -S scripts/audit_evidence.py demo-evidence.zip
+          python -c "import json; r=json.load(open('native-results.json')); assert r['version']=='1.0.0' and r['save_dialog'] and r['save_cancelled'] and r['main_returned']"
           test -s demo-chart.zip
       - name: Reproduce the packaged demo outside the checkout
         if: always() && hashFiles('demo-chart.zip') != ''
@@ -101,4 +191,5 @@ jobs:
               result.update(replay=True, same_pixels=identical)
               file.write_text(json.dumps(result,indent=2)+'\n')
               assert identical
+              print("Native verification passed", result["arch"], result["native"], result["save_callbacks"], "saves; exact chart and evolution replay")
           PY

@@ -8,24 +8,34 @@ on:
         required: true
         type: string
       check_host:
-        description: "Standard macOS host used to test the extracted application"
+        description: "Apple Silicon clean host"
+        type: choice
+        required: true
+        default: macos-15
+        options:
+          - macos-15
+          - macos-26
+          - xcode-27
+          - macos-latest
+      require_arm_before_build:
+        description: "Wait for an Apple Silicon receiver before starting both Intel hosts"
+        type: boolean
+        default: true
+      intel_host:
+        description: "Intel builder and separate Intel clean host"
         type: choice
         required: true
         default: macos-15-intel
         options:
           - macos-15-intel
           - macos-26-intel
-          - macos-15
-          - macos-26
-          - xcode-27
-          - macos-latest
 
 permissions:
   contents: read
   actions: read
 
 env:
-  APPLICATION: "330ac25765e5cbc11bea48f9f9b582deec142808"
+  APPLICATION: "4637913a519f5080d60c2e85a72908792bfc673f"
   TARGET: macOS-universal2
   PYTHONUTF8: "1"
   OPENBLAS_NUM_THREADS: "1"
@@ -34,47 +44,74 @@ env:
 jobs:
   plan:
     name: Select desktop targets
-    if: github.ref == 'refs/heads/codex/v092-exact-mac' && inputs.transport_certificate != ''
+    if: github.ref == 'refs/heads/codex/v100-mac' && inputs.transport_certificate != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 24
     outputs:
-      check_host: ${{ steps.host.outputs.check_host }}
-      check_cpu: ${{ steps.host.outputs.check_cpu }}
+      intel_host: ${{ steps.host.outputs.intel_host }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
       - id: host
-        name: Select a standard verifier and expected CPU
+        name: Select two standard native verifiers
         shell: bash
         env:
           CHECK_HOST: ${{ inputs.check_host }}
+          INTEL_HOST: ${{ inputs.intel_host }}
         run: |
           set -euo pipefail
           case "$CHECK_HOST" in
-            macos-15-intel|macos-26-intel) cpu=x86_64 ;;
-            macos-15|macos-26|xcode-27|macos-latest) cpu=arm64 ;;
+            macos-15|macos-26|xcode-27|macos-latest) ;;
             *) exit 1 ;;
           esac
-          echo "check_host=$CHECK_HOST" >> "$GITHUB_OUTPUT"
-          echo "check_cpu=$cpu" >> "$GITHUB_OUTPUT"
+          case "$INTEL_HOST" in
+            macos-15-intel|macos-26-intel) ;;
+            *) exit 1 ;;
+          esac
+          echo "intel_host=$INTEL_HOST" >> "$GITHUB_OUTPUT"
       - name: Check that changes are restricted to packaging
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git merge-base --is-ancestor "$APPLICATION" "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$APPLICATION"
           git diff --name-only "$APPLICATION" "$GITHUB_SHA" | LC_ALL=C sort > "$RUNNER_TEMP/changes"
-          printf '%s\n' .github/macos/{constraints.txt,transfer.py,universal.py,wheels.json} \
-            .github/workflows/ci-build.yml | LC_ALL=C sort > "$RUNNER_TEMP/expected"
+          printf '%s\n' .github/macos/{constraints.txt,universal.py} \
+            .github/workflows/{ci-build.yml,native-check.yml} | LC_ALL=C sort > "$RUNNER_TEMP/expected"
           diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/changes"
           echo "Verified application revision $APPLICATION"
+
+      - name: Start the Intel jobs only after an Apple Silicon receiver is ready
+        if: inputs.require_arm_before_build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          wanted="receiver-$TARGET-arm64-$GITHUB_RUN_ATTEMPT"
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          for tick in {1..55}; do
+            if gh api "$run/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name' | grep -Fx "$wanted"; then
+              echo "Apple Silicon receiver ready for the current attempt"
+              exit 0
+            fi
+            if gh api "$run/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" --jq '.jobs[] | select(.name == "Fresh install (macOS-universal2-arm64)") | .conclusion' | grep -Ex 'failure|timed_out|cancelled'; then
+              echo "Apple Silicon receiver unavailable. No Intel build started."
+              exit 1
+            fi
+            sleep 20
+          done
+          echo "Apple Silicon receiver not ready within the queue window"
+          exit 1
 
   desktop:
     name: Test, build & verify (macOS-universal2)
     needs: plan
-    runs-on: macos-26-intel
-    timeout-minutes: 100
+    runs-on: ${{ needs.plan.outputs.intel_host }}
+    timeout-minutes: 115
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,6 +123,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(uname -m)" = x86_64
+          sw_vers
           python -m venv "$RUNNER_TEMP/mac-build"
           echo "$RUNNER_TEMP/mac-build/bin" >> "$GITHUB_PATH"
       - name: Install matching dependencies for both architectures
@@ -98,7 +136,7 @@ jobs:
       - name: Build the gallery from the chart templates
         run: python scripts/build_plant_cases.py --previews-only --out build/gallery --thumbnails frontend/plant_cases --dpi 120
       - name: Unit and local pipeline tests on the Intel host
-        run: python -m pytest -q --tb=short
+        run: python -m pytest -q -rs --tb=short
       - name: Build with PyInstaller targeting universal2
         run: python .github/macos/universal.py freeze
       - name: Audit both CPU slices and signatures after extraction
@@ -111,44 +149,84 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install chromium --only-shell
       - name: Verify workflows, recovery, 60 charts and figure books on Intel
-        run: python scripts/smoke_desktop.py build/release-check --ui --research
+        run: |
+          python .github/macos/universal.py stage-history
+          python build/ui-check/scripts/smoke_desktop.py build/release-check --ui --research
       - name: Prepare packaging dependencies
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography>=46'
-      - name: Locate this attempt's public verification certificate
+      - name: Locate both one-use receiver certificates for this attempt
+        id: available
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python .github/macos/transfer.py wait-cert
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import os, ci_handoff
+          ready = []
+          for cpu in ("arm64", "x86_64"):
+              try:
+                  ci_handoff.wait_for_artifact("receiver", os.environ["TARGET"] + "-" + cpu)
+                  ready.append(cpu)
+              except (RuntimeError, TimeoutError) as exc:
+                  print("Missing clean receiver", cpu, exc, flush=True)
+          if not ready:
+              raise RuntimeError("No clean host is available")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fp:
+              print("cpus=" + " ".join(ready), file=fp)
+          PY
       - uses: actions/download-artifact@v8
+        if: contains(steps.available.outputs.cpus, 'arm64')
         with:
-          name: receiver-${{ env.TARGET }}-${{ github.run_attempt }}
-          path: recipient
+          name: receiver-${{ env.TARGET }}-arm64-${{ github.run_attempt }}
+          path: receivers/arm64
           digest-mismatch: error
-      - name: Encrypt the verified universal package
+      - uses: actions/download-artifact@v8
+        if: contains(steps.available.outputs.cpus, 'x86_64')
+        with:
+          name: receiver-${{ env.TARGET }}-x86_64-${{ github.run_attempt }}
+          path: receivers/x86_64
+          digest-mismatch: error
+      - name: Seal the same bytes separately for each verifier and the local recipient
         env:
           PUBLIC_CERTIFICATE: ${{ inputs.transport_certificate }}
-        run: python .github/macos/transfer.py send
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir recipient
+          for cpu in arm64 x86_64; do
+            cert="receivers/$cpu/verify.cer"
+            if [[ ! -s "$cert" ]]; then continue; fi
+            cp "$cert" recipient/verify.cer
+            python .github/macos/transfer.py send
+            mkdir -p "outgoing/$cpu"
+            mv package.der delivery.json "outgoing/$cpu/"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ env.TARGET }}-${{ github.run_attempt }}
           path: |
-            package.der
-            delivery.json
+            outgoing/arm64/package.der
+            outgoing/arm64/delivery.json
+            outgoing/x86_64/package.der
+            outgoing/x86_64/delivery.json
           retention-days: 1
           if-no-files-found: error
           compression-level: 0
+      - name: Require both clean recipients and byte-identical delivery records
+        run: cmp outgoing/arm64/delivery.json outgoing/x86_64/delivery.json
 
   clean:
-    name: Fresh install (macOS-universal2)
-    needs: plan
-    runs-on: ${{ needs.plan.outputs.check_host }}
-    timeout-minutes: 130
+    name: Fresh install (macOS-universal2-arm64)
+    if: github.ref == 'refs/heads/codex/v100-mac' && inputs.transport_certificate != '' && contains(fromJSON('["macos-15","macos-26","macos-latest","xcode-27"]'), inputs.check_host)
+    runs-on: ${{ inputs.check_host }}
+    timeout-minutes: 155
     env:
-      CHECK_CPU: ${{ needs.plan.outputs.check_cpu }}
-    steps:
+      CHECK_CPU: arm64
+    steps: &clean_checks
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/macos/transfer.py
@@ -166,14 +244,18 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$APPLICATION"
+          git diff --exit-code --no-patch HEAD^ HEAD -- . ':(exclude).github/**'
           test "$(uname -m)" = "$CHECK_CPU"
           test "$(python -c 'import platform; print(platform.machine())')" = "$CHECK_CPU"
+          test "$(sysctl -in sysctl.proc_translated)" != 1
+          sw_vers
           echo "Verified native checker CPU $CHECK_CPU"
           python -m pip install --disable-pip-version-check --only-binary=:all: 'cryptography>=46'
           python .github/macos/transfer.py init
       - uses: actions/upload-artifact@v7
         with:
-          name: receiver-${{ env.TARGET }}-${{ github.run_attempt }}
+          name: receiver-${{ env.TARGET }}-${{ env.CHECK_CPU }}-${{ github.run_attempt }}
           path: verify.cer
           if-no-files-found: error
           retention-days: 1
@@ -198,8 +280,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mv "incoming/$CHECK_CPU/package.der" "incoming/$CHECK_CPU/delivery.json" incoming/
           python .github/macos/transfer.py receive
-          export PHYTOFLOW_CAPTURE_CHARTS=1
+          unset PHYTOFLOW_CAPTURE_CHARTS PHYTOFLOW_VALIDATE_EXPORTS
           python scripts/verify_package.py "PhytoFlow-$TARGET.zip" checked
           python - <<'PY'
           import json, os
@@ -207,6 +290,12 @@ jobs:
           receipt = json.loads(Path("checked/clean.json").read_bytes())
           if receipt["machine"] != os.environ["CHECK_CPU"] or not receipt["window"]["native"]:
               raise RuntimeError("The native application was not verified on the requested CPU")
+          allowed = {"clean.json", "atlas/atlas.json", "desks/desks.json", "gallery/gallery.json"}
+          root = Path("checked")
+          if {f.relative_to(root).as_posix() for f in root.rglob("*.json")} != allowed:
+              raise RuntimeError("Unexpected evidence ledger")
+          for suite in ("atlas", "desks", "gallery"):
+              assert any((root / suite).glob("*.png")), suite
           print("Verified clean application CPU", receipt["machine"])
           PY
       - name: Encrypt screenshots and result ledgers
@@ -215,8 +304,17 @@ jobs:
         run: python .github/macos/transfer.py evidence
       - uses: actions/upload-artifact@v7
         with:
-          name: verified-${{ env.TARGET }}-${{ github.run_attempt }}
+          name: verified-${{ env.TARGET }}-${{ env.CHECK_CPU }}-${{ github.run_attempt }}
           path: evidence.der
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
+
+  clean_intel:
+    name: Fresh install (macOS-universal2-x86_64)
+    needs: plan
+    runs-on: ${{ needs.plan.outputs.intel_host }}
+    timeout-minutes: 155
+    env:
+      CHECK_CPU: x86_64
+    steps: *clean_checks

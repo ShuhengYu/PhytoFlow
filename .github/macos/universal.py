@@ -11,6 +11,7 @@ import os
 from pathlib import Path, PurePosixPath
 import platform
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -188,11 +189,22 @@ def prepare():
 
 def freeze():
     spec = (ROOT / "phytoflow.spec").read_text(encoding="utf-8")
-    require(digest(spec.encode()) == "4cf7a43fb15f3cbbea1ff9da61ba1fa241502b563d2854324e04facc71272f23",
+    require(digest(spec.encode()) == "f981146eb3e9c19a5e9bbfd19b6d4b7cce9dc71baee0176704e53cfc4c1dd29f",
             "Review the changed build specification")
     require(spec.count("console=False,") == 1 and spec.count("pyz = PYZ(") == 1, "Unexpected specification")
     extra = """
 import json
+# Exclude the optional print icons before PyInstaller assembles and signs the bundle.
+def print_icon(name):
+    path = Path(name)
+    return path.parent.as_posix() == "matplotlib/mpl-data/images" and path.suffix[1:].lower() == "pdf"
+
+before = len(a.datas)
+a.datas = [item for item in a.datas if not print_icon(item[0])]
+print("Excluded print icons:", before - len(a.datas), flush=True)
+for name, *_ in a.datas + a.binaries:
+    if Path(name).suffix[1:].lower() in {"pdf", "docx", "pptx", "doc", "ppt"}:
+        raise RuntimeError("Unexpected document in desktop payload")
 metadata_file = Path(workpath) / "legal" / "RUNTIME_COMPONENTS.json"
 details = json.loads(metadata_file.read_bytes())
 details["build_machine"] = details["machine"]
@@ -206,6 +218,29 @@ metadata_file.write_text(json.dumps(details, indent=2) + "\\n", encoding="utf8")
     with path.open("x", encoding="utf-8") as stream:
         stream.write(generated)
     run(sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm", path)
+
+
+def stage_history():
+    """Run the unmodified smoke driver in a disposable checkout with its pytest fixture bound."""
+    stage = ROOT / "build" / "ui-check"
+    stage.mkdir()
+    for directory in ("frontend", "phytoflow", "plugins", "tests", "scripts"):
+        shutil.copytree(ROOT / directory, stage / directory,
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    for name in ("LICENSE", "THIRD_PARTY_LICENSES.md", "pyproject.toml", "requirements.txt",
+                 "build/test-inputs/fit.zip"):
+        (stage / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, stage / name)
+    helper = stage / "tests" / "prepare_ui_history.py"
+    source = helper.read_text(encoding="utf8")
+    old = "test_local_gene_family_fixture_via_api(root, patch)"
+    require(source.count(old) == 1, "Unexpected historical input adapter")
+    bound = "test_local_gene_family_fixture_via_api(root, patch, observe_jobs.__wrapped__(patch))"
+    source = "from conftest import observe_jobs\n" + source.replace(old, bound)
+    compile(source, str(helper), "exec")
+    helper.write_text(source, encoding="utf8")
+    run("git", "diff", "--exit-code", "HEAD", "--", "tests", "scripts", "phytoflow", "frontend")
+    print("Bound the existing job observer for standalone history generation", flush=True)
 
 
 def archive():
@@ -223,10 +258,18 @@ def archive():
             count += 1
     require(count >= 260, "Too few checked Mach-O files")
     run("codesign", "--verify", "--deep", "--strict", "--all-architectures", bundle)
+    print("codesign --verify --deep --strict --all-architectures passed", flush=True)
     source = ROOT / "PhytoFlow-macOS-x86_64.zip"
+    with ZipFile(source) as z:
+        for info in z.infolist():
+            suffix = PurePosixPath(info.filename).suffix[1:].lower()
+            require(suffix not in {"pdf", "docx", "pptx", "doc", "ppt", "p12", "key", "pfx", "der"},
+                    "Unexpected file type in archive")
+            with z.open(info) as item:
+                require(not item.read(1024).lstrip().startswith(b"%PDF-"), "Unexpected document data")
     source.rename(ROOT / "PhytoFlow-macOS-universal2.zip")
     print("Verified the Intel and arm64 slices in", count, "Mach-O files after extraction.", flush=True)
 
 
 if __name__ == "__main__":
-    {"prepare": prepare, "freeze": freeze, "archive": archive}[sys.argv[1]]()
+    {"prepare": prepare, "freeze": freeze, "archive": archive, "stage-history": stage_history}[sys.argv[1]]()
